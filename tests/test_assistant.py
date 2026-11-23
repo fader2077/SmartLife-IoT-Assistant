@@ -35,6 +35,8 @@ cases = {
     "我有什麼待辦": {"intent": "todo_list"},
     "晚安": {"intent": "sleep"},
     "幫我拍照": {"intent": "snapshot"},
+    "明天天氣如何": {"intent": "forecast", "day": 1},
+    "今天會不會下雨": {"intent": "forecast", "day": 0},
     "": {"intent": "empty"},
 }
 for text, want in cases.items():

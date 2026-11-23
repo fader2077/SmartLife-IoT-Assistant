@@ -51,6 +51,17 @@
   <div class="muted" id="notice"></div>
   <div id="links" class="muted"></div>
 </div>
+<div class="card">
+  <div class="stat"><b>📷 手機鏡頭姿態監測</b><span id="camState" class="muted">未開啟</span></div>
+  <video id="cam" playsinline muted style="width:100%;border-radius:10px;display:none;transform:scaleX(-1)"></video>
+  <div class="row" style="padding:0;margin-top:8px">
+    <button id="camBtn" class="secondary">開啟鏡頭</button>
+    <select id="facing" style="border-radius:12px;padding:10px;font:inherit">
+      <option value="user">前鏡頭</option><option value="environment">後鏡頭</option></select>
+  </div>
+  <div class="muted" style="margin-top:6px">畫面每秒約 3 張送到電腦辨識，只存在記憶體、不存檔。
+    開啟後在 Discord 下 /posture_start camera:phone。</div>
+</div>
 <div class="card muted">
   追蹤時請讓本頁維持在前景並保持螢幕開啟（已嘗試防止螢幕休眠）。
   手機鎖定後不保證可以持續定位。關閉頁面或按「停止追蹤」即停止傳送。
@@ -136,6 +147,37 @@ async function refresh() {
   } catch (e) { $('iot').textContent = '與電腦連線中斷'; $('iotDot').className = 'dot bad'; }
 }
 refresh(); setInterval(refresh, 2000);
+
+// ---- phone camera -> /api/phone/frame (JPEG ~3 fps, 480 px wide) ----
+let stream = null, camTimer = null, sending = false;
+const canvas = document.createElement("canvas");
+$("camBtn").onclick = async () => {
+  if (stream) {
+    stream.getTracks().forEach(t => t.stop()); stream = null;
+    clearInterval(camTimer); $("cam").style.display = "none";
+    $("camBtn").textContent = "開啟鏡頭"; $("camState").textContent = "已關閉";
+    return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(
+      {video: {facingMode: $("facing").value, width: {ideal: 640}}, audio: false});
+  } catch (e) { $("camState").textContent = "無法開啟鏡頭（請允許相機權限）"; return; }
+  const v = $("cam"); v.srcObject = stream; v.style.display = "block"; await v.play();
+  v.style.transform = $("facing").value === "user" ? "scaleX(-1)" : "none";
+  $("camBtn").textContent = "關閉鏡頭"; keepAwake();
+  let sent = 0;
+  camTimer = setInterval(() => {
+    if (sending || !v.videoWidth) return;
+    canvas.width = 480; canvas.height = Math.round(480 * v.videoHeight / v.videoWidth);
+    canvas.getContext("2d").drawImage(v, 0, 0, canvas.width, canvas.height);
+    sending = true;
+    canvas.toBlob(b => fetch("/api/phone/frame", {method: "POST",
+        headers: {"X-Phone-Token": token, "Content-Type": "image/jpeg"}, body: b})
+      .then(r => { $("camState").textContent = r.ok ? `傳送中（${++sent} 張）` : `傳送失敗 ${r.status}`; })
+      .catch(() => { $("camState").textContent = "與電腦連線中斷"; })
+      .finally(() => { sending = false; }), "image/jpeg", 0.6);
+  }, 330);
+};
 </script>
 </body>
 </html>

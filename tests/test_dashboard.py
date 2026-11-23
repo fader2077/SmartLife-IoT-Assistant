@@ -70,4 +70,10 @@ r = c.post("/api/phone/fix", json={"lat": 10, "lng": 100, "accuracy": 8},
            headers={"X-Phone-Token": "t0k"})
 assert r.get_json()["queued"] is True
 assert c.get("/api/phone/state", headers={"X-Phone-Token": "t0k"}).status_code == 200
+# phone camera relay: JPEG only, token required
+H = {"X-Phone-Token": "t0k", "Content-Type": "image/jpeg"}
+assert c.post("/api/phone/frame", data=b"\xff\xd8xx").status_code == 403
+assert c.post("/api/phone/frame", data=b"notjpeg", headers=H).status_code == 400
+assert c.post("/api/phone/frame", data=b"\xff\xd8" + b"0" * 100, headers=H).status_code == 204
+assert dashboard._frame["jpg"].startswith(b"\xff\xd8")
 print("PASS test_dashboard")

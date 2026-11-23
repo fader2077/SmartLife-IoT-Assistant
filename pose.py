@@ -173,9 +173,20 @@ def snapshot():
             f"evidence\\snapshots）", [str(raw), str(skel)])
 
 
-def open_camera():
+def camera_source(choice=None):
+    """'phone' -> the phone page's MJPEG relay on the local dashboard;
+    otherwise POSE_CAMERA (index, URL or file)."""
+    if choice == "phone":
+        from dotenv import load_dotenv
+        load_dotenv(st.BASE / ".env")
+        return ("http://127.0.0.1:5000/api/phone/mjpeg?token="
+                + os.getenv("PHONE_TOKEN", ""))
+    return os.getenv("POSE_CAMERA", "0")
+
+
+def open_camera(choice=None):
     import cv2
-    src = os.getenv("POSE_CAMERA", "0")
+    src = camera_source(choice)
     cap = cv2.VideoCapture(int(src)) if src.isdigit() else cv2.VideoCapture(src)
     if not cap.isOpened() or not cap.read()[0]:
         cap.release()
@@ -242,10 +253,11 @@ def execute(action, value, rid):
     if action == "start":
         if running:
             return "姿態監測已在執行中。"
-        cap = open_camera()
+        cap = open_camera(value)
         if cap is None:
-            return ("📷 無法開啟攝影機（POSE_CAMERA="
-                    f"{os.getenv('POSE_CAMERA', '0')}），姿態監測未啟動。")
+            where = ("手機鏡頭（請先在手機頁面開啟鏡頭）" if value == "phone"
+                     else f"POSE_CAMERA={os.getenv('POSE_CAMERA', '0')}")
+            return f"📷 無法開啟攝影機（{where}），姿態監測未啟動。"
         w["monitor"] = Monitor(w["monitor"].sedentary_seconds)
         w["stop"], w["rid"] = threading.Event(), rid
         w["thread"] = threading.Thread(
@@ -293,6 +305,7 @@ def receive_command(data):
 
 def register_pose(bot):
     import asyncio
+    from typing import Literal
     import discord
     from discord import app_commands
 
@@ -302,9 +315,11 @@ def register_pose(bot):
         await i.response.send_message(
             "已送出命令至 IoTtalk，等待 PoseMonitor 回應…", ephemeral=True)
 
-    @bot.tree.command(name="posture_start", description="啟動 Webcam 姿態監測")
-    async def posture_start(i: discord.Interaction):
-        await send(i, "start")
+    @bot.tree.command(name="posture_start",
+                      description="啟動姿態監測（webcam 電腦鏡頭／phone 手機鏡頭）")
+    async def posture_start(i: discord.Interaction,
+                            camera: Literal["webcam", "phone"] = "webcam"):
+        await send(i, "start", value=None if camera == "webcam" else "phone")
 
     @bot.tree.command(name="posture_stop", description="停止姿態監測並釋放攝影機")
     async def posture_stop(i: discord.Interaction):

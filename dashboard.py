@@ -19,35 +19,7 @@ import gps
 app = Flask(__name__, static_folder=None)   # /static served from web/static
 WEB = st.BASE / "web"
 
-COLORS = {"red", "green", "blue", "yellow", "purple", "cyan", "white",
-          "orange"}
-SIMPLE = {"light_on", "light_off", "weather", "sleep", "snapshot", "posture",
-          "pose_start", "pose_stop", "todo_list"}
-MUSIC = {"play", "pause", "resume", "stop", "next", "previous", "volume"}
-
-
-def valid(intent):
-    """Whitelist + range checks; returns a clean intent dict or None."""
-    k = intent.get("intent")
-    if k in SIMPLE:
-        return {"intent": k}
-    if k == "light" and intent.get("color") in COLORS:
-        return {"intent": k, "color": intent["color"]}
-    if k == "brightness" and str(intent.get("value", "")).isdigit():
-        return {"intent": k, "value": max(0, min(100, int(intent["value"])))}
-    if k == "timer" and intent.get("action") in ("study", "break", "stop",
-                                                 "timer"):
-        m = int(intent.get("minutes") or 25)
-        return {"intent": k, "action": intent["action"],
-                "minutes": max(1, min(180, m))}
-    if k == "music" and intent.get("action") in MUSIC:
-        out = {"intent": k, "action": intent["action"]}
-        if intent["action"] == "volume":
-            out["value"] = max(0, min(100, int(intent.get("value", 50))))
-        return out
-    if k == "todo_add" and 0 < len(str(intent.get("title", ""))) <= 100:
-        return {"intent": k, "title": str(intent["title"])}
-    return None
+from assistant import validate as valid   # one whitelist for web, voice, LLM
 
 
 def read_json(name):
@@ -211,6 +183,50 @@ def phone_state():
         "points": pts, "notices": notices,
         "route": gps.google_route(tid) if len(pts) > 1 else None,
     })
+
+
+# ---- phone camera -> PoseMonitor (frames kept in memory only) ----
+import threading
+
+_frame = {"jpg": None, "ts": 0.0}
+_frame_cv = threading.Condition()
+FRAME_MAX = 400_000        # bytes per JPEG
+FRAME_STALE = 10           # s without frames -> close the stream
+
+
+@app.post("/api/phone/frame")
+def phone_frame():
+    if not phone_ok():
+        abort(403)
+    data = request.get_data(cache=False)
+    if not data.startswith(b"\xff\xd8") or len(data) > FRAME_MAX:
+        abort(400)
+    with _frame_cv:
+        _frame["jpg"], _frame["ts"] = data, time.time()
+        _frame_cv.notify_all()
+    return ("", 204)
+
+
+@app.get("/api/phone/mjpeg")
+def phone_mjpeg():
+    """MJPEG stream for OpenCV (PoseMonitor POSE_CAMERA=phone). Ends when the
+    phone stops sending, so the monitor reports the camera as lost."""
+    if not phone_ok():
+        abort(403)
+
+    def gen():
+        last = 0.0
+        while True:
+            with _frame_cv:
+                _frame_cv.wait_for(lambda: _frame["ts"] > last, timeout=FRAME_STALE)
+                if _frame["ts"] <= last:
+                    return
+                jpg, last = _frame["jpg"], _frame["ts"]
+            yield (b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                   + str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n")
+
+    from flask import Response
+    return Response(gen(), mimetype="multipart/x-mixed-replace; boundary=frame")
 
 
 @app.post("/api/phone/trip")

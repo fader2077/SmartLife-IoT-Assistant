@@ -21,6 +21,45 @@ MUSIC_ALIASES = {"月光": "Moonlight", "貝多芬": "Beethoven", "蕭邦": "Cho
                  "專注": "focus", "休息": "break", "放鬆": "calm"}
 
 
+SIMPLE = {"light_on", "light_off", "weather", "sleep", "snapshot", "posture",
+          "pose_start", "pose_stop", "todo_list"}
+MUSIC = {"play", "pause", "resume", "stop", "next", "previous", "volume"}
+
+
+def validate(intent):
+    """Whitelist + range checks shared by Dashboard and the LLM fallback.
+    Returns a clean intent dict or None (nothing else can be executed)."""
+    if not isinstance(intent, dict):
+        return None
+    k = intent.get("intent")
+    try:
+        if k in SIMPLE:
+            return {"intent": k}
+        if k == "light" and intent.get("color") in COLORS.values():
+            return {"intent": k, "color": intent["color"]}
+        if k == "brightness" and str(intent.get("value", "")).isdigit():
+            return {"intent": k, "value": max(0, min(100, int(intent["value"])))}
+        if k == "timer" and intent.get("action") in ("study", "break", "stop",
+                                                     "timer"):
+            m = int(intent.get("minutes") or 25)
+            return {"intent": k, "action": intent["action"],
+                    "minutes": max(1, min(180, m))}
+        if k == "music" and intent.get("action") in MUSIC:
+            out = {"intent": k, "action": intent["action"]}
+            if intent["action"] == "volume":
+                out["value"] = max(0, min(100, int(intent.get("value", 50))))
+            elif intent["action"] == "play" and intent.get("value"):
+                out["value"] = str(intent["value"])[:40]
+            return out
+        if k == "todo_add" and 0 < len(str(intent.get("title", ""))) <= 100:
+            return {"intent": k, "title": str(intent["title"])}
+        if k == "forecast":
+            return {"intent": k, "day": 0 if int(intent.get("day", 1)) == 0 else 1}
+    except (TypeError, ValueError):
+        return None
+    return None
+
+
 # Frequent STT homophone errors measured in docs/voice_eval.md (synthetic speech)
 HOMOPHONES = {"呆半": "待辦", "呆伴": "待辦", "呆板": "待辦", "該辦": "待辦",
               "代辦": "待辦", "消防": "蕭邦", "消邦": "蕭邦", "樂光": "月光",
@@ -100,6 +139,11 @@ def parse(text):
             return {"intent": "light_off"}
         if "開" in t:
             return {"intent": "light_on"}
+
+    # forecast for the user's area (Open-Meteo), before the M2 rule
+    if ("預報" in t or "下雨" in t or "帶傘" in t or
+            ("明天" in t and ("天氣" in t or "溫度" in t))):
+        return {"intent": "forecast", "day": 1 if "明天" in t else 0}
 
     # weather (remote M2 station, never "your room")
     if any(k in t for k in ("溫度", "濕度", "天氣", "二氧化碳", "空氣")):
@@ -198,6 +242,9 @@ def register_assistant(bot, state, save_state, rgb):
             return f"亮度調到百分之{intent['value']}。"
         if k == "weather":
             return weather_text(st.DATA / "weather_state.json")
+        if k == "forecast":
+            import forecast
+            return await asyncio.to_thread(forecast.summary, intent.get("day", 1))
         if k == "timer" and intent["action"] == "study":
             import scenes
             await scenes.study_mode(channel_id, intent["minutes"] * 60)
@@ -242,7 +289,17 @@ def register_assistant(bot, state, save_state, rgb):
 
     async def handle(text, channel_id, owner, speak=True):
         intent = parse(text)
+        via_llm = False
+        if intent["intent"] == "unknown":
+            # rules failed: ask the LLM, then whitelist its JSON
+            import llm
+            raw = await asyncio.to_thread(llm.classify, text)
+            checked = validate(raw) if raw else None
+            if checked:
+                intent, via_llm = checked, True
         reply = await execute(intent, channel_id, owner)
+        if via_llm:
+            reply = "（AI 理解）" + reply
         channel = bot.get_channel(channel_id) or \
             await bot.fetch_channel(channel_id)
         await channel.send(f"🗣️ 「{text}」\n🤖 {reply}",
@@ -320,6 +377,15 @@ def register_assistant(bot, state, save_state, rgb):
     async def voice_text(i: discord.Interaction, text: str):
         await i.response.send_message("處理中…", ephemeral=True)
         await handle(text[:100], i.channel_id, str(i.user.id))
+
+    @bot.tree.command(name="forecast", description="今天／明天天氣預報（Open-Meteo，依手機約略位置）")
+    async def forecast_cmd(i: discord.Interaction,
+                           day: Literal["today", "tomorrow"] = "tomorrow"):
+        import forecast
+        await i.response.defer(ephemeral=True)
+        text = await asyncio.to_thread(forecast.summary,
+                                       0 if day == "today" else 1)
+        await i.followup.send("🌦️ " + text, ephemeral=True)
 
     @bot.tree.command(name="voice_say", description="用喇叭唸出一段文字（TTS 測試）")
     async def voice_say(i: discord.Interaction, text: str):

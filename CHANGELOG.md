@@ -97,3 +97,10 @@
 - Pose: side-view fix (narrow shoulders become UNKNOWN), selectable POSE_MODEL, fake-person evaluation with openly licensed photos.
 - Dashboard avatar from the user's sprite sheet.
 - SMARTLIFE_DATA data directory, Dockerfile, docker-compose.yml, GitHub Actions CI; image built and tests passed in the container.
+
+## 2026-11-24 (morning) — phone camera, forecast, LLM fallback
+
+- Phone camera: phone page streams JPEG (~3 fps) to /api/phone/frame (token, memory only). /api/phone/mjpeg relays it to OpenCV. /posture_start camera:phone. Verified end to end (calibration, present, release).
+- Open-Meteo forecast (forecast.py, /forecast, voice 明天天氣/會不會下雨) using a location rounded to 2 decimals.
+- Gemini LLM fallback (llm.py) only for rule-unknown sentences: schema-constrained JSON plus assistant.validate() whitelist (shared with the dashboard). Retries on a second model.
+- CI action versions bumped (checkout@v5, setup-python@v6). Removed the stray Discord DM messages.
