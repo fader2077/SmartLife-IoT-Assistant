@@ -1,0 +1,4 @@
+# .venv-docs only (report/slides generators)
+matplotlib==3.11.2
+python-docx==1.2.0
+python-pptx==1.0.2

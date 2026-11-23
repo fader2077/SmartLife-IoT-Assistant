@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      SDL_AUDIODRIVER: dummy
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Compile all project modules and DA SA files
+        run: python -m compileall -q *.py */SA.py tests
+      - name: Offline tests (IoTtalk simulated, no hardware)
+        run: |
+          python tests/test_smart_timer.py
+          python tests/test_gps.py
+          python tests/test_assistant.py
+          python tests/test_dashboard.py
+          python tests/test_music.py
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build core image
+        run: docker build -t smartlife-core:${{ github.sha }} .
+      - name: Run offline tests inside the image
+        run: >
+          docker run --rm -e SMARTLIFE_DATA=/tmp smartlife-core:${{ github.sha }}
+          sh -c "python tests/test_smart_timer.py && python tests/test_gps.py &&
+          python tests/test_assistant.py && python tests/test_dashboard.py"
+      - name: Validate compose file
+        run: |
+          touch .env token.txt
+          docker compose config -q

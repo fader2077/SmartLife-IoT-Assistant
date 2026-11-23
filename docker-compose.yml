@@ -1,0 +1,67 @@
+# SmartLife core stack. IMPORTANT: stop the same processes on the Windows host
+# first; two DAs with the same device_id must never run at the same time.
+#   docker compose up -d --build        # start
+#   docker compose logs -f bot          # follow
+#   docker compose down                 # stop (data stays in the volume)
+# Hardware DAs (pose, voice, music, Qwen TTS) are host-only and are not part
+# of this stack (they need the Windows webcam/microphone/speaker/GPU).
+
+x-smartlife: &smartlife
+  build: .
+  image: smartlife-core:latest
+  restart: unless-stopped
+  env_file: .env
+  volumes:
+    - smartlife-data:/data
+
+services:
+  bot:
+    <<: *smartlife
+    command: ["python", "bot.py"]
+    secrets: [discord_token]
+    environment:
+      DISCORD_TOKEN_FILE: /run/secrets/discord_token
+
+  dashboard:
+    <<: *smartlife
+    command: ["python", "dashboard.py"]
+    environment:
+      DASHBOARD_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:5000:5000"     # host-local only (Tailscale serve in front)
+
+  timerbridge:
+    <<: *smartlife
+    working_dir: /app/timerbridge314833008
+    command: ["python", "DAI.py"]
+  smarttimer:
+    <<: *smartlife
+    working_dir: /app/smarttimer314833008
+    command: ["python", "DAI.py"]
+  triplogger:
+    <<: *smartlife
+    working_dir: /app/triplogger314833008
+    command: ["python", "DAI.py"]
+  phonegps:
+    <<: *smartlife
+    working_dir: /app/phonegps314833008
+    command: ["python", "DAI.py"]
+  discordbridge:
+    <<: *smartlife
+    working_dir: /app/discordbridge314833008
+    command: ["python", "DAI.py"]
+  m2:
+    <<: *smartlife
+    working_dir: /app/m2hw7314833008
+    command: ["python", "DAI.py"]
+  weatherreceiver:
+    <<: *smartlife
+    working_dir: /app/weatherreceiver314833008_v2
+    command: ["python", "DAI.py"]
+
+volumes:
+  smartlife-data:
+
+secrets:
+  discord_token:
+    file: ./token.txt

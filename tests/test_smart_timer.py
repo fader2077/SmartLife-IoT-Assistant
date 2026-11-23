@@ -1,0 +1,127 @@
+"""Offline test of the SmartTimer command/event loop.
+
+IoTtalk is simulated by handing the IDF value to the ODF callback wrapped in
+a list, the same shape DAI.on_message passes (samples[0][1]).
+Run: py tests\\test_smart_timer.py
+"""
+import sys
+import json
+import time
+import tempfile
+from pathlib import Path
+from datetime import datetime
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import smart_timer as st
+
+st.DB = Path(tempfile.mkdtemp()) / "test.db"
+st.init_db()
+
+
+def hop_command():
+    body = st.next_command()          # TimerBridge IDF
+    if body:
+        st.receive_command([body])    # SmartTimer ODF
+    return body
+
+
+def hop_event():
+    body = st.next_event()            # SmartTimer IDF
+    if body:
+        st.receive_event([body])      # TimerBridge ODF
+    return body
+
+
+def drain():
+    rows = st.pending_events()
+    for r in rows:
+        st.mark_notified(r["id"])
+    return [json.loads(r["body"]) for r in rows]
+
+
+# study: ack event with blue light, command acknowledged
+st.submit("study", 123, seconds=1)
+assert hop_command()
+assert hop_event()
+assert hop_command() is None, "acknowledged command must stop being pushed"
+ev = drain()
+assert len(ev) == 1 and ev[0]["light"] == "blue" and ev[0]["ack"], ev
+
+# duplicate delivery of the same command is ignored
+with st.database() as db:
+    body = db.execute("SELECT body FROM timer_commands").fetchone()["body"]
+st.receive_command([body])
+assert hop_event() is None
+
+# timer finishes -> green light event through "IoTtalk"
+time.sleep(1.1)
+assert hop_event()
+ev = drain()
+assert len(ev) == 1 and ev[0]["light"] == "green" and not ev[0]["ack"], ev
+
+# un-received event is not visible to the bot (must pass IoTtalk first)
+st.submit("timer", 123)
+hop_command()
+assert st.next_event() and drain() == []
+hop_event()
+assert "沒有" in drain()[0]["text"]
+
+# tampered command rejected
+rid = st.submit("stop", 123)
+st.receive_command([json.dumps({"id": rid, "action": "study",
+                                "seconds": 5, "due": 0})])
+with st.database() as db:
+    assert db.execute("SELECT processed FROM timer_commands WHERE id=?",
+                      (rid,)).fetchone()[0] == 0
+hop_command(); hop_event(); drain()
+
+# water repeats, then stops
+st.submit("water", 123, seconds=1)
+hop_command(); hop_event(); drain()
+time.sleep(1.1)
+hop_event()
+assert "喝水" in drain()[0]["text"]
+with st.database() as db:
+    assert db.execute("SELECT COUNT(*) FROM timer_jobs WHERE id='water'").fetchone()[0] == 1
+st.submit("water", 123, seconds=0)
+hop_command(); hop_event(); drain()
+with st.database() as db:
+    assert db.execute("SELECT COUNT(*) FROM timer_jobs").fetchone()[0] == 0
+
+# sleep -> light off
+st.submit("study", 123, seconds=60)
+hop_command(); hop_event(); drain()
+st.submit("sleep", 123)
+hop_command(); hop_event()
+ev = drain()
+assert ev[0]["light"] == "off", ev
+with st.database() as db:
+    assert db.execute("SELECT COUNT(*) FROM timer_jobs").fetchone()[0] == 0
+
+# stale event skipped so the queue is not blocked
+with st.database() as db:
+    st.emit(db, "x", "old")
+    db.execute("UPDATE timer_events SET created = 0 WHERE received = 0")
+assert st.next_event() is None
+
+# alarm parsing in Asia/Taipei
+now = datetime(2026, 11, 23, 23, 0, tzinfo=st.TZ)
+assert st.parse_alarm("07:30", now) == datetime(2026, 11, 24, 7, 30, tzinfo=st.TZ)
+assert st.parse_alarm("23:30", now).day == 23
+try:
+    st.parse_alarm("25:00", now)
+    raise AssertionError("bad clock accepted")
+except ValueError:
+    pass
+
+# todos CRUD, owner isolation
+a = st.todo_add(1, "write report")
+b = st.todo_add(1, "demo video")
+st.todo_add(2, "other user")
+assert [r["id"] for r in st.todo_list(1)] == [a, b]
+assert st.todo_done(2, a) == 0
+assert st.todo_done(1, a) == 1 and st.todo_done(1, a) == 0
+assert st.todo_delete(1, b) == 1
+assert st.todo_list(1) == []
+
+print("PASS test_smart_timer")

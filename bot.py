@@ -1,0 +1,313 @@
+
+
+import os
+import json
+import time
+import discord
+
+from pathlib import Path
+from typing import Literal
+from discord import app_commands
+from discord.ext import commands
+from dotenv import load_dotenv
+
+# ===== SmartLife IoT Assistant (main entry; bot_v2.py kept as backup) =====
+
+load_dotenv()
+
+BASE_DIR = Path(__file__).resolve().parent
+
+# token.txt (git-ignored) takes priority over DISCORD_TOKEN in .env
+TOKEN_FILE = Path(os.getenv("DISCORD_TOKEN_FILE", BASE_DIR / "token.txt"))
+TOKEN = (
+    TOKEN_FILE.read_text(encoding="utf-8").strip()
+    if TOKEN_FILE.exists() else os.getenv("DISCORD_TOKEN")
+)
+GUILD_ID = int(os.getenv("DISCORD_GUILD_ID"))
+DATA_DIR = Path(os.getenv("SMARTLIFE_DATA", BASE_DIR))   # Docker volume
+STATE_FILE = DATA_DIR / "bulb_state.json"
+WEATHER_FILE = DATA_DIR / "weather_state.json"
+
+COLORS = {
+    "red": [255, 0, 0],
+    "green": [0, 255, 0],
+    "blue": [0, 0, 255],
+    "yellow": [255, 255, 0],
+    "purple": [128, 0, 255],
+    "cyan": [0, 255, 255],
+    "white": [255, 255, 255],
+    "orange": [255, 165, 0]
+}
+
+
+# ===== JSON State Management =====
+
+def load_json(path, default):
+    try:
+        data = json.loads(
+            path.read_text(encoding="utf-8")
+        )
+        return data if isinstance(data, dict) else default
+    except (OSError, ValueError):
+        return default
+
+
+def save_state():
+    temp = STATE_FILE.with_suffix(".tmp")
+    temp.write_text(
+        json.dumps(state, indent=4),
+        encoding="utf-8"
+    )
+    os.replace(temp, STATE_FILE)
+
+
+state = load_json(
+    STATE_FILE,
+    {
+        "color": [255, 255, 255],
+        "brightness": 1.0
+    }
+)
+
+state.setdefault("color", [255, 255, 255])
+state.setdefault("brightness", 1.0)
+
+save_state()
+
+
+# ===== Discord Bot =====
+
+class SmartLifeBot(commands.Bot):
+    async def setup_hook(self):
+        guild = discord.Object(id=GUILD_ID)
+        self.tree.copy_global_to(guild=guild)
+        synced = await self.tree.sync(guild=guild)
+        print(f"已註冊 {len(synced)} 個指令")
+
+
+bot = SmartLifeBot(
+    command_prefix="!",
+    intents=discord.Intents.default()
+)
+
+
+@bot.event
+async def on_ready():
+    print("=" * 40)
+    print("SmartLife IoT Assistant V2")
+    print(f"Bot 已上線：{bot.user}")
+    print("=" * 40)
+
+
+# ===== System Ping =====
+
+@bot.tree.command(
+    name="ping",
+    description="測試系統連線"
+)
+async def ping(interaction: discord.Interaction):
+    await interaction.response.send_message(
+        "SmartLife IoT Assistant V2 運作正常！"
+    )
+
+
+# ===== RGB Control =====
+
+@bot.tree.command(
+    name="light",
+    description="控制 IoTtalk 燈泡顏色"
+)
+async def light(
+    interaction: discord.Interaction,
+    color: Literal[
+        "red", "green", "blue", "yellow",
+        "purple", "cyan", "white", "orange"
+    ]
+):
+    state["color"] = COLORS[color]
+    save_state()
+
+    await interaction.response.send_message(
+        f"已設定燈泡目標顏色：{color}"
+    )
+
+
+# ===== Brightness Control =====
+
+@bot.tree.command(
+    name="brightness",
+    description="調整燈泡亮度"
+)
+async def brightness(
+    interaction: discord.Interaction,
+    level: app_commands.Range[int, 0, 100]
+):
+    state["brightness"] = level / 100
+    save_state()
+
+    await interaction.response.send_message(
+        f"已設定目標亮度：{level}%"
+    )
+
+
+@bot.tree.command(name="on", description="開燈")
+async def light_on(interaction: discord.Interaction):
+    state["brightness"] = 1.0
+    save_state()
+
+    await interaction.response.send_message(
+        "已送出開燈指令"
+    )
+
+
+@bot.tree.command(name="off", description="關燈")
+async def light_off(interaction: discord.Interaction):
+    state["brightness"] = 0.0
+    save_state()
+
+    await interaction.response.send_message(
+        "已送出關燈指令"
+    )
+
+
+# ===== Bulb Status =====
+
+@bot.tree.command(
+    name="status",
+    description="查看燈泡目標狀態"
+)
+async def status(interaction: discord.Interaction):
+
+    embed = discord.Embed(
+        title="SmartLife V2 燈泡控制面板",
+        color=discord.Color.from_rgb(*state["color"])
+    )
+
+    embed.add_field(
+        name="RGB",
+        value=str(state["color"])
+    )
+
+    embed.add_field(
+        name="目標亮度",
+        value=f'{state["brightness"] * 100:.0f}%'
+    )
+
+    embed.set_footer(text="SmartLife V2 | IoTtalk")
+
+    await interaction.response.send_message(embed=embed)
+
+
+# ===== M2 Weather Station =====
+
+@bot.tree.command(
+    name="weather",
+    description="查詢 M2 氣象站即時資訊"
+)
+async def weather(interaction: discord.Interaction):
+
+    data = load_json(WEATHER_FILE, {})
+
+    if not data:
+        await interaction.response.send_message(
+            "目前尚未收到 M2 氣象資料。"
+        )
+        return
+
+    embed = discord.Embed(
+        title="M2 氣象站即時監測",
+        color=discord.Color.blue()
+    )
+
+    fields = [
+        ("temperature", "🌡️ 溫度", "°C"),
+        ("humidity", "💧 濕度", "%"),
+        ("co2", "🌿 二氧化碳", "ppm")
+    ]
+
+    valid_count = 0
+
+    for key, label, unit in fields:
+
+        entry = data.get(key)
+
+        try:
+            age = time.time() - float(entry["timestamp"])
+
+            if age > 30 or age < 0:
+                value = "⚠️ 資料已過期"
+            else:
+                number = float(entry["value"])
+                value = f"{number:.2f} {unit}"
+                valid_count += 1
+
+        except (TypeError, KeyError, ValueError):
+            value = "尚無資料"
+
+        embed.add_field(
+            name=label,
+            value=value,
+            inline=False
+        )
+
+    embed.add_field(
+        name="資料接收狀態",
+        value=f"{valid_count}/3 項近期有效資料",
+        inline=False
+    )
+
+    embed.set_footer(
+        text="SmartLife V2 | 來源：M2 / IoTtalk"
+    )
+
+    await interaction.response.send_message(embed=embed)
+
+
+# ===== Phase 3: SmartTimer / Todo (smart_timer.py) =====
+
+from smart_timer import register_timer
+
+register_timer(bot, state, save_state)
+
+
+# ===== Phase 4: MusicPlayer / Spotify link (music.py) =====
+
+from music import register_music
+
+register_music(bot)
+
+
+# ===== Phase 5: PoseMonitor commands (pose.py; inference runs in its DA) =====
+
+from pose import register_pose
+
+register_pose(bot)
+
+
+# ===== Phase 6: phone GPS trips (gps.py) =====
+
+from gps import register_gps
+
+register_gps(bot)
+
+
+# ===== Phase 7: voice assistant intents (assistant.py; mic/TTS in its DA) =====
+
+from assistant import register_assistant
+
+register_assistant(bot, state, save_state, COLORS)
+
+
+# ===== Phase 8: scenario automation (scenes.py); dashboard runs separately =====
+
+from scenes import register_scenes
+
+register_scenes(bot)
+
+
+# ===== Start =====
+
+if not TOKEN:
+    raise RuntimeError("請設定 DISCORD_TOKEN")
+
+bot.run(TOKEN)

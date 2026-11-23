@@ -1,0 +1,99 @@
+# CHANGELOG
+
+## 2026-11-23 — Phase 3 SmartTimer
+
+- `bot.py` is now the main entry: contents of the working `bot_v2.py` plus `register_timer()`. `bot_v2.py` unchanged as backup. Old `bot.py` (which reset bulb state on every start) moved to `backup\2026-11-23\`.
+- `smart_timer.py`:
+  - No top-level `discord` import, so DA processes can import it.
+  - `SMARTLIFE_OWNER_ID` / `SMARTLIFE_CHANNEL_ID` optional (previously `KeyError` crash when missing). Notifications go to the channel the command came from.
+  - Notify loop marks events notified even on send failure (previously a mismatched channel caused a retry every second forever).
+  - Events not received through IoTtalk within 300 s are skipped so one lost event cannot block the queue.
+  - Added `/sleep` (light off, stop focus + water, keep alarms/reminders, list todos) and `/todo_delete`.
+  - Replacing an active study/break timer is announced explicitly.
+  - Todos store `created_at` / `completed_at`.
+  - Light events: blue (study), green (break / study finished), white (stop / break finished), off (sleep).
+- DA: the DA Generator downloads were split (IDF-only and ODF-only zips per device). Merged into one DA per device: `smarttimer314833008\` and `timerbridge314833008\`. SA calls `smart_timer` directly instead of the generated `safuncs` stubs (same approach that fixed WeatherReceiver).
+- Decision: Todos stay local SQLite only (no IoTtalk device); timer, reminder, water, alarm and sleep go through IoTtalk.
+- Added `tests\test_smart_timer.py` (offline, simulated IoTtalk hop).
+
+## 2026-11-23 (later) — IoTtalk integration
+
+- Bound TimerBridge/SmartTimer DM instances in SmartLife_314833008 via Browser MCP (Join 10/11 already existed).
+- Real end-to-end PASS: Discord /study demo_seconds:15 -> IoTtalk Join 11 -> SmartTimer -> Join 10 -> TimerBridge -> Discord notice + bulb_state.json blue->green.
+- Switched running bot from bot_v2.py to bot.py (19 commands registered).
+- Restarted the 3 old DAs (running since 2026-11-21); all re-registered with same IDs.
+- Found: M2 IDF publishes to iot.iottalk.tw but Join 5/6/7 deliver nothing to WeatherReceiver since 2026-11-21 05:00; Bulb web DA registration expired (now 1cfa.Bulb, unbound). Both need Project GUI, which now requires the project password.
+
+## 2026-11-23 (late) — Bindings and brightness fix
+
+- Root cause of the dead light and M2 paths: DiscordBridge, M2 and Bulb were unbound in the project. Rebound them, including Bulb under its new name 1cfa.Bulb.
+- bot.py reads the Discord token from token.txt (git-ignored) and falls back to .env.
+- Brightness: IoTtalk rescales Luminance-O unpredictably while Color-O passes raw values. Join 3 ODF function is now lum_full_314833008 (constant 100). DiscordBridge sends color * brightness on DiscordColor-I. The bulb_state.json contract is unchanged.
+
+## 2026-11-23 (night) — Phase 4 MusicPlayer
+
+- New music.py: pygame 2.6.1 local player with play/pause/resume/stop/next/previous/volume/status and auto-advance at track end. Added /playlist and /spotify (official link only, from SPOTIFY_PLAYLIST_URL).
+- smart_timer.py: commands carry a target (timer or music) and events carry a source. claim_command() is shared validation. next_event(source) is filtered per device. DB migration adds the timer_events.source column.
+- IoTtalk: new DFs MusicStatus-I_314833008 and MusicControl-O_314833008, new DM MusicPlayer_314833008, Join 12 (TimerCommand-I -> MusicControl-O) and Join 13 (MusicStatus-I -> TimerNotify-O).
+- New DA folder musicplayer314833008\ (DAI/DAN copied from the generated DAs; SA calls music.py).
+- Demo audio: tools\make_demo_music.py synthesizes three original tones into music\.
+- Decision: reuse the TimerBridge command queue instead of a second bridge device (fewer DFs/Joins). Trade-off: a single FIFO.
+
+## 2026-11-23 (late night) — Phase 5 PoseMonitor
+
+- New pose.py: MediaPipe Pose Landmarker (lite, models\pose_landmarker_lite.task) with local inference at 5 fps. Frames are never stored or uploaded.
+  - classify(): AWAY, UNKNOWN (visibility below 0.5), POSTURE_WARNING (shoulder tilt over 0.18, or head height below 70 % of the calibrated baseline), PRESENT.
+  - Monitor: debounced transitions (AWAY needs 5 s), auto-calibration from 10 samples, away/return notices, posture warning with 60 s cooldown, one sedentary notice per sitting.
+- Separate venv .venv-pose (requirements-pose.txt) so the main env is untouched. The main bot imports pose.py without mediapipe.
+- IoTtalk: DFs Posture-I_314833008 (IDF string) and PoseControl-O_314833008 (ODF string), DM PoseMonitor_314833008, Join 14 (TimerCommand-I -> PoseControl-O) and Join 15 (Posture-I -> TimerNotify-O).
+- Discord: /posture_start, /posture_stop, /posture, /sedentary (seconds).
+- Camera source comes from POSE_CAMERA (index, URL or file). Camera-open failure is reported to Discord. The camera is released on every exit path (verified by reopening it).
+
+## 2026-11-24 — Phase 6 GPS trips
+
+- Plan A: use the platform GPS Cyber Device (phone page /da/GPS/, IDF Geolocation). The Smartphone DA has no location data.
+- New DF Location-O_314833008 (ODF string) and DM TripLogger_314833008. Join 18: Geolocation -> Location-O with ODF function latlng_314833008 (formats "lat,lng" to avoid IoTtalk numeric rescaling).
+- New gps.py and DA triplogger314833008\: point filtering, Haversine distance, trips, geofence with hysteresis, Leaflet map file. Location replies are ephemeral only, and the DA log does not print coordinates.
+- smart_timer.notify_direct() sends Discord notices for data that already passed through IoTtalk without using the command queue.
+- Removed two accidental duplicate TripLogger device objects from the project (unbound, no joins).
+- SPOTIFY_PLAYLIST_URL appended to .env; /spotify verified.
+
+## 2026-11-24 (later) — Google Maps links, posture snapshot
+
+- Real phone GPS flows end to end (GPS object auto-bound to 9d4d.GPS).
+- /location adds a Google Maps search link; /trip_history adds a Google Maps walking-route link (Maps URLs, no API key).
+- /posture_snapshot saves raw + skeleton JPEGs to evidence\snapshots\ and attaches them in Discord. Only on explicit command; images stay local and never pass through IoTtalk.
+- emit(files=...) attaches files in notify_loop, restricted to files under the project folder.
+
+## 2026-11-24 (night) — Phase 7 voice assistant
+
+- New speech.py: WinRT zh-TW system TTS (Yating; Zhiwei for coach and keynote personas) and faster-whisper small STT, both local. New voice.py for the device side (listen, speak, persona, F8 push-to-talk).
+- New assistant.py: rule-based whitelisted intents (light, brightness, M2 weather, study/break/timer/stop, music play-by-name/control, todo add/list, sleep, snapshot, posture). Spotify voice requests are refused per policy.
+- smart_timer: event_hooks so the bot can react to device events, emit(**extra), anchor(), and silent events (empty text) are not posted.
+- music.execute(play) accepts a name substring.
+- IoTtalk: DFs VoiceCommand-I_314833008 and VoiceControl-O_314833008, DM VoiceAssistant_314833008, Join 16 (TimerCommand-I -> VoiceControl-O) and Join 17 (VoiceCommand-I -> TimerNotify-O).
+- Separate .venv-voice (requirements-voice.txt).
+- Music: four public-domain recordings from Internet Archive, with licenses in music\LICENSES.md.
+
+## 2026-11-24 (night) — Phase 8 scenes and dashboard
+
+- Reviewed the reference Hikari demo video (keyframes) and the Canva deck through the browser, with no download and no third-party plugin.
+- New scenes.py: the single scene controller. study_mode (timer + focus music + posture + TTS), reactions keyed by event kind (study_done, break_done, sleep, sedentary, posture_warning, fence_enter). Stale events are ignored, and break music plays only in study-mode sessions.
+- Device events now carry a structured kind.
+- New dashboard.py (Flask, 127.0.0.1 only) and web\dashboard.html. Whitelisted intents go to the ui_requests table, and the bot executes them with the shared assistant executor, so every action goes through IoTtalk. Voice 開始讀書 maps to study_mode.
+- tests\test_dashboard.py added; test_music no longer hard-codes the track count.
+
+## 2026-11-24 (late night) — Phase 9 docs
+
+- Sleep scene verified end to end.
+- docs\REPORT.md (full report from real test results only) and docs\DEMO_SCRIPT.md (demo shot list).
+- Word report (docs\SmartLife_期末報告.docx) and a 14-slide deck (docs\SmartLife_期末簡報.pptx), generated by tools\make_*.py in .venv-docs and checked through Office PDF renders.
+
+## 2026-11-24 (early morning) — phone GPS, voice eval, Qwen3-TTS, avatar, DevOps
+
+- PhoneGPS_314833008 (fixed device_id) with phone page /phone (token), Join 21 to TripLogger. Platform GPS (Join 18) kept as fallback.
+- Voice: STT vocabulary prompt and homophone normalization; synthetic-speech eval moved from 71-86% to 95-100% (docs\voice_eval.md).
+- Qwen3-TTS local server (GPU) as primary TTS with Windows-voice fallback; synthesized chime before speech.
+- Pose: side-view fix (narrow shoulders become UNKNOWN), selectable POSE_MODEL, fake-person evaluation with openly licensed photos.
+- Dashboard avatar from the user's sprite sheet.
+- SMARTLIFE_DATA data directory, Dockerfile, docker-compose.yml, GitHub Actions CI; image built and tests passed in the container.

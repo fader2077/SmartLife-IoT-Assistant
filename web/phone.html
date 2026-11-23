@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b3c49">
+<title>SmartLife GPS</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --bg:#f3f6f7; --card:#fff; --text:#1f2933; --muted:#5b6770; --accent:#028090;
+          --amber:#f2a541; --ok:#1e8e3e; --bad:#d92d20; --line:#e2e8ea; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0e1a1f; --card:#16252b; --text:#e6edf0; --muted:#9aa8ae; --line:#24363d; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:16px/1.45 system-ui, "Microsoft JhengHei", sans-serif; }
+  header { padding:14px 16px 6px; }
+  h1 { font-size:20px; margin:0; }
+  .muted { color:var(--muted); font-size:13px; }
+  #map { height:46vh; margin:8px 16px; border-radius:12px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0 16px; }
+  button { font:inherit; font-weight:600; padding:14px; border-radius:12px; border:0;
+           background:var(--accent); color:#fff; }
+  button.secondary { background:var(--card); color:var(--text); border:1px solid var(--line); }
+  button:disabled { opacity:.45; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px;
+          margin:10px 16px; padding:12px 14px; }
+  .stat { display:flex; justify-content:space-between; padding:3px 0; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px;
+         background:var(--muted); vertical-align:middle; }
+  .ok { background:var(--ok); } .warn { background:var(--amber); } .bad { background:var(--bad); }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>SmartLife 手機定位</h1>
+  <div class="muted">定位 → PhoneGPS（固定 ID）→ IoTtalk → TripLogger → 地圖</div>
+</header>
+<div id="map"></div>
+<div class="row">
+  <button id="track">▶ 開始追蹤</button>
+  <button id="trip" class="secondary" disabled>🚩 開始行程</button>
+</div>
+<div class="card">
+  <div class="stat"><span><span id="gpsDot" class="dot"></span>手機定位</span><span id="gps">未啟動</span></div>
+  <div class="stat"><span>精度</span><span id="acc">—</span></div>
+  <div class="stat"><span><span id="iotDot" class="dot"></span>經 IoTtalk 回傳</span><span id="iot">—</span></div>
+  <div class="stat"><span>行程</span><span id="tripInfo">—</span></div>
+  <div class="muted" id="notice"></div>
+  <div id="links" class="muted"></div>
+</div>
+<div class="card muted">
+  追蹤時請讓本頁維持在前景並保持螢幕開啟（已嘗試防止螢幕休眠）。
+  手機鎖定後不保證可以持續定位。關閉頁面或按「停止追蹤」即停止傳送。
+</div>
+<script>
+const token = new URLSearchParams(location.search).get('token') || '';
+const H = {'Content-Type': 'application/json', 'X-Phone-Token': token};
+const $ = id => document.getElementById(id);
+let watchId = null, wakeLock = null, lastSent = 0, marker, mine, line, accCircle, centered = false;
+
+const map = L.map('map', {zoomControl: false}).setView([23.7, 121], 7);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(map);
+
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (watchId !== null && document.visibilityState === 'visible') keepAwake();
+});
+
+function onFix(p) {
+  const {latitude: lat, longitude: lng, accuracy} = p.coords;
+  $('gps').textContent = '定位中'; $('gpsDot').className = 'dot ok';
+  $('acc').textContent = `±${Math.round(accuracy)} m` + (accuracy > 150 ? '（太粗，不送出）' : '');
+  const ll = [lat, lng];
+  if (!mine) {
+    mine = L.circleMarker(ll, {radius: 7, color: '#f2a541', fillOpacity: 1}).addTo(map);
+    accCircle = L.circle(ll, {radius: accuracy, color: '#f2a541', weight: 1, fillOpacity: .08}).addTo(map);
+  } else { mine.setLatLng(ll); accCircle.setLatLng(ll).setRadius(accuracy); }
+  if (!centered) { map.setView(ll, 17); centered = true; }
+  const now = Date.now();
+  if (accuracy <= 150 && now - lastSent > 2000) {      // at most one fix per 2 s
+    lastSent = now;
+    fetch('/api/phone/fix', {method: 'POST', headers: H,
+      body: JSON.stringify({lat, lng, accuracy})}).catch(() => {});
+  }
+}
+function onError(e) {
+  $('gpsDot').className = 'dot bad';
+  $('gps').textContent = e.code === 1 ? '未授權定位（請在瀏覽器設定允許）'
+                       : e.code === 2 ? '無法取得位置' : '定位逾時';
+}
+$('track').onclick = () => {
+  if (watchId === null) {
+    if (!navigator.geolocation) { onError({code: 2}); return; }
+    watchId = navigator.geolocation.watchPosition(onFix, onError,
+      {enableHighAccuracy: true, maximumAge: 0, timeout: 20000});
+    keepAwake();
+    $('track').textContent = '■ 停止追蹤'; $('trip').disabled = false;
+    $('gps').textContent = '等待授權／定位…'; $('gpsDot').className = 'dot warn';
+  } else {
+    navigator.geolocation.clearWatch(watchId); watchId = null;
+    wakeLock?.release?.(); wakeLock = null;
+    $('track').textContent = '▶ 開始追蹤'; $('gps').textContent = '已停止';
+    $('gpsDot').className = 'dot';
+  }
+};
+let tripActive = false;
+$('trip').onclick = async () => {
+  await fetch('/api/phone/trip', {method: 'POST', headers: H,
+    body: JSON.stringify({action: tripActive ? 'stop' : 'start'})});
+  refresh();
+};
+async function refresh() {
+  try {
+    const r = await fetch('/api/phone/state', {headers: H});
+    if (r.status === 403) { $('iot').textContent = '連結缺少或錯誤的 token'; return; }
+    const s = await r.json();
+    if (s.fix) {
+      const ll = [s.fix.lat, s.fix.lng];
+      marker ? marker.setLatLng(ll) : marker = L.marker(ll).addTo(map).bindPopup('IoTtalk 回傳位置');
+      $('iot').textContent = `${s.age} 秒前`;
+      $('iotDot').className = 'dot ' + (s.age < 15 ? 'ok' : s.age < 120 ? 'warn' : 'bad');
+      $('links').innerHTML = `<a href="https://www.google.com/maps/search/?api=1&query=${s.fix.lat},${s.fix.lng}" target="_blank">Google Maps 開啟目前位置</a>` +
+        (s.route ? `　<a href="${s.route}" target="_blank">行程路線</a>` : '');
+    }
+    if (s.points.length) line ? line.setLatLngs(s.points) : line = L.polyline(s.points, {color: '#028090', weight: 5}).addTo(map);
+    tripActive = !!s.trip;
+    $('trip').textContent = tripActive ? '🏁 結束行程' : '🚩 開始行程';
+    $('tripInfo').textContent = s.trip ? `#${s.trip.id}　${s.trip.distance_m} m　${s.trip.minutes} 分` : '未記錄';
+    $('notice').textContent = s.notices[0] || '';
+  } catch (e) { $('iot').textContent = '與電腦連線中斷'; $('iotDot').className = 'dot bad'; }
+}
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

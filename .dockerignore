@@ -1,0 +1,23 @@
+# secrets never go into images
+.env
+token.txt
+pass.txt
+*api*.txt
+MTU*.txt
+# local state, environments, generated files
+.venv*/
+smartlife.db
+bulb_state.json
+weather_state.json
+*.tmp
+logs/
+backup/
+downloads/
+evidence/
+models/
+docs/
+**/__pycache__/
+*.zip
+idf*/
+*odf/
+.git/

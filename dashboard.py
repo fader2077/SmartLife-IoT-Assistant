@@ -1,0 +1,237 @@
+"""SmartLife Web Dashboard (local only: http://127.0.0.1:5000).
+
+Read side: smartlife.db + bulb_state.json + weather_state.json (polling).
+Write side: whitelisted intents -> ui_requests table -> bot executes them
+with the same controller as Discord/voice, so every action still goes
+through IoTtalk. The dashboard never writes device state itself.
+
+Run: py dashboard.py
+"""
+
+import json
+import time
+
+from flask import Flask, jsonify, request, send_from_directory, abort
+
+import smart_timer as st
+import gps
+
+app = Flask(__name__, static_folder=None)   # /static served from web/static
+WEB = st.BASE / "web"
+
+COLORS = {"red", "green", "blue", "yellow", "purple", "cyan", "white",
+          "orange"}
+SIMPLE = {"light_on", "light_off", "weather", "sleep", "snapshot", "posture",
+          "pose_start", "pose_stop", "todo_list"}
+MUSIC = {"play", "pause", "resume", "stop", "next", "previous", "volume"}
+
+
+def valid(intent):
+    """Whitelist + range checks; returns a clean intent dict or None."""
+    k = intent.get("intent")
+    if k in SIMPLE:
+        return {"intent": k}
+    if k == "light" and intent.get("color") in COLORS:
+        return {"intent": k, "color": intent["color"]}
+    if k == "brightness" and str(intent.get("value", "")).isdigit():
+        return {"intent": k, "value": max(0, min(100, int(intent["value"])))}
+    if k == "timer" and intent.get("action") in ("study", "break", "stop",
+                                                 "timer"):
+        m = int(intent.get("minutes") or 25)
+        return {"intent": k, "action": intent["action"],
+                "minutes": max(1, min(180, m))}
+    if k == "music" and intent.get("action") in MUSIC:
+        out = {"intent": k, "action": intent["action"]}
+        if intent["action"] == "volume":
+            out["value"] = max(0, min(100, int(intent.get("value", 50))))
+        return out
+    if k == "todo_add" and 0 < len(str(intent.get("title", ""))) <= 100:
+        return {"intent": k, "title": str(intent["title"])}
+    return None
+
+
+def read_json(name):
+    try:
+        return json.loads((st.DATA / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+@app.get("/")
+def index():
+    return send_from_directory(WEB, "dashboard.html")
+
+
+@app.get("/static/<path:name>")
+def static_file(name):
+    return send_from_directory(WEB / "static", name)
+
+
+@app.get("/api/state")
+def state():
+    now = time.time()
+    weather = {k: {"value": v.get("value"),
+                   "age": round(now - v.get("timestamp", 0))}
+               for k, v in read_json("weather_state.json").items()}
+    with st.database() as db:
+        job = db.execute("SELECT mode, due FROM timer_jobs "
+                         "WHERE id = 'focus'").fetchone()
+        todos = [dict(r) for r in db.execute(
+            "SELECT id, title FROM todos WHERE done = 0 ORDER BY id LIMIT 10")]
+        events = [dict(source=r["source"], time=r["created"],
+                       text=json.loads(r["body"]).get("text", ""))
+                  for r in db.execute(
+                      "SELECT source, created, body FROM timer_events "
+                      "WHERE json_extract(body, '$.text') != '' "
+                      "ORDER BY rowid DESC LIMIT 25")]
+        last_seen = {r["source"]: round(now - r["t"]) for r in db.execute(
+            "SELECT source, MAX(created) t FROM timer_events GROUP BY source")}
+        music = db.execute(
+            "SELECT body FROM timer_events WHERE source = 'music' AND "
+            "json_extract(body, '$.text') LIKE '%🎵%' "
+            "ORDER BY rowid DESC LIMIT 1").fetchone()
+        trip = db.execute("SELECT MAX(id) FROM trips").fetchone()[0]
+        pts = [[r["lat"], r["lng"]] for r in db.execute(
+            "SELECT lat, lng FROM gps_points WHERE trip_id = ? ORDER BY ts",
+            (trip,))] if trip else []
+        voice_busy = {r["a"]: r["created"] for r in db.execute(
+            "SELECT json_extract(body, '$.action') a, MAX(created) created "
+            "FROM timer_commands WHERE json_extract(body, '$.target') = 'voice' "
+            "AND acknowledged = 0 AND created > ? GROUP BY a", (now - 30,))}
+        recent = db.execute(
+            "SELECT body FROM timer_events WHERE created > ? "
+            "ORDER BY rowid DESC LIMIT 1", (now - 6,)).fetchone()
+    # assistant avatar state (spritesheet rows in web/dashboard.html)
+    last = json.loads(recent["body"]) if recent else {}
+    if "listen" in voice_busy:
+        avatar = "waiting"
+    elif "speak" in voice_busy:
+        avatar = "waving"
+    elif "失敗" in last.get("text", ""):
+        avatar = "failed"
+    elif last.get("kind") in ("study_done", "break_done", "sleep",
+                              "fence_enter"):
+        avatar = "jumping"
+    elif last:
+        avatar = "review"
+    else:
+        avatar = "idle"
+    fix = gps.last_fix()
+    if fix:
+        last_seen["gps"] = round(now - fix["ts"])
+    m2 = [v["age"] for v in weather.values()]
+    if m2:
+        last_seen["m2"] = min(m2)
+    return jsonify({
+        "now": now,
+        "avatar": avatar,
+        "bulb": read_json("bulb_state.json"),
+        "weather": weather,
+        "timer": {"mode": job["mode"],
+                  "remaining": max(0, round(job["due"] - now))} if job else None,
+        "todos": todos,
+        "music": json.loads(music["body"])["text"] if music else None,
+        "events": events,
+        "last_seen": last_seen,
+        "location": fix,
+        "trip": pts,
+        "route": gps.google_route() if len(pts) > 1 else None,
+    })
+
+
+@app.post("/api/action")
+def action():
+    intent = valid(request.get_json(silent=True) or {})
+    if not intent:
+        abort(400)
+    with st.database() as db:
+        db.execute("INSERT INTO ui_requests (intent, created) VALUES (?, ?)",
+                   (json.dumps(intent, ensure_ascii=False), time.time()))
+    return jsonify({"queued": intent})
+
+
+# =================================
+# Phone GPS page (reached through Tailscale HTTPS; token required)
+# =================================
+
+import os
+import hmac
+from dotenv import load_dotenv
+
+load_dotenv(st.BASE / ".env")
+PHONE_TOKEN = os.getenv("PHONE_TOKEN", "")
+
+
+def phone_ok():
+    sent = request.headers.get("X-Phone-Token") or request.args.get("token", "")
+    return bool(PHONE_TOKEN) and hmac.compare_digest(sent, PHONE_TOKEN)
+
+
+@app.get("/phone")
+def phone_page():
+    if not phone_ok():
+        abort(403)
+    return send_from_directory(WEB, "phone.html")
+
+
+@app.post("/api/phone/fix")
+def phone_fix():
+    if not phone_ok():
+        abort(403)
+    d = request.get_json(silent=True) or {}
+    try:
+        ok = gps.queue_phone_fix(d["lat"], d["lng"], d.get("accuracy", 0))
+    except (KeyError, TypeError, ValueError):
+        abort(400)
+    return jsonify({"queued": ok})
+
+
+@app.get("/api/phone/state")
+def phone_state():
+    """What came back through IoTtalk (TripLogger), for the live map."""
+    if not phone_ok():
+        abort(403)
+    now = time.time()
+    with st.database() as db:
+        trip = db.execute("SELECT * FROM trips WHERE status = 'ACTIVE'"
+                          ).fetchone()
+        tid = trip["id"] if trip else db.execute(
+            "SELECT MAX(id) FROM trips").fetchone()[0]
+        pts = [[r["lat"], r["lng"]] for r in db.execute(
+            "SELECT lat, lng FROM gps_points WHERE trip_id = ? ORDER BY ts",
+            (tid,))] if tid else []
+        notices = [json.loads(r["body"])["text"] for r in db.execute(
+            "SELECT body FROM timer_events WHERE source = 'gps' "
+            "ORDER BY rowid DESC LIMIT 3")]
+    fix = gps.last_fix()
+    return jsonify({
+        "fix": fix, "age": round(now - fix["ts"]) if fix else None,
+        "trip": {"id": trip["id"], "distance_m": round(trip["distance_m"]),
+                 "minutes": int(now - trip["start"]) // 60} if trip else None,
+        "points": pts, "notices": notices,
+        "route": gps.google_route(tid) if len(pts) > 1 else None,
+    })
+
+
+@app.post("/api/phone/trip")
+def phone_trip():
+    if not phone_ok():
+        abort(403)
+    action = (request.get_json(silent=True) or {}).get("action")
+    with st.database() as db:
+        last = db.execute("SELECT channel FROM timer_commands "
+                          "ORDER BY created DESC LIMIT 1").fetchone()
+    channel = os.getenv("SMARTLIFE_CHANNEL_ID") or (last["channel"] if last else 0)
+    if action == "start":
+        return jsonify({"trip": gps.trip_start("phone", channel)})
+    if action == "stop":
+        return jsonify({"summary": gps.trip_stop()})
+    abort(400)
+
+
+if __name__ == "__main__":
+    # Local only: shows location and controls devices; never bind publicly
+    # 127.0.0.1 on the host; Docker sets DASHBOARD_HOST=0.0.0.0 and publishes
+    # the port to 127.0.0.1 only (see docker-compose.yml)
+    app.run(host=os.getenv("DASHBOARD_HOST", "127.0.0.1"), port=5000,
+            debug=False)

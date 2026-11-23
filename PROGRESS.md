@@ -1,0 +1,227 @@
+# PROGRESS.md
+
+最後更新：2026-11-23 23:55
+
+目前階段：Phase 5 Webcam 姿態辨識的程式與 IoTtalk 已完成。需要真人在鏡頭前的驗收項目尚未實測（見下方）。下一階段：Phase 6 GPS。
+
+## 2026-11-24 清晨更新（最新，優先閱讀）
+
+- **手機 GPS（固定 ID，免重新綁定）**：新增 DM PhoneGPS_314833008（DF PhoneLocation-I_314833008，IDF string "lat,lng,accuracy"），DA `phonegps314833008\`（device_id 2e4c761c-dbb8-450a-9c86-915bf4376c0a），Join 21：PhoneLocation-I → Location-O（TripLogger）。
+  - 手機頁面 `web\phone.html`（Dashboard 的 `/phone?token=...`，token 為 .env 的 PHONE_TOKEN，不得公開）：watchPosition、Wake Lock 防休眠、即時地圖顯示經 IoTtalk 回傳的位置、開始／結束行程、Google Maps 連結。精度超過 150 m 的定位不送出。
+  - 實測 PASS：API 送一筆定位 → PhoneGPS → IoTtalk → TripLogger，約 1 秒（座標未輸出）。
+  - HTTPS 完成（2026-11-24）：電腦與手機（realme-x50-5g）都改用 Tailscale 帳號 jiexinli233，`tailscale serve --bg 5000`（只限 tailnet）。手機開 https://desktop-pf5bfv9.tail53df64.ts.net/phone?token=（PHONE_TOKEN，見 .env）。已驗證：憑證有效；/phone 沒帶 token 回 403，帶 token 回 200；/api/state 回 200。筆電 laptop-olrl25kj 仍在舊帳號 jiexinli3，連不到。
+- **語音評估**（docs\voice_eval.md，合成語音，不是真人）：
+  - 修正前意圖正確率 71–86%。加入 STT 詞彙提示與同音字校正表後提升到 95–100%。此校正表是針對同一組句子調的，有過擬合風險。
+  - 每句 STT＋解析約 1.4 秒。
+  - oCam 錄影沒有可用語音（音軌靜音），無法用來測試。
+- **Qwen3-TTS**：`.venv-qwen`（Py3.11、torch 2.6 cu124、qwen-tts），模型 Qwen3-TTS-12Hz-1.7B-CustomVoice（Apache-2.0）。
+  - `qwen_tts_server.py`（127.0.0.1:5051）。角色：normal=vivian、coach=dylan、keynote=uncle_fu，再加上風格指示。
+  - `speech.speak` 優先使用 Qwen，失敗時改用 Windows 語音。每句合成 1.4–6.5 秒（28 字約 9.8 秒）。
+  - 18 句意圖 18/18 正確，但數字參數有誤（例如「二十五」辨識成「一十五」）。
+  - 播報前會先播放程式合成的原創提示音（TTS_CHIME=1）。
+- **假人姿態測試**（tests\pose_fake_person_eval.py，使用 downloads\people 的公有領域與 CC 照片，授權見 LICENSES.md）：校準、久坐、離席、回座、姿勢提醒全部觸發，PASS。
+  - 修正 bug：側面坐姿時肩寬接近 0，傾斜值被算成 143 而誤判；現在改判 UNKNOWN。
+- **Dashboard 助理角色**：使用 pixel-weaver-chibi-v2 sprite sheet（8×11，192×208），依狀態切換動畫：待機、說話中（waving）、聆聽中、情境觸發、處理中、錯誤。實測說話時會切到 waving。注意：這是 sprite 動畫，不是 Live2D 模型。
+- **DevOps**：
+  - 資料路徑改為可由 SMARTLIFE_DATA 設定（預設專案根目錄，Windows 行為不變；改動前已備份到 backup\2026-11-24）。燈光與氣象回歸測試 PASS。
+  - Dockerfile（核心服務，不含硬體 DA）、docker-compose.yml（Discord token 以 secret 掛載、Dashboard 只對 127.0.0.1 開放）、.github\workflows\ci.yml（測試、在 image 內跑測試、檢查 compose）。
+  - 本機 docker build 成功（206 MB），容器內 4 個核心測試 PASS，`docker compose config` 通過。
+  - Kubernetes 不採用：硬體 DA 綁定 Windows 的 Webcam、麥克風、GPU；單機也沒有排程需求。
+  - 已 `git init`，**尚未 commit 或 push**。SA.py 與 sensors.py 內有課程 MQTT 帳密，只能放 private repo。
+- 音效：不使用 memes.tw 的館長音檔（真人聲音，沒有授權）。
+- 事故：Browser MCP 操作 Discord 時，分頁被切到使用者的私訊，因此誤送一則文字訊息「/light green」，也跳出 Wordle 授權視窗（已取消，未授權）。是否刪除該訊息待使用者決定。之後改為先確認網址，或改用 Dashboard API 測試（已記到 memory）。
+## Phase 9 繳交資料（2026-11-24 00:45）
+
+- /sleep 情境真實測試 PASS：bulb_state brightness 0、Bulb 網頁 rgb(0,0,0)、音樂停止、姿態監測停止且攝影機可被其他程式重新開啟、TTS「晚安，祝你好夢。」acknowledged、bot log 有 [Scene] sleep。
+- 使用者自行觸發的 /posture_snapshot PASS（Discord 附原圖與骨架圖）。
+- 新增 docs\REPORT.md（14 節完整報告，只列真實結果，PASS 與 NOT_RUN 分開）、docs\DEMO_SCRIPT.md（14 個分鏡，約 7 分鐘，含備案）。
+- 使用者選擇 Word + PowerPoint：
+  - docs\SmartLife_期末報告.docx（10 頁，由 docs\REPORT.md 轉換，架構圖為 docs\architecture.png）。
+  - docs\SmartLife_期末簡報.pptx（14 頁 16:9，每頁附講者備註）。
+  - 兩份都經 Word／PowerPoint COM 轉 PDF 檢查版面，修正了表格欄寬、巢狀清單、架構圖溢出、PASS 數（15）。
+- 重新產生：.venv-docs\Scripts\python.exe tools\make_arch_diagram.py、	ools\make_report_docx.py、	ools\make_slides.py（改 REPORT.md 後重跑即可）。
+- 剩下：依 docs\DEMO_SCRIPT.md 錄影（使用者執行）；NOT_RUN 項目可在錄影時順便實測，再回填報告。
+
+## Phase 8 情境自動化與 Dashboard（2026-11-24 00:37）
+
+- 參考資料：使用 Browser MCP 看原 Hikari 專題 YouTube demo（298 秒關鍵影格，無逐字稿）與 53 頁 Canva 簡報，沒有下載影片，也沒安裝第三方 video 外掛（供應鏈風險）。
+  - 對方 Dashboard 是 Node-RED UI：GPS 歷史地圖、熱力圖、開關燈、時間；資料存 Google Sheet。
+- `scenes.py`（bot 內唯一的情境控制器）。所有動作都走共用命令佇列（TimerBridge → IoTtalk → 裝置），觸發條件是經 IoTtalk 回來的裝置事件的 `kind`：
+  - /study_mode（以及語音「開始讀書」）：計時 STUDY（藍燈）、專注音樂 FOCUS_TRACK（Moonlight）、姿態監測、TTS 一次啟動。
+  - study_done：讀書模式中改播休息曲 BREAK_TRACK（Chopin Op69）並播報 TTS；一般 /study 只播報 TTS，不自動放音樂。
+  - break_done：停止音樂並播報。
+  - sleep（/sleep 或語音「晚安」）：停止音樂、停止姿態監測、播報晚安。
+  - sedentary、posture_warning（PoseMonitor）：TTS 提醒。
+  - fence_enter（地理圍欄）：TTS「歡迎回家」。
+  - 超過 120 秒的過期事件不觸發情境。
+- 事件加入結構化 `kind`：SmartTimer（study_done、break_done、sleep）、PoseMonitor（sedentary、posture_warning、away、back）、TripLogger（fence_enter、fence_exit）。
+- Dashboard：`dashboard.py`（Flask 3.1.3，只綁定 127.0.0.1:5000）加上 `web\dashboard.html`（每 2 秒輪詢、Leaflet+OSM 地圖、Google Maps 連結、深淺色主題）。
+  - 卡片：燈泡、M2（30 秒過期標示、註明遠端量測）、計時器、音樂、待辦、姿態、裝置近期活動、GPS 地圖、事件紀錄。
+  - 按鈕送出白名單意圖到 `ui_requests` 表，由 bot 用同一個 `assistant.execute` 執行（經 IoTtalk）並在 Discord 與 TTS 回覆。Dashboard 本身不寫任何裝置狀態。
+  - 啟動：`cd D:\iot\SmartLife; py dashboard.py`，然後開 http://127.0.0.1:5000/
+- 測試：
+  - `py tests\test_dashboard.py` PASS（白名單、數值範圍、400 拒絕、state API、讀書模式依序送出 4 條命令、study_done 反應、過期事件忽略）。
+  - 回歸 test_smart_timer、test_gps、test_assistant、test_music PASS（test_music 改成依實際曲目數判斷）。
+  - 真實 Discord：/study_mode demo_seconds:20 → 「專注模式開始」、播放 04_Beethoven_Moonlight、姿態監測啟動、校準完成 → 20 秒後「⏰ 專注時間結束」→ 燈變綠、音樂自動切到 05_Chopin_Waltz_Op69（bot log 有 `[Scene] study_done`）。PASS。
+  - Dashboard 實測：畫面顯示燈泡綠色、M2 26.1 °C、各裝置活動時間、地圖；按「停止並釋放攝影機」和「⏹」→ Discord 顯示「🖥️ Dashboard：姿態監測停止命令已送出」「姿態監測已停止，攝影機已釋放」「🎵 已停止」。PASS。
+  - TTS 播報 4 次，全部 acknowledged。
+  - NOT_RUN：睡前情境連動、久坐 TTS、回家 TTS 的真人實測。
+- Bot 共 47 個指令。目前背景執行：bot、dashboard，以及 9 個 DA（discordbridge、m2、weatherreceiver、timerbridge、smarttimer、musicplayer、posemonitor、triplogger、voiceassistant）。
+
+## Phase 7 語音助理（2026-11-24 00:25）
+
+- 架構：
+  - VoiceAssistant DA（`.venv-voice`）：麥克風錄音 → faster-whisper small（本機 CPU）辨識成文字 → `emit(source="voice", transcript=...)`。
+  - IDF `VoiceCommand-I_314833008` → Join 17 → TimerBridge `TimerNotify-O` → bot 的 `event_hooks` → `assistant.parse()`（純規則、白名單意圖）→ 執行（燈光、M2、計時器、音樂、待辦、睡前、拍照、姿態）→ Discord 回覆。
+  - 回覆文字經 TimerCommand-I（target voice, speak）→ Join 16 → `VoiceControl-O_314833008` → Windows 內建語音 TTS 從喇叭播出。
+- TTS：WinRT OneCore 系統語音，離線執行，不需外部服務。角色 normal＝Yating 女聲；coach（熱血教練）、keynote（科技發表）＝Zhiwei 男聲加原創措辭與語速，不模仿真人聲音，並標示為 AI 合成。
+- Spotify：語音提到 Spotify 一律拒絕，並引導使用 /spotify（遵守 Spotify Developer Policy 與 AGENTS.md）。
+- Discord：/voice_listen（2–10 秒）、/voice_text（文字測試）、/voice_say（TTS）、/voice_persona。電腦上按 F8 可直接說話 5 秒（push-to-talk，回覆到最近一次 /voice_listen 的頻道，或 SMARTLIFE_CHANNEL_ID）。
+- IoTtalk：DF VoiceCommand-I_314833008（IDF string）、VoiceControl-O_314833008（ODF string），DM VoiceAssistant_314833008（device_id 97d16969-5fa0-4de8-89e6-155cb2202f4d），Join 16、Join 17。
+- 啟動：`cd D:\iot\SmartLife\voiceassistant314833008; ..\.venv-voice\Scripts\python.exe DAI.py`
+- 測試：
+  - `py tests\test_assistant.py`：PASS（23 種說法、中文數字、M2 過期判斷）。
+  - TTS 合成語音再交給 STT 辨識：「開始讀書 25 分鐘。」PASS。
+  - Discord 實測：/voice_text「播放蕭邦的歌」→ MusicPlayer 播放 05_Chopin（經 IoTtalk）PASS；「現在溫度多少」→ M2 即時值 PASS；「用Spotify播放無中生有」→ 拒絕並引導 /spotify PASS。
+  - 3 次 speak 命令經 IoTtalk 送達並播放完成（acknowledged=1）。
+  - /voice_listen 3（Agent 端無人說話）→ 走完整條路徑，回覆「沒有聽到聲音」PASS。
+  - NOT_RUN：使用者真人說話的辨識率、F8 熱鍵、/voice_persona 切換。
+- 音樂：新增 4 首公有領域錄音（Internet Archive，Public Domain Mark 1.0 或 CC0；Beethoven、Chopin），下載到 `downloads\music\`，經 pygame 載入驗證後複製到 `music\`，授權記錄在 `music\LICENSES.md`。
+  - Wikimedia Commons 對校園 IP 回 429（限流），所以改用 Internet Archive。
+  - 沒有從 YouTube 下載（違反 YouTube 服務條款）。〈無中生有〉是有版權的流行歌，沒有合法免費來源，未下載。
+- Phase 5 鏡頭前驗收：Discord 紀錄顯示使用者已完成校準、姿勢提醒、久坐提醒（30 秒）、離席、回座、停止，全部 PASS。
+- GPS：使用者刷新手機頁面後，名稱從 9d4d 變成 cf6b；cf6b.GPS 已綁定，資料正常流入。
+
+## 2026-11-24 更新
+
+- 手機 GPS 端到端 PASS：手機開 GPS 頁 → Project 的 GPS 物件自動綁定 `9d4d.GPS`（當時線上只有這一個 GPS 裝置，**待使用者確認手機頁面頂端顯示的名稱是 9d4d.GPS**）→ Join 18 → TripLogger 每秒 `[GPS] ok`，最後定位 0.2 秒前。座標沒有輸出到紀錄或對話中。
+- Google Maps（不需要 API key）：/location 附 Google Maps 查詢連結；/trip_history 附 Google Maps 步行路線連結（起點、終點，加上最多 8 個均勻取樣的中途點）。`gps.google_route()` 已加入 test_gps。
+- `/posture_snapshot`：只有下指令時才拍照，存原圖與骨架圖到 `evidence\snapshots\`（已列入 .gitignore），由 bot 附加到 Discord。監測中用最近一格畫面，沒在監測就臨時開相機拍一張後立即釋放。影像不經過 IoTtalk，只傳事件文字與本機路徑；bot 只附加專案資料夾內的檔案。
+  - 測試：test_pose PASS（影片來源單次快照產生 2 個檔案）。範例人物圖的骨架標註經肉眼確認正確。真實 Webcam 快照 NOT_RUN（留給使用者自己觸發，Agent 不主動拍攝使用者）。
+- Bot 共 42 個指令。重啟過 bot、TripLogger、PoseMonitor（bot 只有 1 個實例）。
+
+## Phase 6 狀態（2026-11-24）
+
+- 方案 A：沿用平台 GPS Cyber Device。手機開 https://class.iottalk.tw/da/GPS/（HTTPS，需允許定位）→ IDF `Geolocation`（2 個 float）。平台 Smartphone DA 只有加速度、陀螺儀、方位，沒有定位。
+- IoTtalk：
+  - 新 DF `Location-O_314833008`（ODF string），新 DM `TripLogger_314833008`。
+  - Join 18：GPS.Geolocation → Location-O。ODF function `latlng_314833008` 輸出 `"lat,lng"` 字串，避免數值被縮放。
+  - 專案中的 `GPS` 物件**尚未綁定**：手機每次開頁都會產生新的隨機名稱，開頁後要在 Project 綁定一次。
+  - 誤加的 2 個 TripLogger 重複物件（do_id 5920、5921，未綁定、沒有 Join）已刪除。單一 DF 的 DM 在 Model 選單點一次就會加入一次，不要重複點。
+- 程式：`gps.py`（Haversine、0,0／超出範圍／NaN 過濾、>50 m/s 跳點過濾、<5 m 抖動不計距離、地理圍欄 1.2 倍遲滯、Leaflet+OSM 地圖 `web\trip_map.html`），DA `triplogger314833008\`（device_id f704dcc0-dfe0-449f-89ed-f26bf6a03516，主環境）。
+- `smart_timer.notify_direct()`：資料已經過 IoTtalk 送達 ODF 時，直接產生 Discord 通知（anchor 命令已確認，不會進入命令佇列）。
+- Discord（全部只有自己看得到的 ephemeral 回覆）：/location /trip_start /trip_stop /trip_status /trip_history /geofence_set /geofence_clear /trip_delete。
+- 測試：`py tests\test_gps.py` PASS（離線，座標為合成 demo 值）。回歸 test_smart_timer、test_music PASS。Bot 註冊 41 個指令。
+- NOT_RUN：手機真實定位 → IoTtalk → TripLogger，地圖與圍欄實測。需要使用者手機開頁並授權，Agent 再綁定 GPS 物件。
+- /spotify：已設定 `SPOTIFY_PLAYLIST_URL`，Discord 實測回傳官方歌單連結。PASS。
+
+## Phase 5 狀態
+
+- `pose.py` 加上 DA `posemonitor314833008\`（device_id c7c4da11-5823-45e5-baf4-35bd5f576c8d），**必須用 `.venv-pose` 執行**：
+  `cd D:\iot\SmartLife\posemonitor314833008; ..\.venv-pose\Scripts\python.exe DAI.py`
+- IoTtalk：DF Posture-I_314833008（IDF string）、PoseControl-O_314833008（ODF string），DM PoseMonitor_314833008；Join 14 TimerCommand-I → PoseControl-O，Join 15 Posture-I → TimerNotify-O。都已綁定。
+- Webcam：Live Streamer CAM 310P（index 0）。`POSE_CAMERA` 可改成手機 IP-cam URL 或影片檔。
+- 測試結果：
+  - `.venv-pose\Scripts\python.exe tests\test_pose.py`：PASS（規則、狀態機、真實 MediaPipe 跑影片檔、攝影機開啟失敗的處理）。
+  - MediaPipe 範例人物圖：偵測到 33 個關鍵點，判定 PRESENT。PASS。
+  - Discord 真實操作：/sedentary 30、/posture_start（Webcam 開啟）、自動「🚶 偵測到離席」（鏡頭前無人）、/posture、/posture_stop（之後另一個程式可以重新開啟攝影機，證明已釋放）。PASS。
+  - NOT_RUN（需要使用者坐在鏡頭前）：回座、校準、姿勢提醒、30 秒久坐提醒、預覽視窗（`POSE_PREVIEW=1`）。
+    驗收步驟：/sedentary 30 → /posture_start → 正坐 3 秒 → 頭往下或肩膀歪 3 秒 → 正坐 30 秒 → 離開 5 秒再回來 → /posture_stop。
+
+## 已完成
+
+- Phase 1 燈光、Phase 2 M2 氣象（2026-11-21；2026-11-23 回歸 PASS）。
+- Phase 3 計時器／提醒／待辦（`smart_timer.py`，2026-11-23 全部 PASS）。
+- Phase 4 本機音樂（`music.py`，2026-11-23 全部 PASS）；Spotify 只提供官方連結（`/spotify`，需要設定 `SPOTIFY_PLAYLIST_URL`）。
+
+## 架構重點（新 Session 必讀）
+
+- 正式入口：`bot.py`（= bot_v2 + `register_timer` + `register_music`）。`bot_v2.py` 只做備份，不要執行。
+- Token：`bot.py` 優先讀 `token.txt`，其次 `.env` 的 DISCORD_TOKEN。Project 密碼在 `pass.txt`。兩個檔案都已列入 .gitignore，**內容不得輸出**。
+- 命令佇列（`smartlife.db`，`smart_timer.py`）：
+  - `submit(action, channel, target="timer"|"music")` 寫入 `timer_commands`。
+  - TimerBridge IDF `TimerCommand-I` 會一直推送最舊、尚未確認的命令。
+  - IoTtalk Join 11 → SmartTimer `TimerControl-O`；Join 12 → MusicPlayer `MusicControl-O`。兩個 ODF 都會收到所有命令，`claim_command()` 只接受 target 符合的命令。
+  - 處理後 `emit(source=...)` 寫入事件。SmartTimer IDF `TimerEvent-I`（Join 10）和 MusicPlayer IDF `MusicStatus-I`（Join 13）各自推送自己 source 的事件，送到 TimerBridge ODF `TimerNotify-O`。
+  - 事件 received=1 後，bot 的 notify_loop 才會發 Discord 訊息並改燈。
+- 限制：一條命令佇列。如果 MusicPlayer 沒在執行，音樂命令最多會卡住後面的計時命令 120 秒（COMMAND_TTL）。
+- 亮度：IoTtalk 對 Luminance-O 的縮放不可預測，所以 Join 3 的 ODF 函式改成 `lum_full_314833008`（固定 100）。DiscordBridge 的 `DiscordColor-I` 改為送出 color × brightness（bulb_state.json 格式不變）。
+
+## IoTtalk 實際設定（2026-11-23 以 Browser MCP 建立並驗證）
+
+| Join | IDF | ODF | ODF Function |
+|---|---|---|---|
+| 2 | DiscordColor-I_314833008 | Color-O | 原設定 |
+| 3 | DiscordBrightness-I_314833008 | Luminance-O | lum_full_314833008（return 100） |
+| 5/6/7 | CO2/Humidity/Temperature_314833008 | message-o-314833008-v2 | 原設定 |
+| 10 | TimerEvent-I_314833008 | TimerNotify-O_314833008 | x1 |
+| 11 | TimerCommand-I_314833008 | TimerControl-O_314833008 | x1 |
+| 12 | TimerCommand-I_314833008 | MusicControl-O_314833008 | x1 |
+| 13 | MusicStatus-I_314833008 | TimerNotify-O_314833008 | x1 |
+
+| DM | Device Name | device_id | DF |
+|---|---|---|---|
+| TimerBridge_314833008 | timerbridge314833008 | 8ebf0cf4-4f1d-4ad1-949d-e5526ddc26df | TimerCommand-I, TimerNotify-O |
+| SmartTimer_314833008 | smarttimer314833008 | ba13eb26-3ad6-4ace-b54f-07b3d9cd9725 | TimerEvent-I, TimerControl-O |
+| MusicPlayer_314833008（新） | musicplayer314833008 | 82738573-f2d4-4ee5-8340-0d13e8953de9 | MusicStatus-I（IDF string）, MusicControl-O（ODF string） |
+| M2_314833008 | m2hw7314833008 | MAC 005056C00008 | |
+| Bulb | 1cfa.Bulb（網頁重新整理會改名，需要重新綁定） | | |
+
+GUI 操作要點：
+- 建立 DF／DM：classgui `/dfm` → 點左上「Device Feature」切換到「Device Model」→ 選「add new DM」→ 勾選 DF → `#model_save` → 在 prompt 輸入名稱。
+- 建立 Join：先點 IDF 方塊，再點 ODF 方塊，然後按 Save。
+- 開啟 Project：點「Select a project」下拉 → 點專案 → 輸入密碼。
+
+## 測試結果（2026-11-23，全部是真實 Discord + IoTtalk）
+
+| 項目 | 結果 |
+|---|---|
+| tests\test_smart_timer.py、tests\test_music.py（離線） | PASS |
+| /ping /light red /brightness 50 /off /on /status /weather | PASS（Bulb 網頁 RGB 與 M2 數值已核對） |
+| /study(15s) /break /timer /stop /remind /water(重複, 0 停止) /alarm(台灣時間) /sleep(關燈) /todo_add/list/done/delete | PASS |
+| /music_play pause resume volume next previous status stop、播完自動下一首、/playlist | PASS（播放器紀錄 `logs\musicplayer314833008.out.log`） |
+| /spotify | PASS（未設定 URL 時正確提示） |
+| Discord 斷線重連不重複啟動 loop | NOT_RUN（程式有 is_running() 防護） |
+| 停止 M2 超過 30 秒的過期顯示 | PASS（2026-11-23 M2 斷流期間顯示「資料已過期」0/3） |
+
+## 目前執行中的 Process（Agent 以背景方式啟動，輸出在 `logs\`）
+
+bot.py、discordbridge、m2hw7、weatherreceiver_v2、timerbridge、smarttimer、musicplayer。
+- 查 PID 與資料夾：`py -c "import psutil; [print(p.pid, p.cwd()) for p in psutil.process_iter(['name']) if p.info['name']=='python.exe']"`
+
+## 重新啟動指令
+
+```powershell
+cd D:\iot\SmartLife; py bot.py
+cd D:\iot\SmartLife\discordbridge314833008; py DAI.py
+cd D:\iot\SmartLife\m2hw7314833008; py DAI.py
+cd D:\iot\SmartLife\weatherreceiver314833008_v2; py DAI.py
+cd D:\iot\SmartLife\timerbridge314833008; py DAI.py
+cd D:\iot\SmartLife\smarttimer314833008; py DAI.py
+cd D:\iot\SmartLife\musicplayer314833008; py DAI.py
+cd D:\iot\SmartLife\posemonitor314833008; ..\.venv-pose\Scripts\python.exe DAI.py
+cd D:\iot\SmartLife\triplogger314833008; py DAI.py
+cd D:\iot\SmartLife\voiceassistant314833008; ..\.venv-voice\Scripts\python.exe DAI.py
+cd D:\iot\SmartLife; py dashboard.py      # http://127.0.0.1:5000/
+cd D:\iot\SmartLife\phonegps314833008; py DAI.py
+cd D:\iot\SmartLife; .venv-qwen\Scripts\python.exe qwen_tts_server.py   # GPU TTS（選用）
+```
+
+手機 GPS：手機開 https://class.iottalk.tw/da/GPS/，每次刷新都會產生新名稱，要在 Project 重新綁定 GPS 物件。
+
+Bulb：https://class.iottalk.tw/da/Bulb/（重新整理後要在 Project 重新綁定）
+
+## 未完成／待確認
+
+- [ ] `.env` 加入 `SPOTIFY_PLAYLIST_URL=`（使用者自己的官方歌單連結）。
+- [ ] `music\` 目前只有 3 首自動產生的示範音（`tools\make_demo_music.py`）。真正的音樂請放入合法取得的 mp3/wav/ogg。
+- [ ] 選配：/study 自動播放專注音樂（留到 Phase 8 情境整合）。
+- [ ] 專案不是 Git repository，修改都沒提交（備份在 `backup\2026-11-23\`）。
+- 舊的拆分 DA 資料夾（`idf*`、`*odf`）與 zip 已不使用，不要執行。
+
+## 下一個具體工作
+
+1. 使用者在鏡頭前完成 Phase 5 的 NOT_RUN 驗收（步驟見上方）。
+2. Phase 6 GPS：先查上課平台既有的 GPS/Smartphone Cyber Device（class.iottalk.tw 首頁 Cyber Devices 有 GPS、Smartphone）提供哪些 IDF 和格式；能用就優先沿用。
+3. 不能用的話，自建 HTTPS 手機定位網頁（watchPosition）→ DF Location-I_314833008 → SQLite 行程、Haversine 距離、Leaflet 地圖。
+

@@ -1,0 +1,6 @@
+# .venv-pose only (PoseMonitor DA): py -3.13 -m venv .venv-pose; .venv-pose\Scripts\python.exe -m pip install -r requirements-pose.txt
+mediapipe==1.2.3
+opencv-python==5.1.0.95
+numpy==2.5.5
+paho-mqtt==2.1.0
+requests==2.32.5
