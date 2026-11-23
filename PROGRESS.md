@@ -4,7 +4,19 @@
 
 目前階段：Phase 5 Webcam 姿態辨識的程式與 IoTtalk 已完成。需要真人在鏡頭前的驗收項目尚未實測（見下方）。下一階段：Phase 6 GPS。
 
-## 2026-11-24 清晨更新（最新，優先閱讀）
+## 2026-11-24 上午更新（最新）
+
+- GitHub：private repo https://github.com/fader2077/SmartLife-IoT-Assistant（帳號 fader2077）。CI（測試 + Docker build + 容器內測試 + compose 驗證）兩次都 PASS。push 前會用 git grep 掃描機密；課程 MQTT 帳密只放在 private repo。
+- Discord 誤送到私訊的兩則訊息（/light、green）已刪除。
+- 手機鏡頭：phone.html 可開前／後鏡頭，約 3 fps JPEG 送到 /api/phone/frame（需 token，只存在記憶體）→ /api/phone/mjpeg → PoseMonitor。Discord 用 `/posture_start camera:phone`。
+  - 模擬測試 PASS：用公有領域人像假裝手機，結果為校準完成、在座、停止並釋放。
+  - 真手機實測 NOT_RUN。
+- 天氣預報：forecast.py（Open-Meteo，免金鑰），`/forecast today|tomorrow`，語音「明天天氣」「會不會下雨」。位置取 .env 的 FORECAST_LAT/LNG，否則用手機最後定位四捨五入到 0.01°（約 1 km）。台北參考點 API 實測 PASS。
+- LLM 備援：llm.py（Gemini，`gemini-flash-lite-latest`，失敗改用 `gemini-3.5-flash-lite`）。只在規則判斷為 unknown 時呼叫，只送出那句話；回傳經 schema 限制的 JSON，再經 `assistant.validate()` 白名單（與 Dashboard 共用）。
+  - 6 句口語實測：5 句正確；1 句因免費額度限流（HTTP 錯誤）失敗，回覆「聽不懂」。
+  - `gemini-2.5-flash-lite` 已不開放給新使用者。
+- Bot 共 48 個指令（新增 /forecast；/posture_start 加上 camera 參數）。
+## 2026-11-24 清晨更新
 
 - **手機 GPS（固定 ID，免重新綁定）**：新增 DM PhoneGPS_314833008（DF PhoneLocation-I_314833008，IDF string "lat,lng,accuracy"），DA `phonegps314833008\`（device_id 2e4c761c-dbb8-450a-9c86-915bf4376c0a），Join 21：PhoneLocation-I → Location-O（TripLogger）。
   - 手機頁面 `web\phone.html`（Dashboard 的 `/phone?token=...`，token 為 .env 的 PHONE_TOKEN，不得公開）：watchPosition、Wake Lock 防休眠、即時地圖顯示經 IoTtalk 回傳的位置、開始／結束行程、Google Maps 連結。精度超過 150 m 的定位不送出。
