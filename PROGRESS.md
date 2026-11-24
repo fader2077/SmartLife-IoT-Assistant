@@ -4,7 +4,20 @@
 
 目前階段：Phase 5 Webcam 姿態辨識的程式與 IoTtalk 已完成。需要真人在鏡頭前的驗收項目尚未實測（見下方）。下一階段：Phase 6 GPS。
 
-## 2026-11-24 09:05 全面測試（最新）
+## 2026-11-24 12:40 資料過期告警、Dashboard 改版、桌面寵物（最新）
+
+- **watchdog.py（已實測）**：
+  - M2 經 IoTtalk 的資料超過 120 秒沒更新，或命令 60 秒沒有被裝置接收，就自動告警一次；恢復時再通知一次。
+  - 告警同時出現在 Discord、Dashboard 橘色橫幅和桌寵泡泡。
+  - 門檻可用環境變數調整：WATCHDOG_M2_STALE、WATCHDOG_CMD_STALE。
+  - 實測：停掉 M2 DA 約 2 分鐘後 Discord 收到告警；重啟 DA 後收到恢復通知。截圖在 evidence\pet\。
+- **Dashboard 改版**：依 web-design-engineer 技能，採 Dieter Rams／Braun 設備面板風格。所有 ID、intent、API 都不變，test_dashboard PASS。
+- **桌面寵物**：`py desktop_pet.py`（需要 Dashboard 在執行）。
+  - 置頂浮動、透明背景、可拖曳，會記住位置。
+  - 雙擊開啟控制台；右鍵選單有讀書、休息、燈光、音樂、睡前、文字指令。
+  - 新事件和告警會跳出泡泡。
+  - 已實測：告警泡泡、事件泡泡。右鍵選單送出的請求與 tools\act.py 相同，但選單本身沒有實際點擊測試。
+## 2026-11-24 09:05 全面測試
 
 - 報告：docs\TEST_REPORT.md、docs\SmartLife_全面測試報告.docx。影片：docs\SmartLife_全面測試.mp4（2 分 24 秒，Qwen 中文旁白，14 個場景）。
   - 截圖等證據在 evidence\fulltest\（已列入 git ignore）。

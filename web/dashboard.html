@@ -3,193 +3,273 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SmartLife Dashboard</title>
+<title>SmartLife 控制台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&family=Noto+Sans+TC:wght@400;500&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
+  /* Design: Dieter Rams / Braun equipment panel. One signal colour (orange)
+     only on functional elements: power dot, primary action, alerts. */
   :root {
-    --bg: #f5f6f8; --card: #ffffff; --text: #1d2330; --muted: #667085;
-    --line: #e4e7ec; --accent: #2f6fde; --ok: #12a150; --warn: #d97706; --bad: #d92d20;
+    --ground: #e4e1dc; --panel: #f5f4f0; --ink: #191919; --gray: #5c5c5c;
+    --hair: #c9c6c0; --signal: #e96a26; --ok: #3f7d55; --on-signal: #fff;
+    --sans: "IBM Plex Sans", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #12151b; --card: #1b2029; --text: #e7eaf0; --muted: #98a2b3;
-      --line: #2a313d; --accent: #6d9bff; --ok: #3ccb7f; --warn: #f5a524; --bad: #f97066;
-    }
+    :root { --ground: #161615; --panel: #20201e; --ink: #ecebe6; --gray: #9b9a94;
+            --hair: #3a3936; --ok: #6fbf8b; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.5 system-ui, "Microsoft JhengHei", sans-serif; }
-  header { padding: 16px 20px; display: flex; align-items: baseline; gap: 12px;
-           border-bottom: 1px solid var(--line); background: var(--card); }
-  header h1 { font-size: 20px; margin: 0; }
-  header span { color: var(--muted); font-size: 13px; }
-  main { display: grid; gap: 16px; padding: 16px;
-         grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-  .card { background: var(--card); border: 1px solid var(--line);
-          border-radius: 12px; padding: 14px 16px; }
-  .card h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted);
-             font-weight: 600; letter-spacing: .02em; }
+  body { margin: 0; background: var(--ground); color: var(--ink);
+         font: 400 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  /* faceplate */
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+           padding: 16px 24px; background: var(--panel); border-bottom: 1px solid var(--hair); }
+  .power { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); }
+  header h1 { margin: 0; font-size: 17px; font-weight: 500; letter-spacing: .02em; }
+  header .sub { color: var(--gray); font-size: 13px; }
+  header .clock { margin-left: auto; color: var(--gray); font-size: 13px; }
+
+  #alerts { display: none; background: var(--signal); color: var(--on-signal);
+            padding: 10px 24px; font-size: 14px; }
+  #alerts.on { display: block; }
+  #alerts b { font-weight: 500; margin-right: 8px; }
+
+  main { display: grid; gap: 1px; background: var(--panel); margin: 24px;
+         border: 1px solid var(--hair);
+         grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+  @media (max-width: 600px) { main { margin: 16px 0; } header, #alerts { padding-inline: 16px; } }
+  .mod { background: var(--panel); padding: 20px 24px 24px; min-width: 0;
+         box-shadow: 0 0 0 1px var(--hair); }
   .wide { grid-column: 1 / -1; }
-  .big { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
-  button { border: 1px solid var(--line); background: transparent; color: var(--text);
-           padding: 6px 10px; border-radius: 8px; cursor: pointer; font: inherit; }
-  button:hover { border-color: var(--accent); color: var(--accent); }
-  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-  input { border: 1px solid var(--line); background: transparent; color: var(--text);
-          padding: 6px 8px; border-radius: 8px; font: inherit; min-width: 0; flex: 1; }
-  .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line);
-            padding: 0; }
-  .bulb { width: 54px; height: 54px; border-radius: 50%; border: 1px solid var(--line); }
-  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
-  .ok { background: var(--ok); } .warn { background: var(--warn); } .bad { background: var(--bad); }
-  .muted { color: var(--muted); font-size: 13px; }
-  ul { margin: 0; padding-left: 18px; }
-  #events { max-height: 320px; overflow: auto; font-size: 13px; padding-left: 0; list-style: none; }
-  #events li { padding: 4px 0; border-bottom: 1px solid var(--line); white-space: pre-wrap; }
-  #map { height: 320px; border-radius: 8px; }
-  .pet { width:192px; height:208px; background:url(/static/pet.webp) 0 0 no-repeat;
-         image-rendering:pixelated; margin:0 auto; }
-  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
-           background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px;
-           opacity: 0; transition: opacity .2s; }
+  .mod h2 { display: flex; gap: 10px; align-items: baseline; margin: 0 0 16px;
+            font-size: 12px; font-weight: 500; letter-spacing: .08em; color: var(--gray); }
+  .mod h2 .idx { font-family: var(--mono); color: var(--ink); }
+  .mod h2 .note { margin-left: auto; letter-spacing: 0; font-weight: 400; }
+  .read { font: 500 40px/1 var(--mono); letter-spacing: -.02em; }
+  .unit { font-size: 14px; color: var(--gray); margin-left: 4px; }
+  .muted { color: var(--gray); font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+
+  /* controls: flat keys, 3px radius, instant feedback */
+  button { font: 500 13px var(--sans); color: var(--ink); background: transparent;
+           border: 1px solid var(--hair); border-radius: 3px; padding: 7px 12px;
+           min-height: 34px; cursor: pointer; transition: background .1s, border-color .1s; }
+  button:hover { border-color: var(--ink); }
+  button:active { background: var(--hair); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; }
+  button.primary { background: var(--signal); border-color: var(--signal); color: var(--on-signal); }
+  button.primary:hover { filter: brightness(.95); }
+  input { font: 400 14px var(--sans); color: var(--ink); background: transparent;
+          border: 1px solid var(--hair); border-radius: 3px; padding: 7px 10px;
+          min-height: 34px; min-width: 0; flex: 1; }
+  input[type=number] { font-family: var(--mono); max-width: 76px; flex: none; }
+  input[type=range] { accent-color: var(--signal); border: 0; padding: 0; }
+
+  /* assistant */
+  .assistant { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: center; }
+  .pet { width: 192px; height: 208px; background: url(/static/pet.webp) 0 0 no-repeat;
+         image-rendering: pixelated; transform: scale(.625); transform-origin: 0 0;
+         margin: 0 -72px -78px 0; }
+  .bubble { border: 1px solid var(--hair); border-radius: 3px; padding: 10px 12px;
+            font-size: 14px; text-wrap: pretty; min-height: 44px; }
+  #petState { margin-top: 8px; }
+
+  /* bulb */
+  .bulbwrap { display: flex; gap: 20px; align-items: center; }
+  .bulb { width: 64px; height: 64px; border-radius: 50%; border: 1px solid var(--hair);
+          flex: none; transition: background .12s; }
+  .swatch { width: 28px; height: 28px; min-height: 0; border-radius: 50%; padding: 0;
+            border: 1px solid var(--hair); }
+  .swatch:hover { transform: scale(1.1); }
+
+  /* lists */
+  ul.plain { list-style: none; margin: 0; padding: 0; }
+  ul.plain li { padding: 7px 0; border-top: 1px solid var(--hair); font-size: 14px;
+                display: flex; gap: 10px; align-items: baseline; }
+  ul.plain li:first-child { border-top: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; }
+  .ok { background: var(--ok); }
+  .warn { border: 1.5px solid var(--signal); }
+  .bad { background: var(--signal); }
+  .tag { font: 400 12px var(--mono); color: var(--gray); flex: none; }
+  #events { max-height: 340px; overflow: auto; }
+  #events li { white-space: pre-wrap; }
+  #map { height: 340px; border-radius: 3px; border: 1px solid var(--hair); }
+  a { color: var(--ink); text-underline-offset: 3px; }
+
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+           background: var(--ink); color: var(--panel); padding: 9px 16px; border-radius: 3px;
+           font-size: 13px; opacity: 0; transition: opacity .12s; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<header><h1>SmartLife Dashboard</h1><span id="clock"></span>
-  <span>所有操作經 Bot 控制器 → IoTtalk 執行</span></header>
+<header>
+  <span class="power" title="系統運作中"></span>
+  <h1>SmartLife 控制台</h1>
+  <span class="sub">所有操作經 Bot 控制器 → IoTtalk 執行</span>
+  <span class="clock num" id="clock"></span>
+</header>
+<div id="alerts" role="alert"></div>
 <main>
-  <section class="card">
-    <h2>助理 Pixel Weaver</h2>
-    <div class="pet" id="pet"></div>
-    <div class="muted" id="petState" style="text-align:center">待機</div>
+  <section class="mod">
+    <h2><span class="idx">01</span>助理 Pixel Weaver<span class="note">桌面寵物：py desktop_pet.py</span></h2>
+    <div class="assistant">
+      <div class="pet" id="pet" aria-hidden="true"></div>
+      <div><div class="bubble" id="say_bubble">--</div>
+        <div class="muted" id="petState">待機</div></div>
+    </div>
   </section>
 
-  <section class="card">
-    <h2>燈泡（IoTtalk Bulb）</h2>
-    <div class="row"><div class="bulb" id="bulb"></div>
-      <div><div id="bulbText" class="big">--</div><div class="muted">目標狀態</div></div></div>
+  <section class="mod">
+    <h2><span class="idx">02</span>燈泡 IoTtalk Bulb<span class="note">目標狀態</span></h2>
+    <div class="bulbwrap"><div class="bulb" id="bulb"></div>
+      <div><span class="read" id="bulbText">--</span></div></div>
     <div class="row" id="swatches"></div>
     <div class="row">
       <button onclick="act({intent:'light_on'})">開燈</button>
       <button onclick="act({intent:'light_off'})">關燈</button>
-      <input id="bri" type="range" min="0" max="100" value="100">
-      <button onclick="act({intent:'brightness', value: bri.value})">亮度</button>
+      <input id="bri" type="range" min="0" max="100" value="100" aria-label="亮度">
+      <button onclick="act({intent:'brightness', value: bri.value})">設定亮度</button>
     </div>
   </section>
 
-  <section class="card">
-    <h2>M2 氣象站（遠端量測，非本房間）</h2>
-    <div class="row"><span class="big" id="temp">--</span><span class="muted">°C</span></div>
-    <div id="wx" class="muted"></div>
+  <section class="mod">
+    <h2><span class="idx">03</span>M2 氣象站<span class="note">遠端量測，非本房間</span></h2>
+    <div><span class="read" id="temp">--</span><span class="unit">°C</span></div>
+    <div id="wx" class="muted" style="margin-top:12px"></div>
   </section>
 
-  <section class="card">
-    <h2>專注計時器</h2>
-    <div class="big" id="timer">--</div>
+  <section class="mod">
+    <h2><span class="idx">04</span>專注計時器</h2>
+    <div class="read" id="timer">--</div>
     <div class="row">
-      <input id="min" type="number" min="1" max="180" value="25" style="max-width:80px">
-      <button class="primary" onclick="act({intent:'timer', action:'study', minutes: min.value})">📚 讀書模式</button>
+      <input id="min" type="number" min="1" max="180" value="25" aria-label="分鐘">
+      <button class="primary" onclick="act({intent:'timer', action:'study', minutes: min.value})">讀書模式</button>
       <button onclick="act({intent:'timer', action:'break', minutes: 5})">休息 5 分</button>
       <button onclick="act({intent:'timer', action:'stop'})">停止</button>
     </div>
-    <div class="row"><button onclick="act({intent:'sleep'})">🌙 睡前模式</button></div>
+    <div class="row"><button onclick="act({intent:'sleep'})">睡前模式</button></div>
   </section>
 
-  <section class="card">
-    <h2>本機音樂（MusicPlayer）</h2>
-    <div id="music" class="muted">--</div>
+  <section class="mod">
+    <h2><span class="idx">05</span>本機音樂 MusicPlayer</h2>
+    <div id="music" class="bubble">--</div>
     <div class="row">
-      <button onclick="act({intent:'music', action:'previous'})">⏮</button>
-      <button onclick="act({intent:'music', action:'play'})">▶</button>
-      <button onclick="act({intent:'music', action:'pause'})">⏸</button>
-      <button onclick="act({intent:'music', action:'resume'})">⏯</button>
-      <button onclick="act({intent:'music', action:'stop'})">⏹</button>
-      <button onclick="act({intent:'music', action:'next'})">⏭</button>
+      <button onclick="act({intent:'music', action:'previous'})" aria-label="上一首">⏮</button>
+      <button onclick="act({intent:'music', action:'play'})" aria-label="播放">▶</button>
+      <button onclick="act({intent:'music', action:'pause'})" aria-label="暫停">⏸</button>
+      <button onclick="act({intent:'music', action:'resume'})" aria-label="繼續">⏯</button>
+      <button onclick="act({intent:'music', action:'stop'})" aria-label="停止">⏹</button>
+      <button onclick="act({intent:'music', action:'next'})" aria-label="下一首">⏭</button>
     </div>
-    <div class="row"><input id="vol" type="range" min="0" max="100" value="50">
-      <button onclick="act({intent:'music', action:'volume', value: vol.value})">音量</button></div>
+    <div class="row"><input id="vol" type="range" min="0" max="100" value="50" aria-label="音量">
+      <button onclick="act({intent:'music', action:'volume', value: vol.value})">設定音量</button></div>
   </section>
 
-  <section class="card">
-    <h2>文字指令（同語音：規則 → AI）</h2>
-    <div class="row"><input id="say" placeholder="例如：我想聽點輕鬆的音樂" maxlength="100">
+  <section class="mod">
+    <h2><span class="idx">06</span>文字指令<span class="note">同語音：規則 → AI</span></h2>
+    <div class="row" style="margin-top:0"><input id="say" placeholder="例如：我想聽點輕鬆的音樂" maxlength="100">
       <button class="primary" onclick="if(say.value){act({intent:'text', text: say.value}); say.value=''}">送出</button></div>
-    <div class="muted">結果會回到 Discord 並由喇叭播報</div>
+    <div class="muted" style="margin-top:8px">結果會回到 Discord 並由喇叭播報</div>
   </section>
 
-  <section class="card">
-    <h2>待辦</h2>
-    <ul id="todos"></ul>
+  <section class="mod">
+    <h2><span class="idx">07</span>待辦</h2>
+    <ul class="plain" id="todos"></ul>
     <div class="row"><input id="todo" placeholder="新增待辦…" maxlength="100">
       <button onclick="if(todo.value){act({intent:'todo_add', title: todo.value}); todo.value=''}">新增</button></div>
   </section>
 
-  <section class="card">
-    <h2>姿態監測（Webcam，本機推論）</h2>
-    <div id="pose" class="muted">--</div>
+  <section class="mod">
+    <h2><span class="idx">08</span>姿態監測<span class="note">本機推論</span></h2>
+    <div id="pose" class="bubble">--</div>
     <div class="row">
       <button onclick="act({intent:'pose_start'})">啟動</button>
       <button onclick="act({intent:'pose_stop'})">停止並釋放攝影機</button>
       <button onclick="act({intent:'posture'})">查詢</button>
-      <button onclick="act({intent:'snapshot'})">📸 拍照</button>
+      <button onclick="act({intent:'snapshot'})">拍照</button>
     </div>
   </section>
 
-  <section class="card">
-    <h2>裝置近期活動</h2>
-    <ul id="seen" style="list-style:none;padding:0"></ul>
+  <section class="mod">
+    <h2><span class="idx">09</span>裝置近期活動<span class="note">資料過期自動告警</span></h2>
+    <ul class="plain" id="seen"></ul>
   </section>
 
-  <section class="card wide">
-    <h2>GPS（手機，經 IoTtalk）</h2>
+  <section class="mod wide">
+    <h2><span class="idx">10</span>GPS 手機定位<span class="note">經 IoTtalk</span></h2>
     <div id="map"></div>
     <div class="row muted" id="loc"></div>
   </section>
 
-  <section class="card wide">
-    <h2>系統事件紀錄</h2>
-    <ul id="events"></ul>
+  <section class="mod wide">
+    <h2><span class="idx">11</span>系統事件紀錄</h2>
+    <ul class="plain" id="events"></ul>
   </section>
 </main>
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 <script>
 const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const COLORS = {red:'#ff0000', orange:'#ffa500', yellow:'#ffff00', green:'#00ff00',
                 cyan:'#00ffff', blue:'#0000ff', purple:'#8000ff', white:'#ffffff'};
 for (const [name, hex] of Object.entries(COLORS)) {
   const b = document.createElement('button');
-  b.className = 'swatch'; b.style.background = hex; b.title = name;
+  b.className = 'swatch'; b.style.background = hex; b.title = name; b.setAttribute('aria-label', name);
   b.onclick = () => act({intent: 'light', color: name});
   $('swatches').appendChild(b);
 }
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.opacity = 1;
-  setTimeout(() => e.style.opacity = 0, 1800); }
+  clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 1800); }
 async function act(intent) {
-  const r = await fetch('/api/action', {method: 'POST',
-    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(intent)});
-  toast(r.ok ? '已送出，等待 IoTtalk 裝置回應…' : '命令被拒絕');
+  try {
+    const r = await fetch('/api/action', {method: 'POST',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify(intent)});
+    toast(r.ok ? '已送出，等待 IoTtalk 裝置回應…' : '命令被拒絕');
+  } catch (e) { toast('Dashboard 連線中斷'); }
 }
 const ago = s => s == null ? '無資料' : s < 60 ? `${s} 秒前` : s < 3600 ? `${Math.round(s/60)} 分前` : `${Math.round(s/3600)} 小時前`;
 const fmt = s => `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
 let map, line, marker;
 function drawMap(trip, fix) {
+  if (!window.L) return;
   if (!map) {
     map = L.map('map').setView([23.7, 121], 7);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       {maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
   }
-  if (trip.length) { line ? line.setLatLngs(trip) : line = L.polyline(trip, {color: '#2f6fde'}).addTo(map); }
+  if (trip.length) { line ? line.setLatLngs(trip) : line = L.polyline(trip, {color: '#e96a26'}).addTo(map); }
   if (fix) {
     const p = [fix.lat, fix.lng];
     if (!marker) { marker = L.marker(p).addTo(map); map.setView(p, 16); } else marker.setLatLng(p);
   }
 }
-let refresh = async function () {
+// spritesheet: 8 columns x 11 rows, 192x208 cells
+const PET = {idle:[0,7,"待機"], waving:[3,4,"說話中（TTS）"], waiting:[6,6,"聆聽中"],
+             jumping:[4,5,"情境觸發"], review:[8,6,"處理中"], failed:[5,8,"需要注意"]};
+let petState = "idle", petFrame = 0;
+setInterval(() => {
+  const [row, n] = PET[petState] || PET.idle;
+  petFrame = (petFrame + 1) % n;
+  $("pet").style.backgroundPosition = `${-petFrame * 192}px ${-row * 208}px`;
+}, 160);
+async function refresh() {
   try {
     const s = await (await fetch('/api/state')).json();
     $('clock').textContent = new Date(s.now * 1000).toLocaleString('zh-TW');
+    const al = s.alerts || [];
+    $('alerts').className = al.length ? 'on' : '';
+    $('alerts').innerHTML = al.map(a => `<div><b>資料過期</b>${esc(a)}</div>`).join('');
+    if (s.avatar !== petState) { petState = s.avatar; petFrame = 0; }
+    $('petState').textContent = al.length ? '需要注意' : (PET[petState] || PET.idle)[2];
+    $('say_bubble').textContent = al[0] || (s.timer ? `${s.timer.mode === 'study' ? '專注中' : '休息中'}，剩 ${fmt(s.timer.remaining)}`
+      : s.events[0] ? s.events[0].text : '今天想做什麼？');
     const b = s.bulb, c = b.color || [255,255,255], lv = b.brightness ?? 1;
     $('bulb').style.background = `rgb(${c.map(v => Math.round(v * lv)).join(',')})`;
     $('bulbText').textContent = `${Math.round(lv * 100)}%`;
@@ -199,40 +279,22 @@ let refresh = async function () {
       `CO₂ ${fresh('co2') ? w.co2.value.toFixed(0) + ' ppm' : '過期'}　（超過 30 秒未更新即標示過期）`;
     $('timer').textContent = s.timer ? `${s.timer.mode === 'study' ? '專注' : '休息'} ${fmt(s.timer.remaining)}` : '未計時';
     $('music').textContent = s.music || '尚無播放器回報';
-    $('todos').innerHTML = s.todos.map(t => `<li>#${t.id} ${t.title.replace(/</g,'&lt;')}</li>`).join('') || '<li class="muted">沒有待辦</li>';
+    $('todos').innerHTML = s.todos.map(t => `<li><span class="tag">#${t.id}</span>${esc(t.title)}</li>`).join('') || '<li class="muted">沒有待辦</li>';
     const poseEv = s.events.find(e => e.source === 'pose');
     $('pose').textContent = poseEv ? `${poseEv.text}（${ago(Math.round(s.now - poseEv.time))}）` : '尚無資料';
     const names = {timer:'SmartTimer', music:'MusicPlayer', pose:'PoseMonitor', voice:'VoiceAssistant', gps:'Phone GPS / TripLogger', m2:'M2 / WeatherReceiver'};
     $('seen').innerHTML = Object.entries(names).map(([k, n]) => {
       const a = s.last_seen[k], cls = a == null ? 'bad' : a < 120 ? 'ok' : a < 3600 ? 'warn' : 'bad';
-      return `<li><span class="dot ${cls}"></span>${n}：${ago(a)}</li>`; }).join('');
+      return `<li><span class="dot ${cls}"></span>${n}<span class="tag" style="margin-left:auto">${ago(a)}</span></li>`; }).join('');
     $('events').innerHTML = s.events.map(e =>
-      `<li><span class="muted">${new Date(e.time*1000).toLocaleTimeString('zh-TW')} [${e.source}]</span> ${e.text.replace(/</g,'&lt;')}</li>`).join('');
+      `<li><span class="tag">${new Date(e.time*1000).toLocaleTimeString('zh-TW', {hour12:false})} ${e.source}</span><span>${esc(e.text)}</span></li>`).join('');
     drawMap(s.trip, s.location);
     $('loc').innerHTML = s.location
-      ? `最後定位：${ago(Math.round(s.now - s.location.ts))}　<a href="https://www.google.com/maps/search/?api=1&query=${s.location.lat},${s.location.lng}" target="_blank">在 Google Maps 開啟</a>` +
-        (s.route ? `　<a href="${s.route}" target="_blank">最新行程路線（Google Maps）</a>` : '')
+      ? `最後定位：${ago(Math.round(s.now - s.location.ts))}　<a href="https://www.google.com/maps/search/?api=1&query=${s.location.lat},${s.location.lng}" target="_blank" rel="noopener">在 Google Maps 開啟</a>` +
+        (s.route ? `　<a href="${s.route}" target="_blank" rel="noopener">最新行程路線</a>` : '')
       : '尚未收到手機定位';
-  } catch (e) { $('clock').textContent = '連線中斷：' + e; }
+  } catch (e) { $('clock').textContent = 'Dashboard 連線中斷'; }
 }
-// spritesheet: 8 columns x 11 rows, 192x208 cells (pet.json / validation-installed.json)
-const PET = {idle:[0,7,"待機"], waving:[3,4,"說話中（TTS）"], waiting:[6,6,"聆聽中"],
-             jumping:[4,5,"情境觸發！"], review:[8,6,"處理中"], failed:[5,8,"發生錯誤"]};
-let petState = "idle", petFrame = 0;
-setInterval(() => {
-  const [row, n] = PET[petState] || PET.idle;
-  petFrame = (petFrame + 1) % n;
-  $("pet").style.backgroundPosition = `${-petFrame * 192}px ${-row * 208}px`;
-}, 160);
-const _refresh = refresh;
-refresh = async function () {
-  await _refresh();
-  try {
-    const s = await (await fetch("/api/state")).json();
-    if (s.avatar !== petState) { petState = s.avatar; petFrame = 0; }
-    $("petState").textContent = (PET[petState] || PET.idle)[2];
-  } catch (e) {}
-};
 refresh(); setInterval(refresh, 2000);
 </script>
 </body>

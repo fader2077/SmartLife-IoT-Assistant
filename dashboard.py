@@ -15,6 +15,7 @@ from flask import Flask, jsonify, request, send_from_directory, abort
 
 import smart_timer as st
 import gps
+import watchdog
 
 app = Flask(__name__, static_folder=None)   # /static served from web/static
 WEB = st.BASE / "web"
@@ -75,11 +76,12 @@ def state():
             "ORDER BY rowid DESC LIMIT 1", (now - 6,)).fetchone()
     # assistant avatar state (spritesheet rows in web/dashboard.html)
     last = json.loads(recent["body"]) if recent else {}
+    alerts = list(watchdog.problems(now).values())
     if "listen" in voice_busy:
         avatar = "waiting"
     elif "speak" in voice_busy:
         avatar = "waving"
-    elif "失敗" in last.get("text", ""):
+    elif "失敗" in last.get("text", "") or last.get("kind") == "stale":
         avatar = "failed"
     elif last.get("kind") in ("study_done", "break_done", "sleep",
                               "fence_enter"):
@@ -97,6 +99,7 @@ def state():
     return jsonify({
         "now": now,
         "avatar": avatar,
+        "alerts": alerts,
         "bulb": read_json("bulb_state.json"),
         "weather": weather,
         "timer": {"mode": job["mode"],

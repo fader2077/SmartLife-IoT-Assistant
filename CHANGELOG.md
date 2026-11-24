@@ -112,3 +112,10 @@
 - Incident: an IoTtalk server reset turned the project off and unbound every device. Recovered by switching the project on, re-registering the DAs and rebinding (Bulb is now 82d3.Bulb).
 - LLM prompt lists the real playlist names; play-by-name falls back to the current track instead of failing.
 - Dashboard free-text command box goes through the same handle() as voice (rules, then LLM).
+
+## 2026-11-24 (12:40) — staleness alerts, dashboard redesign, desktop pet
+
+- watchdog.py: alerts once per outage (and once on recovery) when the M2 stream through IoTtalk is older than 120 s or a queued command is not claimed by its device within 60 s. Goes through the normal event queue, so Discord, the Dashboard banner and the desktop pet all show it. tests/test_watchdog.py added to CI.
+- Dashboard redesigned with the web-design-engineer skill (Dieter Rams / Braun panel: one orange signal colour, IBM Plex, 3 px radius, hairline grid, dark mode). All element IDs, intents and API endpoints unchanged.
+- desktop_pet.py: floating always-on-top Pixel Weaver (similar to the Codex app pet). It has a transparent background, can be dragged (position saved), and opens the Dashboard on double-click. It shows speech bubbles for new events and alerts, and has a right-click menu of actions that use the same /api/action whitelist.
+- Live test: stopped the M2 DA. The alert arrived about 2 min later in Discord, the Dashboard and the pet. After the DA was restarted, the recovery message was posted.

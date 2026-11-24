@@ -312,6 +312,13 @@ from scenes import register_scenes
 register_scenes(bot)
 
 
+# ===== Data-staleness alerts (watchdog.py) =====
+
+from watchdog import register_watchdog
+
+register_watchdog(bot)
+
+
 # ===== Start =====
 
 if not TOKEN:
