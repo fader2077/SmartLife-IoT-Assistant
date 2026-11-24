@@ -104,3 +104,11 @@
 - Open-Meteo forecast (forecast.py, /forecast, voice 明天天氣/會不會下雨) using a location rounded to 2 decimals.
 - Gemini LLM fallback (llm.py) only for rule-unknown sentences: schema-constrained JSON plus assistant.validate() whitelist (shared with the dashboard). Retries on a second model.
 - CI action versions bumped (checkout@v5, setup-python@v6). Removed the stray Discord DM messages.
+
+## 2026-11-24 (09:00) — full PC test, robustness fixes
+
+- Full PC-side test (docs\TEST_REPORT.md, docs\SmartLife_全面測試報告.docx, docs\SmartLife_全面測試.mp4 with Qwen narration).
+- Fix: an exception in any ODF callback stopped the paho MQTT loop (seen as WeatherReceiver PermissionError on os.replace). All DAI.on_message calls are now guarded; WeatherReceiver and bot save_state retry os.replace. Stress test: 175 forced locks, 102 writes, 3 skips, 0 crashes.
+- Incident: an IoTtalk server reset turned the project off and unbound every device. Recovered by switching the project on, re-registering the DAs and rebinding (Bulb is now 82d3.Bulb).
+- LLM prompt lists the real playlist names; play-by-name falls back to the current track instead of failing.
+- Dashboard free-text command box goes through the same handle() as voice (rules, then LLM).

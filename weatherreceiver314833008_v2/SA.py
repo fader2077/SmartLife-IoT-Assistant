@@ -76,7 +76,16 @@ def message_o_314833008_v2(data):
         json.dumps(state, indent=4),
         encoding="utf-8"
     )
-    os.replace(temp, path)
+    # Windows: os.replace fails while another process is reading the file.
+    for attempt in range(10):
+        try:
+            os.replace(temp, path)
+            break
+        except PermissionError:
+            time.sleep(0.05 * (attempt + 1))
+    else:
+        print("[Weather] write skipped (file locked)", flush=True)
+        return
 
     print("[Weather]", key, value, flush=True)
 

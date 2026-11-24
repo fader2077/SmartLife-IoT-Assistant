@@ -113,6 +113,13 @@
   </section>
 
   <section class="card">
+    <h2>文字指令（同語音：規則 → AI）</h2>
+    <div class="row"><input id="say" placeholder="例如：我想聽點輕鬆的音樂" maxlength="100">
+      <button class="primary" onclick="if(say.value){act({intent:'text', text: say.value}); say.value=''}">送出</button></div>
+    <div class="muted">結果會回到 Discord 並由喇叭播報</div>
+  </section>
+
+  <section class="card">
     <h2>待辦</h2>
     <ul id="todos"></ul>
     <div class="row"><input id="todo" placeholder="新增待辦…" maxlength="100">

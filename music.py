@@ -77,9 +77,13 @@ def execute(action, value=None):
             # voice: play by (partial) file name, case-insensitive
             hits = [n for n, p in enumerate(tracks)
                     if value.lower() in p.stem.lower()]
-            if not hits:
-                return f"播放清單中找不到「{value}」。"
-            player["index"] = hits[0]
+            note = ""
+            if hits:
+                player["index"] = hits[0]
+            else:
+                note = f"（清單中沒有「{value}」，改播目前曲目）"
+            _load_and_play(tracks)
+            return "播放器已執行。" + note + "\n" + status_text(tracks)
         elif value is not None:
             if not 1 <= int(value) <= len(tracks):
                 return f"曲目編號需在 1–{len(tracks)}"

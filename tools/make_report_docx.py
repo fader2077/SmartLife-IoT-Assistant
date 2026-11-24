@@ -14,7 +14,9 @@ from docx.oxml import OxmlElement
 from docx.shared import Pt, Cm, RGBColor
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
-SRC, OUT = DOCS / "REPORT.md", DOCS / "SmartLife_期末報告.docx"
+import sys
+SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else DOCS / "REPORT.md"
+OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else DOCS / "SmartLife_期末報告.docx"
 FONT, CJK, MONO = "Calibri", "Microsoft JhengHei", "Consolas"
 
 

@@ -58,7 +58,14 @@ def save_state():
         json.dumps(state, indent=4),
         encoding="utf-8"
     )
-    os.replace(temp, STATE_FILE)
+    # Windows: replace fails while the dashboard/DA is reading the file
+    for attempt in range(10):
+        try:
+            os.replace(temp, STATE_FILE)
+            return
+        except PermissionError:
+            time.sleep(0.05 * (attempt + 1))
+    print("[Bulb] state write skipped (file locked)")
 
 
 state = load_json(

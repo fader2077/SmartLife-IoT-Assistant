@@ -4,7 +4,26 @@
 
 目前階段：Phase 5 Webcam 姿態辨識的程式與 IoTtalk 已完成。需要真人在鏡頭前的驗收項目尚未實測（見下方）。下一階段：Phase 6 GPS。
 
-## 2026-11-24 上午更新（最新）
+## 2026-11-24 09:05 全面測試（最新）
+
+- 報告：docs\TEST_REPORT.md、docs\SmartLife_全面測試報告.docx。影片：docs\SmartLife_全面測試.mp4（2 分 24 秒，Qwen 中文旁白，14 個場景）。
+  - 截圖等證據在 evidence\fulltest\（已列入 git ignore）。
+  - 重新產生影片：`.venv-docs\Scripts\python.exe tools\make_test_video.py`（需要 Qwen TTS 服務在執行）。
+- 結果：
+  - 離線測試 7/7 PASS。
+  - 實機 13 項：11 PASS、2 項修正後 PASS。
+  - 檔案鎖定壓力測試修正後 PASS。
+  - 語音合成評估：5 組 100%，Hanhan 加噪音 87%。
+- **事故**：IoTtalk 伺服器重置（約 05:00），Project 被關閉，所有裝置解除綁定，資料流中斷約 4 小時。已恢復：開啟 Project、重啟 DA、重新綁定，Bulb 現在是 **82d3.Bulb**；平台 GPS 尚未綁定，等手機開頁。
+  - 建議下一步：資料過期監控，自動在 Discord 告警。
+- **修正**：
+  - 10 個 DAI.py 的 on_message 加上例外保護（原本一個 ODF 回呼的例外就會讓 MQTT 接收迴圈停止）。
+  - WeatherReceiver 與 bot 的 os.replace 加上重試。
+  - LLM 提示詞帶入實際曲名。
+  - Dashboard 新增文字指令框（與語音共用 handle）。
+  - 修改前的檔案已備份到 backup\2026-11-24b。
+- tools\act.py：用 Dashboard 控制器送指令做測試（避免在 Discord 打字）。
+## 2026-11-24 上午更新
 
 - GitHub：private repo https://github.com/fader2077/SmartLife-IoT-Assistant（帳號 fader2077）。CI（測試 + Docker build + 容器內測試 + compose 驗證）兩次都 PASS。push 前會用 git grep 掃描機密；課程 MQTT 帳密只放在 private repo。
 - Discord 誤送到私訊的兩則訊息（/light、green）已刪除。

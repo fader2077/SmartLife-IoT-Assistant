@@ -43,6 +43,14 @@ PROMPT = (
 )
 
 
+def playlist_hint():
+    """Real track names so the LLM picks a word that exists in music/."""
+    exts = {".mp3", ".wav", ".ogg"}
+    names = [p.stem for p in sorted((ROOT / "music").glob("*"))
+             if p.suffix.lower() in exts]
+    return "、".join(names[:20]) or "（清單為空）"
+
+
 def api_key():
     key = os.getenv("GEMINI_API_KEY")
     if not key and (ROOT / "geminivoiceapi.txt").exists():
@@ -56,7 +64,9 @@ def classify(text, timeout=8):
     if os.getenv("LLM_PROVIDER", "gemini") != "gemini" or not key:
         return None
     body = {
-        "contents": [{"parts": [{"text": PROMPT + text[:200]}]}],
+        "contents": [{"parts": [{"text": PROMPT.replace(
+            "如 Chopin、Moonlight、Waltz", "只能從這些檔名挑字：" + playlist_hint())
+            + text[:200]}]}],
         "generationConfig": {"responseMimeType": "application/json",
                              "responseSchema": SCHEMA, "temperature": 0},
     }

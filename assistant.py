@@ -341,6 +341,9 @@ def register_assistant(bot, state, save_state, rgb):
                     continue                      # stale or nowhere to reply
                 intent = json.loads(r["intent"])
                 cid = int(channel)
+                if intent["intent"] == "text":
+                    await handle(intent["text"], cid, owner_env)
+                    continue
                 if intent["intent"] in ("pose_start", "pose_stop"):
                     await asyncio.to_thread(
                         st.submit, intent["intent"][5:], cid, target="pose")

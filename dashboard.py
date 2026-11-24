@@ -113,7 +113,13 @@ def state():
 
 @app.post("/api/action")
 def action():
-    intent = valid(request.get_json(silent=True) or {})
+    body = request.get_json(silent=True) or {}
+    if body.get("intent") == "text":
+        # free text: the bot parses it like a voice sentence (rules, then LLM)
+        text = str(body.get("text", "")).strip()[:100]
+        intent = {"intent": "text", "text": text} if text else None
+    else:
+        intent = valid(body)
     if not intent:
         abort(400)
     with st.database() as db:

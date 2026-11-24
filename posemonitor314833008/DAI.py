@@ -38,7 +38,11 @@ def on_message(client, userdata, msg):
     ODF_name = msg.topic.split('//')[1]
     if ODF_funcs.get(ODF_name):
         ODF_data = samples['samples'][0][1]
-        ODF_funcs[ODF_name](ODF_data)
+        try:
+            ODF_funcs[ODF_name](ODF_data)
+        except Exception:
+            # SmartLife: never let one bad callback stop the MQTT loop
+            traceback.print_exc()
     else:
         print('ODF function "{}" is not existed.'.format(ODF_name))
 
