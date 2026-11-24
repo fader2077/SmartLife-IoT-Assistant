@@ -53,6 +53,11 @@ def validate(intent):
             return out
         if k == "todo_add" and 0 < len(str(intent.get("title", ""))) <= 100:
             return {"intent": k, "title": str(intent["title"])}
+        if k == "voice_wake":
+            return {"intent": k, "on": bool(intent.get("on"))}
+        if k == "pose_snooze":
+            return {"intent": k,
+                    "minutes": max(0, min(240, int(intent.get("minutes", 30))))}
         if k == "forecast":
             return {"intent": k, "day": 0 if int(intent.get("day", 1)) == 0 else 1}
     except (TypeError, ValueError):
@@ -344,7 +349,17 @@ def register_assistant(bot, state, save_state, rgb):
                 if intent["intent"] == "text":
                     await handle(intent["text"], cid, owner_env)
                     continue
-                if intent["intent"] in ("pose_start", "pose_stop"):
+                if intent["intent"] == "voice_wake":
+                    await asyncio.to_thread(st.submit, "wake", cid,
+                                            target="voice",
+                                            value="on" if intent["on"] else "off")
+                    reply = "喚醒詞" + ("開啟" if intent["on"] else "關閉") + "命令已送出。"
+                elif intent["intent"] == "pose_snooze":
+                    await asyncio.to_thread(st.submit, "snooze", cid,
+                                            target="pose",
+                                            value=intent["minutes"])
+                    reply = f"姿態提醒暫停 {intent['minutes']} 分鐘命令已送出。"
+                elif intent["intent"] in ("pose_start", "pose_stop"):
                     await asyncio.to_thread(
                         st.submit, intent["intent"][5:], cid, target="pose")
                     reply = "姿態監測" + ("啟動" if intent["intent"] ==
@@ -375,6 +390,12 @@ def register_assistant(bot, state, save_state, rgb):
     async def voice_listen(i: discord.Interaction,
                            seconds: app_commands.Range[int, 2, 10] = 5):
         await send(i, "listen", value=seconds)
+
+    @bot.tree.command(name="voice_wake",
+                      description="喚醒詞開關（說 hey jarvis 後直接下指令；只在本機判斷）")
+    async def voice_wake(i: discord.Interaction,
+                         mode: Literal["on", "off"] = "on"):
+        await send(i, "wake", value=mode)
 
     @bot.tree.command(name="voice_text", description="以文字測試語音指令")
     async def voice_text(i: discord.Interaction, text: str):

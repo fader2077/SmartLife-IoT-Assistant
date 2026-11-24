@@ -1,0 +1,183 @@
+"""One-command launcher + supervisor for every SmartLife process on this PC.
+
+  py start_all.py                 start everything that is not running, then
+                                  keep it running (restart on crash)
+  py start_all.py --skip pet,qwen leave some services out
+  py start_all.py status          show what is running
+  py start_all.py stop            stop every SmartLife process
+
+A service counts as running if any process has its folder as working
+directory and its script on the command line, so processes started by hand
+are adopted, never duplicated (two DAs with one device_id must never run).
+Crash restarts are announced through the normal event queue (Discord,
+Dashboard, desktop pet). More than MAX_RESTARTS within RESTART_WINDOW s and
+the service is left stopped with an alert, so a broken DA cannot loop.
+"""
+
+import os
+import sys
+import time
+import subprocess
+from pathlib import Path
+
+import psutil
+
+ROOT = Path(__file__).resolve().parent
+VENV = lambda name: str(ROOT / f".venv-{name}" / "Scripts" / "python.exe")
+LOGS = ROOT / "logs"
+CHECK_SECONDS = 5
+MAX_RESTARTS, RESTART_WINDOW = 5, 300
+
+# name: (folder, python, script, restart on exit)
+SERVICES = {
+    "bot":             (".", "py", "bot.py", True),
+    "dashboard":       (".", "py", "dashboard.py", True),
+    "discordbridge":   ("discordbridge314833008", "py", "DAI.py", True),
+    "m2":              ("m2hw7314833008", "py", "DAI.py", True),
+    "weatherreceiver": ("weatherreceiver314833008_v2", "py", "DAI.py", True),
+    "timerbridge":     ("timerbridge314833008", "py", "DAI.py", True),
+    "smarttimer":      ("smarttimer314833008", "py", "DAI.py", True),
+    "musicplayer":     ("musicplayer314833008", "py", "DAI.py", True),
+    "triplogger":      ("triplogger314833008", "py", "DAI.py", True),
+    "phonegps":        ("phonegps314833008", "py", "DAI.py", True),
+    "posemonitor":     ("posemonitor314833008", VENV("pose"), "DAI.py", True),
+    "voiceassistant":  ("voiceassistant314833008", VENV("voice"), "DAI.py", True),
+    "qwen":            (".", VENV("qwen"), "qwen_tts_server.py", True),
+    # closing the pet from its menu is a choice, not a crash
+    "pet":             (".", "py", "desktop_pet.py", False),
+}
+
+
+def snapshot():
+    """{(cwd, script): [processes]} from one pass over the process table
+    (reading another process's cwd is slow on Windows, so scan once)."""
+    scripts = {v[2] for v in SERVICES.values()}
+    found = {}
+    for p in psutil.process_iter(["cmdline"]):
+        try:
+            args = p.info["cmdline"] or []
+            hit = next((a for a in args[1:] if a in scripts), None)
+            if hit:
+                found.setdefault((p.cwd().lower(), hit), []).append(p)
+        except (psutil.Error, TypeError):
+            pass
+    return found
+
+
+def running(name, snap=None):
+    folder, _, script, _ = SERVICES[name]
+    snap = snapshot() if snap is None else snap
+    return snap.get((str((ROOT / folder).resolve()).lower(), script), [])
+
+
+def start(name):
+    folder, exe, script, _ = SERVICES[name]
+    LOGS.mkdir(exist_ok=True)
+    log = LOGS / f"{name}.log"
+    out = open(log, "a", encoding="utf-8")
+    out.write(f"\n===== start {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n")
+    out.flush()
+    return subprocess.Popen(
+        [exe, "-u", script], cwd=ROOT / folder, stdout=out,
+        stderr=subprocess.STDOUT,
+        env=dict(os.environ, PYTHONIOENCODING="utf-8"),
+        creationflags=subprocess.CREATE_NO_WINDOW)
+
+
+def notify(text):
+    """Post through the event queue; the bot delivers it to Discord."""
+    try:
+        import smart_timer as st
+        ch = os.getenv("SMARTLIFE_CHANNEL_ID")
+        with st.database() as db:
+            if not ch:
+                row = db.execute("SELECT channel FROM timer_commands WHERE "
+                                 "channel != '' ORDER BY created DESC "
+                                 "LIMIT 1").fetchone()
+                ch = row["channel"] if row else None
+            if ch:
+                st.notify_direct(db, ch, text, "supervisor", kind="restart")
+    except Exception as e:
+        print("[notify failed]", repr(e), flush=True)
+
+
+def supervise(names):
+    children, history, given_up = {}, {n: [] for n in names}, set()
+    snap = snapshot()
+    for n in names:
+        if running(n, snap):
+            print(f"[{n}] already running, adopted", flush=True)
+        else:
+            children[n] = start(n)
+            print(f"[{n}] started", flush=True)
+    while True:
+        time.sleep(CHECK_SECONDS)
+        snap = None
+        for n in names:
+            if n in given_up:
+                continue
+            own = children.get(n)
+            if own and own.poll() is None:
+                continue
+            snap = snap or snapshot()
+            if running(n, snap):    # started by hand, or launcher child
+                continue
+            code = own.returncode if own else None
+            if own and code == 0 and not SERVICES[n][3]:
+                print(f"[{n}] closed by the user, not restarted", flush=True)
+                given_up.add(n)
+                continue
+            now = time.time()
+            history[n] = [t for t in history[n] if now - t < RESTART_WINDOW]
+            if len(history[n]) >= MAX_RESTARTS:
+                given_up.add(n)
+                msg = (f"⚠️ {n} 在 {RESTART_WINDOW // 60} 分鐘內重啟 "
+                       f"{MAX_RESTARTS} 次仍失敗，已停止自動重啟，請查看 "
+                       f"logs\\{n}.log")
+                print(msg, flush=True)
+                notify(msg)
+                continue
+            history[n].append(now)
+            children[n] = start(n)
+            msg = (f"🔁 {n} 已停止" + (f"（代碼 {code}）" if code is not None
+                                       else "") + "，已自動重啟")
+            print(msg, flush=True)
+            if n != "bot":           # the bot itself delivers the message
+                notify(msg)
+
+
+def main(argv):
+    skip = set()
+    if "--skip" in argv:
+        skip = set(argv[argv.index("--skip") + 1].split(","))
+    unknown = skip - set(SERVICES)
+    if unknown:
+        sys.exit(f"unknown service: {', '.join(sorted(unknown))}")
+    names = [n for n in SERVICES if n not in skip]
+    snap = snapshot()
+    if "status" in argv:
+        for n in SERVICES:
+            pids = [p.pid for p in running(n, snap)]
+            print(f"{n:16} {'running ' + str(pids) if pids else 'stopped'}")
+    elif "stop" in argv:
+        # stop the supervisor first, or it would restart what we stop
+        me = os.getpid()
+        for p in psutil.process_iter(["cmdline"]):
+            try:
+                if p.pid != me and p.pid != os.getppid() and \
+                        "start_all.py" in (p.info["cmdline"] or []) and \
+                        "stop" not in p.info["cmdline"] and \
+                        "status" not in p.info["cmdline"]:
+                    p.kill()
+            except (psutil.Error, TypeError):
+                pass
+        for n in names:
+            for p in running(n, snap):
+                p.kill()
+            print(f"[{n}] stopped")
+    else:
+        supervise(names)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

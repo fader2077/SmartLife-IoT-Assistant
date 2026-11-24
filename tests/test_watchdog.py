@@ -52,4 +52,15 @@ assert wd.problems(now) == {}
 
 assert wd.label("m2") == "M2 氣象資料" and wd.label("cmd:music") == "MusicPlayer 命令"
 
+# CO2 reminder: fresh + high only, with hysteresis; stale data is ignored
+w.write_text(json.dumps({"co2": {"value": 1200, "timestamp": now}}))
+assert "env:co2" in wd.environment(now)
+w.write_text(json.dumps({"co2": {"value": 950, "timestamp": now}}))
+assert wd.environment(now) == {} and "env:co2" in wd.environment(now, active=True)
+w.write_text(json.dumps({"co2": {"value": 850, "timestamp": now}}))
+assert wd.environment(now, active=True) == {}
+w.write_text(json.dumps({"co2": {"value": 1500, "timestamp": now - 600}}))
+assert wd.environment(now) == {}
+assert wd.label("env:co2") == "M2 CO₂"
+
 print("test_watchdog: PASS")

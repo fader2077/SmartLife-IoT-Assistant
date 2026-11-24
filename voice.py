@@ -7,6 +7,11 @@
   Reply text -> TimerBridge IDF TimerCommand-I (target "voice", "speak")
       -> IoTtalk Join -> VoiceAssistant ODF VoiceControl-O -> TTS speaker
 
+Wake word (openWakeWord, local ONNX): when enabled (/voice_wake on, or
+VOICE_WAKE=1 at start) the microphone stream is scored 80 ms at a time on this
+PC; nothing is stored or sent. A hit plays the chime and records like F8.
+Model: VOICE_WAKE_MODEL (default "hey_jarvis"), VOICE_WAKE_THRESHOLD (0.5).
+
 STT/TTS failure never breaks Discord: errors are reported as events.
 """
 
@@ -18,6 +23,10 @@ import speech
 
 state = {"persona": "normal", "busy": threading.Lock(), "channel": None}
 HOTKEY_SECONDS = 5
+WAKE_MODEL = os.getenv("VOICE_WAKE_MODEL", "hey_jarvis")
+WAKE_THRESHOLD = float(os.getenv("VOICE_WAKE_THRESHOLD", 0.5))
+FRAME = 1280                       # 80 ms at 16 kHz, openWakeWord's step
+wake = {"thread": None, "stop": None}
 
 
 def listen(seconds, rid=None):
@@ -42,6 +51,64 @@ def listen(seconds, rid=None):
         state["busy"].release()
 
 
+def wake_model():
+    from openwakeword import utils
+    from openwakeword.model import Model
+    utils.download_models([WAKE_MODEL])      # no-op once cached
+    return Model(wakeword_models=[WAKE_MODEL], inference_framework="onnx")
+
+
+def wake_score(model, pcm16):
+    """Highest wake score over int16 16 kHz audio (used by tests too)."""
+    best = 0.0
+    for i in range(0, len(pcm16) - FRAME + 1, FRAME):
+        best = max(best, max(model.predict(pcm16[i:i + FRAME]).values()))
+    return best
+
+
+def wake_loop(stop):
+    import winsound
+    import sounddevice as sd
+    try:
+        model = wake_model()
+    except Exception as e:
+        print("[Voice Wake] model failed:", repr(e), flush=True)
+        return
+    while not stop.is_set():
+        hit = False
+        # the stream is closed while recording, so listen() gets the mic
+        with sd.InputStream(samplerate=speech.SAMPLE_RATE, channels=1,
+                            dtype="int16", blocksize=FRAME) as mic:
+            while not stop.is_set():
+                chunk, _ = mic.read(FRAME)
+                if state["busy"].locked():     # our own TTS is playing
+                    model.reset()
+                    continue
+                if max(model.predict(chunk[:, 0]).values()) >= WAKE_THRESHOLD:
+                    hit = True
+                    break
+        if hit:
+            model.reset()
+            winsound.PlaySound(speech.chime(), winsound.SND_MEMORY)
+            print("[Voice Wake]", listen(HOTKEY_SECONDS) or "sent", flush=True)
+
+
+def set_wake(on):
+    running = wake["thread"] is not None and wake["thread"].is_alive()
+    if on and not running:
+        wake["stop"] = threading.Event()
+        wake["thread"] = threading.Thread(target=wake_loop,
+                                          args=(wake["stop"],), daemon=True)
+        wake["thread"].start()
+        return (f"喚醒詞已開啟：說「{WAKE_MODEL.replace('_', ' ')}」後直接下指令"
+                "（麥克風只在本機判斷，不錄音、不上傳）。")
+    if not on and running:
+        wake["stop"].set()
+        wake["thread"].join(timeout=3)
+        return "喚醒詞已關閉，麥克風已釋放。"
+    return "喚醒詞已" + ("開啟" if running else "關閉") + "（狀態未改變）。"
+
+
 def execute(cmd):
     action, value = cmd["action"], cmd.get("value")
     if action == "listen":
@@ -53,6 +120,8 @@ def execute(cmd):
             return ""          # silent ack: nothing to post in Discord
         except Exception as e:
             return f"🔇 語音播放失敗：{e!r}"
+    if action == "wake":
+        return set_wake(value == "on")
     if action == "persona":
         if value not in speech.PERSONAS:
             return f"未知角色：{value}"
@@ -93,3 +162,5 @@ def start_hotkey():
                 daemon=True).start()
 
     keyboard.Listener(on_press=on_press, daemon=True).start()
+    if os.getenv("VOICE_WAKE") == "1":
+        print("[Voice Wake]", set_wake(True), flush=True)

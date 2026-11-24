@@ -64,6 +64,38 @@ feed(body(), 30)
 assert any("久坐提醒" in x for x in texts), texts
 assert sum("久坐" in x for x in texts) == 1, "sedentary notice once"
 
+# --- score, too close, 20-20-20, snooze, heartbeat
+m = pose.classify(body())[1]
+assert pose.score(m, 1.0) == 100 and pose.score({}, 1.0) is None
+assert pose.score(pose.classify(body(ly=0.55))[1], 1.0) <= 50    # tilt warning
+assert pose.score(pose.classify(body(nose_y=0.45))[1], 1.0) <= 50  # head drop
+
+
+def wide(f=1.5):          # shoulders f times wider = leaning toward the camera
+    lms = body()
+    lms[11] = P(x=0.5 + 0.1 * f, y=0.5, visibility=0.9)
+    lms[12] = P(x=0.5 - 0.1 * f, y=0.5, visibility=0.9)
+    lms[0] = P(x=0.5, y=0.5 - 0.2 * f, visibility=0.9)
+    return lms
+
+
+pose.EYE_REST = 20
+mon = pose.Monitor(sedentary_seconds=10_000)
+t, texts = 0.0, []
+feed(body(), 3)
+assert mon.width_base == 0.2
+feed(wide(), 7)
+assert sum("距離提醒" in x for x in texts) == 1, texts
+feed(body(), 20)
+assert any("護眼提醒" in x for x in texts), texts
+assert mon.beat(t + 1) is not None and mon.beat(t + 2) is None  # once per BEAT
+mon.snooze_until = t + 1000
+texts.clear()
+feed(body(ly=0.55), 25)
+feed(wide(), 70)
+assert not any("姿勢提醒" in x or "距離" in x or "護眼" in x for x in texts), texts
+pose.EYE_REST = 0
+
 # --- real MediaPipe on a person-free video file, via the command path
 import cv2
 import numpy as np

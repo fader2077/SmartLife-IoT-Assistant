@@ -131,3 +131,19 @@
   - 會自己讀取 `.env`（DA 程序原本不讀）。
 - 新增 `tests/test_split_host.py`（兩個資料庫模擬兩台主機：往返、重複、偽造、過期、未簽章、錯誤金鑰、輪流重送），已加入 CI。
 - `.venv-voice` 補裝 python-dotenv。
+
+## 2026-11-24 (night) — 一鍵啟動、姿態加強、喚醒詞、M2 歷史曲線
+
+參考 Kayxue IoTtalk Rust DA（自動重啟）、desk.ai、BatesPosture、Hikari（openWakeWord）、HomeTalk。
+
+- `start_all.py`：一次啟動 14 個程序並監控，掛掉自動重啟，經事件佇列通知 Discord／Dashboard／桌寵。已在執行的程序直接沿用，不重複啟動（同一 device_id 不可雙開）。5 分鐘內重啟 5 次就停止重啟並發告警。另有 `status`、`stop`、`--skip`。改成每輪只掃描一次程序表（原本每個服務各掃一次，Windows 上每次約 5 秒）。
+- `pose.py`：
+  - 姿勢分數 0–100（任一規則達到警告門檻時扣 50 分），每 30 秒經 IoTtalk 送一次不發 Discord 的心跳事件，給 Dashboard 畫 10 分鐘趨勢。
+  - 離螢幕太近提醒（肩寬 > 校準值 135%）。
+  - 20-20-20 護眼提醒（`POSE_EYE_REST`，預設 1200 秒，0 為關閉）。
+  - `/posture_snooze`：暫停提醒，Dashboard 與桌寵也有按鈕。
+- `voice.py`：openWakeWord 喚醒詞（預設「hey jarvis」，ONNX 在本機執行，不錄音也不上傳）。預設關閉，用 `/voice_wake on|off`、桌寵選單或環境變數 `VOICE_WAKE=1` 開啟。偵測時若自己的 TTS 正在播放就不觸發；偵測到時先關閉麥克風串流，再錄製指令。
+- WeatherReceiver SA：每個量測項目每分鐘寫一筆到 `weather_history`，保留 7 天。只盡力寫入，失敗也不影響 weather_state.json。
+- Dashboard：M2 三張 24 小時小圖（10 分鐘平均，十字線與提示框）、姿勢分數加趨勢線、提醒暫停按鈕。
+- `watchdog.py`：M2 CO₂ 提醒（`WATCHDOG_CO2_HIGH`，預設 1000 ppm，降到 90% 以下才解除）。只看新鮮資料，並註明 M2 位置未確認。
+- 測試：test_pose（分數、距離、護眼、暫停、心跳）、test_watchdog（CO₂）、test_dashboard（新 API）、`tests/wake_synthetic_eval.py`。

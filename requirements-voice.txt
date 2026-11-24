@@ -11,3 +11,5 @@ winrt-Windows.Foundation==4!10.0.28000.2957
 winrt-Windows.Foundation.Collections==4!10.0.28000.2957
 winrt-Windows.Media.SpeechSynthesis==4!10.0.28000.2957
 winrt-Windows.Storage.Streams==4!10.0.28000.2957
+openwakeword==0.6.0
+python-dotenv==1.2.4

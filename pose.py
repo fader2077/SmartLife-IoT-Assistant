@@ -11,6 +11,12 @@ Runs in .venv-pose (mediapipe + opencv); the main env is untouched.
 Camera source: env POSE_CAMERA = index ("0") or URL (phone IP-camera stream)
 or a video file path. POSE_PREVIEW=1 shows a landmark preview window.
 Estimates only; not a medical assessment. Low confidence -> UNKNOWN.
+
+Extras (ideas from desk.ai / BatesPosture, all local):
+  posture score 0-100 (tilt + head drop vs calibration), sent every BEAT s as
+  a silent IoTtalk event for the Dashboard trend; "too close to the screen"
+  (shoulders much wider than calibrated); 20-20-20 eye-rest reminder after
+  EYE_REST s of continuous presence; snooze silences reminders for N minutes.
 """
 
 import os
@@ -36,6 +42,10 @@ HOLD = {"AWAY": 5.0, "PRESENT": 2.0, "POSTURE_WARNING": 3.0, "UNKNOWN": 5.0}
 WARN_COOLDOWN = 60.0
 CALIBRATION_SAMPLES = 10
 FPS = 5
+CLOSE_RATIO = 1.35     # shoulder width > 135 % of calibrated = too close
+CLOSE_HOLD = 5.0
+EYE_REST = int(os.getenv("POSE_EYE_REST", 1200))   # 20-20-20; 0 = off
+BEAT = 30              # seconds between score heartbeats
 
 
 def classify(lms, baseline=None):
@@ -52,11 +62,24 @@ def classify(lms, baseline=None):
         return "UNKNOWN", {"reason": "side_view"}
     tilt = abs(ls.y - rs.y) / width
     head = ((ls.y + rs.y) / 2 - nose.y) / width   # nose height above shoulders
-    metrics = {"tilt": round(tilt, 3), "head": round(head, 3)}
+    metrics = {"tilt": round(tilt, 3), "head": round(head, 3),
+               "width": round(width, 3)}
 
     if tilt > TILT_MAX or (baseline and head < baseline * HEAD_DROP):
         return "POSTURE_WARNING", metrics
     return "PRESENT", metrics
+
+
+def score(metrics, baseline=None):
+    """0-100 posture score; each rule reaches 50 penalty at its warning
+    threshold, so < 50 means a warning-level posture. None if unmeasured."""
+    if "tilt" not in metrics:
+        return None
+    pen = min(50.0, metrics["tilt"] / TILT_MAX * 50)
+    if baseline:
+        drop = max(0.0, 1 - metrics["head"] / baseline)
+        pen += min(50.0, drop / (1 - HEAD_DROP) * 50)
+    return max(0, round(100 - pen))
 
 
 class Monitor:
@@ -70,16 +93,47 @@ class Monitor:
         self.sedentary_sent = False
         self.last_warn = -1e9
         self.samples, self.baseline = [], None
+        self.widths, self.width_base = [], None
         self.metrics = {}
+        self.close_since, self.last_close = None, -1e9
+        self.eye_since = None
+        self.snooze_until = 0.0
+        self.scores, self.last_beat = [], 0.0
+
+    def quiet(self, now):
+        return now < self.snooze_until
+
+    def beat(self, now):
+        """Average score since the last heartbeat, every BEAT s (or None)."""
+        if now - self.last_beat < BEAT or not self.scores:
+            return None
+        avg = round(sum(self.scores) / len(self.scores))
+        self.scores, self.last_beat = [], now
+        return avg
 
     def update(self, status, metrics, now):
         out = []
         self.metrics = metrics
         if status == "PRESENT" and self.baseline is None:
             self.samples.append(metrics["head"])
+            self.widths.append(metrics["width"])
             if len(self.samples) >= CALIBRATION_SAMPLES:
                 self.baseline = median(self.samples)
+                self.width_base = median(self.widths)
                 out.append("📐 姿態校準完成（以目前坐姿為正常姿勢）")
+        sc = score(metrics, self.baseline) if self.baseline else None
+        if sc is not None:
+            self.scores.append(sc)
+        quiet = self.quiet(now)
+
+        # too close to the screen (debounced, same cooldown as warnings)
+        close = bool(self.width_base and metrics.get("width", 0)
+                     > self.width_base * CLOSE_RATIO)
+        self.close_since = (self.close_since or now) if close else None
+        if close and now - self.close_since >= CLOSE_HOLD and not quiet \
+                and now - self.last_close >= WARN_COOLDOWN:
+            self.last_close = now
+            out.append("📏 距離提醒：離螢幕太近了，請往後坐一點")
 
         if status != self.candidate:
             self.candidate, self.cand_since = status, now
@@ -90,27 +144,39 @@ class Monitor:
                 self.present_since, self.sedentary_sent = None, False
             elif prev == "AWAY" and status in ("PRESENT", "POSTURE_WARNING"):
                 out.append("🪑 偵測到回座")
-            if status == "POSTURE_WARNING" and now - self.last_warn >= WARN_COOLDOWN:
+            if status == "POSTURE_WARNING" and not quiet and \
+                    now - self.last_warn >= WARN_COOLDOWN:
                 self.last_warn = now
                 out.append("⚠️ 姿勢提醒：肩膀傾斜或頭部前傾，請調整坐姿"
                            f"（{metrics}）")
 
         if self.state in ("PRESENT", "POSTURE_WARNING"):
             self.present_since = self.present_since or now
-            if not self.sedentary_sent and \
+            self.eye_since = self.eye_since or now
+            if not self.sedentary_sent and not quiet and \
                     now - self.present_since >= self.sedentary_seconds:
                 self.sedentary_sent = True
                 out.append(f"🧍 久坐提醒：已連續在座 "
                            f"{int(now - self.present_since)} 秒，起來動一動！")
+            if EYE_REST and now - self.eye_since >= EYE_REST:
+                self.eye_since = now
+                if not quiet:
+                    out.append("👀 護眼提醒（20-20-20）：看 6 公尺外的地方 20 秒")
+        else:
+            self.eye_since = None
         return out
 
     def describe(self):
         name = {"PRESENT": "在座", "AWAY": "離席", "UNKNOWN": "無法判斷（低信心）",
                 "POSTURE_WARNING": "姿勢異常（估計）"}[self.state]
-        sat = int(time.time() - self.present_since) if self.present_since else 0
-        return (f"姿態狀態：{name}，連續在座 {sat} 秒，久坐門檻 "
-                f"{self.sedentary_seconds} 秒，校準 "
-                f"{'完成' if self.baseline else '未完成'}，{self.metrics}")
+        now = time.time()
+        sat = int(now - self.present_since) if self.present_since else 0
+        sc = score(self.metrics, self.baseline) if self.baseline else None
+        snooze = (f"，提醒暫停到 {time.strftime('%H:%M', time.localtime(self.snooze_until))}"
+                  if self.quiet(now) else "")
+        return (f"姿態狀態：{name}，姿勢分數 {sc if sc is not None else '--'}，"
+                f"連續在座 {sat} 秒，久坐門檻 {self.sedentary_seconds} 秒，校準 "
+                f"{'完成' if self.baseline else '未完成'}{snooze}，{self.metrics}")
 
 
 # =================================
@@ -219,7 +285,13 @@ def run(cap, stop, monitor, rid):
                 lms = result.pose_landmarks[0] if result.pose_landmarks else None
                 worker["last"] = (frame, lms)
                 status, metrics = classify(lms, monitor.baseline)
-                texts = monitor.update(status, metrics, time.time())
+                now = time.time()
+                texts = monitor.update(status, metrics, now)
+                avg = monitor.beat(now)
+                if avg is not None:   # silent heartbeat: Dashboard trend only
+                    with st.database() as db:
+                        st.emit(db, rid, "", source="pose", kind="pose_score",
+                                score=avg, state=monitor.state)
                 if preview:
                     h, w = frame.shape[:2]
                     for p in lms or []:
@@ -235,7 +307,9 @@ def run(cap, stop, monitor, rid):
                         kind = ("sedentary" if "久坐" in t else
                                 "posture_warning" if "姿勢提醒" in t else
                                 "away" if "離席" in t else
-                                "back" if "回座" in t else None)
+                                "back" if "回座" in t else
+                                "too_close" if "距離提醒" in t else
+                                "eye_rest" if "護眼" in t else None)
                         st.emit(db, rid, t, source="pose", kind=kind)
                 print("[Pose]", texts, flush=True)
             time.sleep(1 / FPS)
@@ -258,7 +332,9 @@ def execute(action, value, rid):
             where = ("手機鏡頭（請先在手機頁面開啟鏡頭）" if value == "phone"
                      else f"POSE_CAMERA={os.getenv('POSE_CAMERA', '0')}")
             return f"📷 無法開啟攝影機（{where}），姿態監測未啟動。"
-        w["monitor"] = Monitor(w["monitor"].sedentary_seconds)
+        old = w["monitor"]
+        w["monitor"] = Monitor(old.sedentary_seconds)
+        w["monitor"].snooze_until = old.snooze_until   # snooze survives restart
         w["stop"], w["rid"] = threading.Event(), rid
         w["thread"] = threading.Thread(
             target=run, args=(cap, w["stop"], w["monitor"], rid), daemon=True)
@@ -273,6 +349,11 @@ def execute(action, value, rid):
     if action == "sedentary":
         w["monitor"].sedentary_seconds = int(value)
         return f"久坐提醒門檻已設為 {int(value)} 秒。"
+    if action == "snooze":
+        minutes = max(0, min(240, int(value or 0)))
+        w["monitor"].snooze_until = time.time() + minutes * 60
+        return (f"姿態提醒暫停 {minutes} 分鐘（仍會偵測離席與回座）。"
+                if minutes else "姿態提醒已恢復。")
     if action == "status":
         return (w["monitor"].describe() if running
                 else "姿態監測未在執行。")
@@ -333,6 +414,12 @@ def register_pose(bot):
                       description="拍照：原圖＋姿態骨架圖（只在下指令時拍攝）")
     async def posture_snapshot(i: discord.Interaction):
         await send(i, "snapshot")
+
+    @bot.tree.command(name="posture_snooze",
+                      description="暫停姿勢／距離／久坐／護眼提醒（分鐘，0 = 恢復）")
+    async def posture_snooze(i: discord.Interaction,
+                             minutes: app_commands.Range[int, 0, 240] = 30):
+        await send(i, "snooze", value=minutes)
 
     @bot.tree.command(name="sedentary", description="設定久坐提醒門檻（秒，Demo 可用 30）")
     async def sedentary(i: discord.Interaction,

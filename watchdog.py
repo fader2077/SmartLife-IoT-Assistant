@@ -18,6 +18,8 @@ import json
 import smart_timer as st
 
 M2_STALE = int(os.getenv("WATCHDOG_M2_STALE", 120))
+CO2_HIGH = float(os.getenv("WATCHDOG_CO2_HIGH", 1000))   # ppm; set low for a demo
+CO2_CLEAR = CO2_HIGH * 0.9                               # hysteresis
 CMD_STALE = int(os.getenv("WATCHDOG_CMD_STALE", 60))
 NAMES = {"timer": "SmartTimer", "music": "MusicPlayer", "pose": "PoseMonitor",
          "voice": "VoiceAssistant", "gps": "TripLogger"}
@@ -47,7 +49,26 @@ def problems(now=None):
     return found
 
 
+def environment(now=None, active=False):
+    """{"env:co2": text} while the fresh M2 CO2 reading is high. active = the
+    reminder is already on (clears only below CO2_CLEAR, no flapping)."""
+    now = now or time.time()
+    try:
+        c = json.loads((st.DATA / "weather_state.json").read_text("utf-8"))["co2"]
+    except (OSError, ValueError, KeyError):
+        return {}
+    if now - c.get("timestamp", 0) > M2_STALE:
+        return {}                     # stale data is the staleness alert's job
+    v = float(c["value"])
+    if v > CO2_HIGH or (active and v > CO2_CLEAR):
+        return {"env:co2": f"M2 站點 CO₂ {v:.0f} ppm，高於 {CO2_HIGH:.0f} ppm"
+                           "（M2 實際位置未確認，不代表你房間的空氣）"}
+    return {}
+
+
 def label(key):
+    if key == "env:co2":
+        return "M2 CO₂"
     return "M2 氣象資料" if key == "m2" else NAMES.get(key[4:], key[4:]) + " 命令"
 
 
@@ -68,17 +89,24 @@ def register_watchdog(bot):
 
     def step():
         now_bad = problems()
+        now_bad.update(environment(active="env:co2" in active))
         ch = channel()
         if not ch:
             return
         with st.database() as db:
             for k, text in now_bad.items():
                 if k not in active:
-                    st.notify_direct(db, ch, "⚠️ 資料過期告警：" + text,
-                                     "watchdog", kind="stale", key=k)
+                    env = k.startswith("env:")
+                    st.notify_direct(db, ch, ("🌬️ 環境提醒：" if env else
+                                              "⚠️ 資料過期告警：") + text,
+                                     "watchdog", kind="env" if env else "stale",
+                                     key=k)
             for k in set(active) - set(now_bad):
-                st.notify_direct(db, ch, f"✅ 已恢復：{label(k)}重新經 IoTtalk 更新",
-                                 "watchdog", kind="recovered", key=k)
+                text = (f"✅ {label(k)} 已回到 {CO2_CLEAR:.0f} ppm 以下"
+                        if k.startswith("env:") else
+                        f"✅ 已恢復：{label(k)}重新經 IoTtalk 更新")
+                st.notify_direct(db, ch, text, "watchdog",
+                                 kind="recovered", key=k)
         active.clear()
         active.update(now_bad)
 

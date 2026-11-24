@@ -71,6 +71,11 @@ def state():
             "SELECT json_extract(body, '$.action') a, MAX(created) created "
             "FROM timer_commands WHERE json_extract(body, '$.target') = 'voice' "
             "AND acknowledged = 0 AND created > ? GROUP BY a", (now - 30,))}
+        # silent PoseMonitor heartbeats (score every 30 s) -> 10-minute trend
+        pose_trend = [[round(r["created"]), r["s"]] for r in db.execute(
+            "SELECT created, json_extract(body, '$.score') s FROM timer_events "
+            "WHERE source = 'pose' AND json_extract(body, '$.kind') = "
+            "'pose_score' AND created > ? ORDER BY rowid", (now - 600,))]
         recent = db.execute(
             "SELECT body FROM timer_events WHERE created > ? "
             "ORDER BY rowid DESC LIMIT 1", (now - 6,)).fetchone()
@@ -106,6 +111,9 @@ def state():
                   "remaining": max(0, round(job["due"] - now))} if job else None,
         "todos": todos,
         "music": json.loads(music["body"])["text"] if music else None,
+        "pose_score": pose_trend[-1][1] if pose_trend and
+                      now - pose_trend[-1][0] < 90 else None,
+        "pose_trend": pose_trend,
         "events": events,
         "last_seen": last_seen,
         "location": fix,
@@ -146,6 +154,23 @@ PHONE_TOKEN = os.getenv("PHONE_TOKEN", "")
 def phone_ok():
     sent = request.headers.get("X-Phone-Token") or request.args.get("token", "")
     return bool(PHONE_TOKEN) and hmac.compare_digest(sent, PHONE_TOKEN)
+
+
+@app.get("/api/weather_history")
+def weather_history():
+    """Last 24 h of M2 readings, averaged into 10-minute buckets."""
+    now = time.time()
+    out = {"temperature": [], "humidity": [], "co2": []}
+    with st.database() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS weather_history "
+                   "(ts REAL, metric TEXT, value REAL)")
+        for r in db.execute(
+                "SELECT metric, CAST(ts / 600 AS INT) * 600 b, AVG(value) v "
+                "FROM weather_history WHERE ts > ? GROUP BY metric, b "
+                "ORDER BY b", (now - 86400,)):
+            if r["metric"] in out:
+                out[r["metric"]].append([r["b"], round(r["v"], 2)])
+    return jsonify({"now": now, "series": out})
 
 
 @app.get("/phone")

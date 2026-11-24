@@ -88,6 +88,35 @@ def message_o_314833008_v2(data):
         return
 
     print("[Weather]", key, value, flush=True)
+    log_history(path.parent / "smartlife.db", key, value)
+
+
+HISTORY_STEP = 60          # one stored sample per metric per minute
+HISTORY_DAYS = 7
+_last_logged = {}
+
+
+def log_history(db_path, key, value):
+    """Append to weather_history for the Dashboard charts. Best effort: any
+    failure here must not affect weather_state.json (the working M2 path)."""
+    import time
+    import sqlite3
+    now = time.time()
+    if now - _last_logged.get(key, 0) < HISTORY_STEP:
+        return
+    try:
+        db = sqlite3.connect(db_path, timeout=2)
+        with db:
+            db.execute("CREATE TABLE IF NOT EXISTS weather_history "
+                       "(ts REAL, metric TEXT, value REAL)")
+            db.execute("INSERT INTO weather_history VALUES (?, ?, ?)",
+                       (now, key, value))
+            db.execute("DELETE FROM weather_history WHERE ts < ?",
+                       (now - HISTORY_DAYS * 86400,))
+        db.close()
+        _last_logged[key] = now
+    except Exception as e:
+        print("[Weather] history skipped:", repr(e), flush=True)
 
 
 

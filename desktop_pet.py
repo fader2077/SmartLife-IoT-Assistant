@@ -147,6 +147,12 @@ class Pet:
         m.add_command(label="關燈", command=lambda: self.send({"intent": "light_off"}))
         m.add_command(label="音樂 播放／暫停", command=self.toggle_music)
         m.add_command(label="睡前模式", command=lambda: self.send({"intent": "sleep"}))
+        m.add_command(label="喚醒詞 開", command=lambda: self.send(
+            {"intent": "voice_wake", "on": True}))
+        m.add_command(label="喚醒詞 關", command=lambda: self.send(
+            {"intent": "voice_wake", "on": False}))
+        m.add_command(label="姿勢提醒暫停 30 分", command=lambda: self.send(
+            {"intent": "pose_snooze", "minutes": 30}))
         m.add_separator()
         m.add_command(label="開啟控制台", command=lambda: webbrowser.open(URL))
         m.add_command(label="結束桌寵", command=self.root.destroy)
@@ -198,9 +204,11 @@ class Pet:
         c = self.c
         c.delete("bubble")
         t = self.data and self.data.get("timer")
-        c.itemconfigure(self.status, text=(
-            f"{'專注' if t['mode'] == 'study' else '休息'} "
-            f"{t['remaining'] // 60:02d}:{t['remaining'] % 60:02d}") if t else "")
+        ps = self.data and self.data.get("pose_score")
+        c.itemconfigure(self.status, text="　".join(x for x in (
+            (f"{'專注' if t['mode'] == 'study' else '休息'} "
+             f"{t['remaining'] // 60:02d}:{t['remaining'] % 60:02d}") if t else "",
+            f"姿勢 {ps}" if ps is not None else "") if x))
         text = self.bubble_text if time.time() < self.bubble_until else (
             self.alerts[0] if self.alerts else "")
         if text:

@@ -24,6 +24,7 @@ assert dashboard.valid({"intent": "light", "color": "blue"})
 assert dashboard.valid({"intent": "light", "color": "black"}) is None
 assert dashboard.valid({"intent": "brightness", "value": "250"})["value"] == 100
 assert dashboard.valid({"intent": "rm -rf"}) is None
+assert dashboard.valid({"intent": "pose_snooze", "minutes": 999})["minutes"] == 240
 assert dashboard.valid({"intent": "todo_add", "title": "x" * 101}) is None
 assert dashboard.valid({"intent": "timer", "action": "study",
                         "minutes": 999})["minutes"] == 180
@@ -37,6 +38,9 @@ assert json.loads(row["intent"]) == {"intent": "music", "action": "next"}
 assert row["done"] == 0, "bot marks done, not the dashboard"
 
 s = c.get("/api/state").get_json()
+assert "pose_trend" in s and "pose_score" in s
+h = c.get("/api/weather_history").get_json()
+assert set(h["series"]) == {"temperature", "humidity", "co2"}
 for key in ("bulb", "weather", "timer", "todos", "events", "last_seen",
             "trip", "location"):
     assert key in s, key

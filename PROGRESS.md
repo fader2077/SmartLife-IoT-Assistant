@@ -1,10 +1,31 @@
 # PROGRESS.md
 
-最後更新：2026-11-24 18:45
+最後更新：2026-11-24 19:25
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
-## 2026-11-24 18:45 雲端／電腦分離部署（最新）
+## 2026-11-24 19:25 一鍵啟動、姿態加強、喚醒詞、M2 歷史（最新）
+
+- **一鍵啟動**：`py start_all.py`（`status`／`stop`／`--skip pet,qwen`）。日誌寫在 logs\<服務>.log。
+  - 實測 PASS：14 個程序全部沿用，沒有重複啟動；手動砍掉 smarttimer 後約 5 秒自動重啟，Discord 收到「🔁 已自動重啟」，重啟後計時指令經 IoTtalk 正常回應。
+  - **目前由 start_all.py 監控全部程序**。
+- **姿態加強**：
+  - 離線測試 PASS：分數、距離、護眼、暫停、心跳。
+  - 真 MediaPipe 跑授權人像影片 PASS：校準完成，心跳分數 87。
+  - `/posture_snooze` 經 IoTtalk 實測 PASS。
+  - Dashboard／桌寵顯示分數：程式與 API 已測，但真人在鏡頭前的即時分數 **NOT_RUN**。
+- **喚醒詞**（預設關閉）：
+  - 合成語音評估：3 種聲線說「Hey Jarvis」6/6 偵測到，中英文非喚醒句 0/15 誤觸。
+  - `/voice_wake on/off` 經 IoTtalk 實測 PASS。
+  - 真人對麥克風說喚醒詞 **NOT_RUN**：麥克風是耳麥（CORSAIR VOID），收不到喇叭的聲音，需要使用者本人測。
+  - 測完已關閉喚醒詞。
+- **M2 歷史與 CO₂ 提醒**：
+  - WeatherReceiver 重啟後持續寫入 weather_history，M2 原本的 JSON 路徑正常。
+  - /api/weather_history 與圖表已出現（headless Edge 截圖檢查版面）。
+  - CO₂ 規則用即時資料、門檻 400 驗證會觸發；預設 1000 ppm 正常不觸發。Discord 實際收到 CO₂ 提醒 **NOT_RUN**（目前讀值約 424 ppm）。
+- **待使用者決定**：把 CO₂ 門檻判斷移到 IoTtalk Join Function。這需要新增 Join／ODF，等於修改共用的課程 Project，尚未動手。
+
+## 2026-11-24 18:45 雲端／電腦分離部署
 
 - **問題**：以前雲端 Bot 與電腦上的音樂／姿態／語音 DA 必須共用同一個 smartlife.db，分開部署時所有命令與回覆都會被丟掉。
 - **修正**：命令與事件改成「自帶簽章」經 IoTtalk 傳送（HMAC，金鑰 `SMARTLIFE_LINK_KEY`，已產生並寫入本機 .env，不得外流）。本機資料庫查不到時，只接受簽章正確且未過期的訊息。
