@@ -116,7 +116,7 @@
   - docs\SmartLife_期末報告.docx（10 頁，由 docs\REPORT.md 轉換，架構圖為 docs\architecture.png）。
   - docs\SmartLife_期末簡報.pptx（14 頁 16:9，每頁附講者備註）。
   - 兩份都經 Word／PowerPoint COM 轉 PDF 檢查版面，修正了表格欄寬、巢狀清單、架構圖溢出、PASS 數（15）。
-- 重新產生：.venv-docs\Scripts\python.exe tools\make_arch_diagram.py、	ools\make_report_docx.py、	ools\make_slides.py（改 REPORT.md 後重跑即可）。
+- 重新產生：.venv-docs\Scripts\python.exe tools\make_arch_diagram.py、tools\make_report_docx.py、tools\make_slides.py（改 REPORT.md 後重跑即可）。
 - 剩下：依 docs\DEMO_SCRIPT.md 錄影（使用者執行）；NOT_RUN 項目可在錄影時順便實測，再回填報告。
 
 ## Phase 8 情境自動化與 Dashboard（2026-11-24 00:37）
