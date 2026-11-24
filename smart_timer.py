@@ -14,11 +14,20 @@ Data flow (all processes share smartlife.db on this PC):
 An event only reaches Discord after it has travelled through IoTtalk
 (received = 1 is set only by the TimerBridge ODF callback).
 
+Split hosts (bot + TimerBridge in the cloud, MusicPlayer / PoseMonitor /
+VoiceAssistant on the PC): each side has its own smartlife.db and IoTtalk is
+the only link. A command or event that is not in the local DB is accepted
+only if it carries a valid HMAC (SMARTLIFE_LINK_KEY, same value on both hosts)
+and is fresh; it is then inserted locally so duplicates are still dropped.
+Without the key only the single-host path works (same as before).
+
 This module must not import discord at top level: the DA processes import it.
 """
 
 import os
+import hmac
 import json
+import hashlib
 import time
 import uuid
 import math
@@ -37,6 +46,12 @@ TZ = timezone(timedelta(hours=8))  # Asia/Taipei, no DST
 
 COMMAND_TTL = 120   # seconds a command may wait for IoTtalk before being dropped
 EVENT_TTL = 300     # seconds an event may wait for IoTtalk before being dropped
+try:    # DA processes are started without the bot's environment
+    from dotenv import load_dotenv
+    load_dotenv(BASE / ".env")
+except ImportError:
+    pass
+LINK_KEY = os.getenv("SMARTLIFE_LINK_KEY", "").encode()
 LIGHTS = {
     "blue": ([0, 0, 255], 1.0),
     "green": ([0, 255, 0], 1.0),
@@ -107,6 +122,8 @@ def init_db():
         if "source" not in cols:
             db.execute("ALTER TABLE timer_events "
                        "ADD COLUMN source TEXT DEFAULT 'timer'")
+        if "last_sent" not in cols:   # round-robin resend in next_event
+            db.execute("ALTER TABLE timer_events ADD COLUMN last_sent REAL")
 
 
 init_db()
@@ -116,6 +133,41 @@ init_db()
 # Discord -> TimerBridge -> IoTtalk
 # =================================
 
+def _mac(body):
+    msg = json.dumps({k: v for k, v in body.items() if k != "sig"},
+                     sort_keys=True, ensure_ascii=False)
+    return hmac.new(LINK_KEY, msg.encode(), hashlib.sha256).hexdigest()
+
+
+def sign(body):
+    """Add an HMAC so the other host can trust it (no-op without a key)."""
+    if LINK_KEY:
+        body["sig"] = _mac(body)
+    return body
+
+
+def verified(body, ts_key, ttl):
+    """Remote message: valid signature and timestamp within ttl."""
+    try:
+        return bool(LINK_KEY) and hmac.compare_digest(
+            str(body.get("sig", "")), _mac(body)) and \
+            abs(time.time() - float(body[ts_key])) <= ttl
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def ensure_command(db, rid, channel, target):
+    """Local stand-in for a command that was created on the other host, so
+    pending_events() can join it and the watchdog does not see it as stuck."""
+    db.execute("""INSERT OR IGNORE INTO timer_commands
+                  (id, body, channel, label, created, processed, acknowledged)
+                  VALUES (?, ?, ?, '', ?, 1, 1)""",
+               (rid, json.dumps({"id": rid, "target": target,
+                                 "action": "remote"}),
+                str(channel or os.getenv("SMARTLIFE_CHANNEL_ID") or ""),
+                time.time()))
+
+
 def submit(action, channel, seconds=0, due=0, label="", target="timer",
            **extra):
     """Queue a command for TimerBridge IDF. target selects the device
@@ -123,14 +175,16 @@ def submit(action, channel, seconds=0, due=0, label="", target="timer",
     and ignore the ones not addressed to them."""
     rid = uuid.uuid4().hex
 
-    body = json.dumps({
+    body = json.dumps(sign({
         "id": rid,
         "target": target,
         "action": action,
         "seconds": seconds,
         "due": due,
+        "channel": str(channel),
+        "ts": time.time(),
         **extra
-    }, ensure_ascii=False)
+    }), ensure_ascii=False)
 
     with database() as db:
         db.execute("""
@@ -180,8 +234,10 @@ def emit(db, rid, text, light=None, ack=False, source="timer", files=None,
     extra: additional JSON fields (e.g. transcript for the voice assistant)."""
     eid = uuid.uuid4().hex
     now = time.time()
+    row = db.execute("SELECT channel FROM timer_commands WHERE id = ?",
+                     (rid,)).fetchone()
 
-    body = json.dumps({
+    body = json.dumps(sign({
         "event_id": eid,
         "request_id": rid,
         "source": source,
@@ -189,9 +245,10 @@ def emit(db, rid, text, light=None, ack=False, source="timer", files=None,
         "light": light,
         "ack": ack,
         "timestamp": now,
+        "channel": row["channel"] if row else "",
         **({"files": files} if files else {}),
         **extra
-    }, ensure_ascii=False)
+    }), ensure_ascii=False)
 
     db.execute("""
         INSERT INTO timer_events (id, request_id, body, created, source)
@@ -233,7 +290,14 @@ def claim_command(db, data, target):
         SELECT * FROM timer_commands WHERE id = ?
     """, (cmd.get("id"),)).fetchone()
 
-    if not row or row["processed"]:
+    if not row:
+        # Created on the other host: trust only a signed, fresh command
+        if not isinstance(cmd.get("id"), str) or \
+                not verified(cmd, "ts", COMMAND_TTL):
+            return None
+        ensure_command(db, cmd["id"], cmd.get("channel"), target)
+        return cmd
+    if row["processed"]:
         return None
     if time.time() - row["created"] > COMMAND_TTL:
         return None
@@ -383,13 +447,20 @@ def next_event(source="timer"):
         if source == "timer":
             fire_due_jobs(db, now)
 
-        # Skip events that never made it through IoTtalk, so one lost
-        # event cannot block the queue forever.
+        # Round-robin over events not yet received (new ones first), so one
+        # lost event cannot block the queue. On split hosts received never
+        # becomes 1 here, so each event is resent until EVENT_TTL and the
+        # other side drops the duplicates.
+        # ponytail: ~1 push/s shared by all pending events; add an IoTtalk
+        # ack ODF if a device ever produces many events per second.
         row = db.execute("""
-            SELECT body FROM timer_events
+            SELECT id, body FROM timer_events
             WHERE received = 0 AND created > ? AND source = ?
-            ORDER BY rowid LIMIT 1
+            ORDER BY last_sent IS NOT NULL, last_sent, rowid LIMIT 1
         """, (now - EVENT_TTL, source)).fetchone()
+        if row:
+            db.execute("UPDATE timer_events SET last_sent = ? WHERE id = ?",
+                       (now, row["id"]))
 
     return row["body"] if row else None
 
@@ -413,20 +484,32 @@ def receive_event(data):
             SELECT * FROM timer_events WHERE id = ?
         """, (eid,)).fetchone()
 
-        if not row or row["received"]:
+        if not row:
+            # Created on the other host: trust only a signed, fresh event
+            if not isinstance(eid, str) or \
+                    not isinstance(event.get("request_id"), str) or \
+                    not verified(event, "timestamp", EVENT_TTL):
+                return
+            src = str(event.get("source", "timer"))
+            ensure_command(db, event["request_id"], event.get("channel"), src)
+            db.execute("""
+                INSERT INTO timer_events
+                (id, request_id, body, created, source, received)
+                VALUES (?, ?, ?, ?, ?, 1)
+            """, (eid, event["request_id"], json.dumps(event,
+                  ensure_ascii=False), time.time(), src))
+        elif row["received"] or json.loads(row["body"]) != event:
             return
-        if json.loads(row["body"]) != event:
-            return
-
-        db.execute("""
-            UPDATE timer_events SET received = 1
-            WHERE id = ?
-        """, (eid,))
+        else:
+            db.execute("""
+                UPDATE timer_events SET received = 1
+                WHERE id = ?
+            """, (eid,))
 
         if event.get("ack"):
             db.execute("""
                 UPDATE timer_commands
-                SET acknowledged = 1 WHERE id = ?
+                SET acknowledged = 1, processed = 1 WHERE id = ?
             """, (event["request_id"],))
 
     print("[Timer Event]", event["text"], flush=True)

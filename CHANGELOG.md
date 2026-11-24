@@ -119,3 +119,15 @@
 - Dashboard redesigned with the web-design-engineer skill (Dieter Rams / Braun panel: one orange signal colour, IBM Plex, 3 px radius, hairline grid, dark mode). All element IDs, intents and API endpoints unchanged.
 - desktop_pet.py: floating always-on-top Pixel Weaver (similar to the Codex app pet). It has a transparent background, can be dragged (position saved), and opens the Dashboard on double-click. It shows speech bubbles for new events and alerts, and has a right-click menu of actions that use the same /api/action whitelist.
 - Live test: stopped the M2 DA. The alert arrived about 2 min later in Discord, the Dashboard and the pet. After the DA was restarted, the recovery message was posted.
+
+## 2026-11-24 (evening) — 雲端／電腦分離部署：只靠 IoTtalk 連線
+
+- 問題：裝置收命令（`claim_command`）與 Bot 收事件（`receive_event`）都要求資料列已存在於同一個 smartlife.db。Bot 放雲端、音樂／姿態／語音 DA 留在電腦時，兩邊資料庫不同，所有命令與回覆都被丟棄。
+- `smart_timer.py`：
+  - 命令與事件 JSON 加上 `channel`、`ts`（命令）與 HMAC-SHA256 簽章 `sig`（金鑰 `SMARTLIFE_LINK_KEY`，兩台主機設同一個值）。
+  - 本機資料庫查不到時，只接受簽章正確且未過期（命令 120 秒、事件 300 秒）的訊息，並寫入本機資料庫，重複推送仍會被擋下。沒有金鑰時行為與以前相同（只接受同一台主機的訊息）。
+  - 事件重送改成輪流（`last_sent` 欄位）：新事件優先，遺失的事件不會卡住佇列。
+  - 收到裝置確認時同時把雲端命令標成已處理，watchdog 不會誤報。
+  - 會自己讀取 `.env`（DA 程序原本不讀）。
+- 新增 `tests/test_split_host.py`（兩個資料庫模擬兩台主機：往返、重複、偽造、過期、未簽章、錯誤金鑰、輪流重送），已加入 CI。
+- `.venv-voice` 補裝 python-dotenv。

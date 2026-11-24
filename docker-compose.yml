@@ -5,6 +5,8 @@
 #   docker compose down                 # stop (data stays in the volume)
 # Hardware DAs (pose, voice, music, Qwen TTS) are host-only and are not part
 # of this stack (they need the Windows webcam/microphone/speaker/GPU).
+# Split hosts: set the same SMARTLIFE_LINK_KEY in .env here and on the PC;
+# commands/events then travel only through IoTtalk (signed, see smart_timer).
 
 x-smartlife: &smartlife
   build: .

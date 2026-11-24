@@ -1,10 +1,22 @@
 # PROGRESS.md
 
-最後更新：2026-11-23 23:55
+最後更新：2026-11-24 18:45
 
-目前階段：Phase 5 Webcam 姿態辨識的程式與 IoTtalk 已完成。需要真人在鏡頭前的驗收項目尚未實測（見下方）。下一階段：Phase 6 GPS。
+目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
-## 2026-11-24 12:40 資料過期告警、Dashboard 改版、桌面寵物（最新）
+## 2026-11-24 18:45 雲端／電腦分離部署（最新）
+
+- **問題**：以前雲端 Bot 與電腦上的音樂／姿態／語音 DA 必須共用同一個 smartlife.db，分開部署時所有命令與回覆都會被丟掉。
+- **修正**：命令與事件改成「自帶簽章」經 IoTtalk 傳送（HMAC，金鑰 `SMARTLIFE_LINK_KEY`，已產生並寫入本機 .env，不得外流）。本機資料庫查不到時，只接受簽章正確且未過期的訊息。
+- **測試**：
+  - tests\test_split_host.py PASS（兩個資料庫模擬雲端與電腦）。其他 8 個離線測試全部 PASS。
+  - **真實 IoTtalk 分離測試 PASS**：MusicPlayer DA 改用獨立資料庫（evidence\splitdb），其餘維持原本資料庫。Dashboard 送出音量指令，經 TimerBridge → IoTtalk → MusicPlayer 執行，回覆經 IoTtalk → TimerBridge → Discord，兩邊資料庫都正確標記。
+  - 測完已改回單機模式。回歸測試：燈光藍色、音樂音量、語音播報都經 IoTtalk 確認 PASS，bot 沒有錯誤。
+- **尚未做**：真的把 docker compose 部署到雲端主機（主機還沒決定；本機 Docker 引擎目前回 500 錯誤）。
+- **分離部署限制**：姿態快照圖片是本機檔案，不會經 IoTtalk 傳送，雲端 Bot 收到的提醒不會附圖。
+- **雲端部署時**：兩台主機的 .env 都要設定相同的 `SMARTLIFE_LINK_KEY`；同一個 device_id 的 DA 只能在其中一台執行。
+
+## 2026-11-24 12:40 資料過期告警、Dashboard 改版、桌面寵物
 
 - **watchdog.py（已實測）**：
   - M2 經 IoTtalk 的資料超過 120 秒沒更新，或命令 60 秒沒有被裝置接收，就自動告警一次；恢復時再通知一次。
