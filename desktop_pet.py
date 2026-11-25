@@ -34,6 +34,20 @@ CELL_W, CELL_H = 192, 208         # web/static/pet.webp: 8 x 11 cells
 STATES = {"idle": (0, 7), "waving": (3, 4), "waiting": (6, 6),
           "jumping": (4, 5), "review": (8, 6), "failed": (5, 8)}
 BUBBLE_SECONDS = 8
+
+
+def status_line(data):
+    """'🍅2/4 專注 12:34（暫停）　姿勢 85' from /api/state."""
+    data = data or {}
+    t, ps, pomo = data.get("timer"), data.get("pose_score"), data.get("pomodoro")
+    timer = ""
+    if t:
+        r = t["remaining"]
+        timer = (f"{'專注' if t['mode'] == 'study' else '休息'} {r // 60:02d}:{r % 60:02d}"
+                 + ("（暫停）" if t.get("paused") else ""))
+        if pomo:
+            timer = f"🍅{pomo['k']}/{pomo['n']} " + timer
+    return "　".join(x for x in (timer, f"姿勢 {ps}" if ps is not None else "") if x)
 W, BUBBLE_H = 300, 92
 
 
@@ -140,6 +154,12 @@ class Pet:
             {"intent": "timer", "action": "study", "minutes": 25}))
         m.add_command(label="休息 5 分", command=lambda: self.send(
             {"intent": "timer", "action": "break", "minutes": 5}))
+        m.add_command(label="暫停計時", command=lambda: self.send(
+            {"intent": "timer", "action": "pause"}))
+        m.add_command(label="繼續計時", command=lambda: self.send(
+            {"intent": "timer", "action": "resume"}))
+        m.add_command(label="番茄鐘 4 輪", command=lambda: self.send(
+            {"intent": "pomodoro", "rounds": 4}))
         m.add_command(label="停止計時", command=lambda: self.send(
             {"intent": "timer", "action": "stop"}))
         m.add_separator()
@@ -203,12 +223,7 @@ class Pet:
     def render(self):
         c = self.c
         c.delete("bubble")
-        t = self.data and self.data.get("timer")
-        ps = self.data and self.data.get("pose_score")
-        c.itemconfigure(self.status, text="　".join(x for x in (
-            (f"{'專注' if t['mode'] == 'study' else '休息'} "
-             f"{t['remaining'] // 60:02d}:{t['remaining'] % 60:02d}") if t else "",
-            f"姿勢 {ps}" if ps is not None else "") if x))
+        c.itemconfigure(self.status, text=status_line(self.data))
         text = self.bubble_text if time.time() < self.bubble_until else (
             self.alerts[0] if self.alerts else "")
         if text:

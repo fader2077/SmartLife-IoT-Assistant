@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 05:31
+最後更新：2026-11-26 05:53
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -25,11 +25,17 @@
 - [x] （04:38 完成）番茄鐘循環 /pomodoro rounds：讀書 → 休息 → 讀書… 自動接續 N 輪（第 4 輪後長休息），可 /stop 中斷；沿用 SmartTimer 與情境。
 - [x] （04:55 完成，未安裝）開機自動啟動：tools\autostart.py install／remove（使用者「啟動」資料夾捷徑，不需系統管理員），登入後自動執行 start_all.py。預設不安裝，由使用者決定。
 - [x] （05:13 完成）分心網站時間統計：前景視窗符合分心關鍵字時，只記「類別」分鐘數（youtube、bilibili…，不存標題），每日／每週總結與 /pc_usage 顯示。
-- [ ] 桌寵顯示計時暫停與番茄鐘第幾輪（從 /api/state）。
+- [x] （05:53 完成）桌寵顯示計時暫停與番茄鐘第幾輪（從 /api/state）。
 - [ ] 每日專注分數：專注分鐘、分心分鐘、離開次數、姿勢平均 → 0–100 分與一句建議，附在每日總結。
 - [x] （05:31 完成）**IoTtalk 每天 05:00 重置後自動重新綁定**：已抓到 classgui 的 API（connection_with_p_id_p_pwd → reload_data 取得各方塊 do_id → get_device_list → bind_device → restart_project）。watchdog 偵測到全部裝置 ping 失敗時，用 .env 的專案密碼自動綁回；Bulb 網頁仍需重新整理。
 
-## 2026-11-26 05:31 IoTtalk 自動重新綁定（最新）
+## 2026-11-26 05:53 桌寵與 Dashboard 顯示番茄鐘／暫停（最新）
+
+- `/api/state` 新增 `pomodoro`（{k, n}，沒有在跑時是 null）。Dashboard 計時顯示「🍅 1/2 專注 00:49（暫停）」。
+- 桌寵：狀態列改用 `status_line()`（例：「🍅1/2 專注 00:49（暫停）　姿勢 85」）；右鍵選單新增「暫停計時」「繼續計時」「番茄鐘 4 輪」。
+- 測試：tests\test_pet.py PASS（加入 CI 測試工作；沒有 tkinter 的 Docker 映像會顯示 SKIP）、test_dashboard（pomodoro 狀態）PASS。真實：Dashboard API 開 2 輪番茄鐘 → 暫停 → `/api/state` 為 paused、pomodoro 1/2，桌寵同一個函式算出「🍅1/2 專注 00:49（暫停）」；停止後 timer 與 pomodoro 都清空 PASS。桌寵視窗本身沒有截圖（不是瀏覽器頁面）。
+
+## 2026-11-26 05:31 IoTtalk 自動重新綁定
 
 - 新增 `iottalk_rebind.py`：照 classgui 網頁自己的 ajax.js 呼叫 API（登入專案 → reload_data 取得每個方塊與目前綁定 → get_device_list → bind_device → restart_project），只綁我們自己的 11 個裝置名稱；Bulb（網頁 DA，每次重新整理名稱都變）與課程 GPS 方塊不動；同一方塊有兩個候選時不猜。
   - 密碼：.env 的 `IOTTALK_PROJECT_PWD`，沒有就讀 pass.txt（兩者都不進 git），不印出。

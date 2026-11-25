@@ -245,3 +245,7 @@
 
 - New `iottalk_rebind.py` (classgui HTTP API, binds only our device names, never guesses, skips Bulb / GPS, `--dry-run`). Password from `IOTTALK_PROJECT_PWD` or the git-ignored pass.txt.
 - `watchdog.should_rebind`: >= 3 dead command paths (or M2 + 1), not offline, at most every 10 min -> re-bind and report in Discord.
+
+## 2026-11-26 — pomodoro / pause on the pet and Dashboard
+
+- `/api/state.pomodoro`; `desktop_pet.status_line()` shows round, mode, time and pause; pet menu gains pause / resume / 4-round pomodoro.

@@ -313,7 +313,7 @@ async function refresh() {
     $('temp').textContent = fresh('temperature') ? w.temperature.value.toFixed(1) : '過期';
     $('wx').textContent = `濕度 ${fresh('humidity') ? w.humidity.value.toFixed(1) + '%' : '過期'}　` +
       `CO₂ ${fresh('co2') ? w.co2.value.toFixed(0) + ' ppm' : '過期'}　（超過 30 秒未更新即標示過期）`;
-    $('timer').textContent = s.timer ? `${s.timer.mode === 'study' ? '專注' : '休息'} ${fmt(s.timer.remaining)}${s.timer.paused ? '（暫停）' : ''}` : '未計時';
+    $('timer').textContent = s.timer ? `${s.pomodoro ? `🍅 ${s.pomodoro.k}/${s.pomodoro.n} ` : ''}${s.timer.mode === 'study' ? '專注' : '休息'} ${fmt(s.timer.remaining)}${s.timer.paused ? '（暫停）' : ''}` : '未計時';
     $('music').textContent = s.music || '尚無播放器回報';
     $('agenda').innerHTML = s.agenda == null
       ? '<li class="muted">未設定行事曆（.env 的 CALENDAR_ICS）</li>'

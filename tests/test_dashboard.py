@@ -110,8 +110,9 @@ got = [(a, sec) for a, sec, _ in cmds_since(n0) if a in ("study", "break")]
 assert got == [("study", 60), ("break", 20), ("study", 60), ("break", 40)], got
 assert "第 2/2 輪休息結束，番茄鐘完成" in [l for x, _, l in cmds_since(n0) if x == "break"][-1]
 ev("break_done")
-assert scenes.pomo_get() is None
+assert scenes.pomo_get() is None and dashboard.pomodoro() is None
 asyncio.run(scenes.pomodoro_start(42, 4, 60, 20, 40))
+assert dashboard.pomodoro() == {"k": 1, "n": 4}
 ev("stopped")
 assert scenes.pomo_get() is None
 n1 = len(cmds_since(0))

@@ -41,6 +41,14 @@ def static_file(name):
     return send_from_directory(WEB / "static", name)
 
 
+def pomodoro():
+    """{"k": round, "n": rounds} while a /pomodoro cycle runs, else None."""
+    import summary
+    v = summary.kv_get("pomodoro")
+    p = json.loads(v) if v else None
+    return {"k": p["k"], "n": p["n"]} if p else None
+
+
 @app.get("/api/state")
 def state():
     now = time.time()
@@ -126,6 +134,7 @@ def state():
         "pc_idle_apps": json.loads(pc["body"]).get("idle_apps", []) if pc and
                         now - pc["created"] < 150 else [],
         "pc_week": json.loads(pc["body"]).get("week", []) if pc else [],
+        "pomodoro": pomodoro(),
         # None = no calendar configured; [] = nothing today/tomorrow
         "agenda": json.loads(pc["body"]).get("agenda") if pc else None,
         "pc_usage": pc_mod.usage_today(),
