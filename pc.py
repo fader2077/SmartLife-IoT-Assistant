@@ -16,7 +16,8 @@ RAM, disk, battery.
 Events: break reminder after BREAK_AFTER s of continuous use (Stretchly:
 idle >= BREAK_RESET counts as a natural break; skipped during a study timer,
 which has its own breaks), away / back during a study session,
-"distracting app during study"
+"distracting app during study", CPU hog (one program >= CPU_HOG % of a core
+for CPU_HOLD s, like a stuck tab or a runaway process; Task Manager style)
 (focus guard), battery low, silent pc_stats heartbeat for the Dashboard.
 Commands: status, usage (today's top apps), lock, screen_off, guard on/off,
 cleanup (windowed apps not used for a while, by memory; like Chrome Memory
@@ -46,6 +47,11 @@ BEAT = 60
 BREAK_AFTER = int(os.getenv("PC_BREAK_AFTER", 3000))     # 50 min; 0 = off
 BREAK_RESET = int(os.getenv("PC_BREAK_RESET", 300))      # idle this long = rested
 BREAK_REPEAT = 600
+CPU_HOG = float(os.getenv("PC_CPU_HOG", 90))          # % of ONE core, per program
+CPU_HOLD = int(os.getenv("PC_CPU_HOLD", 300))
+CPU_COOLDOWN = 3600
+SYSTEM = {"system idle process", "system", "svchost.exe", "registry",
+          "memory compression", "msmpeng.exe", "wmiprvse.exe"}
 CLEANUP_IDLE = int(os.getenv("PC_CLEANUP_IDLE", 1800))   # unused this long
 MEM_HIGH = int(os.getenv("PC_MEM_HIGH", 85))             # RAM % for a reminder
 MEM_HOLD = 120
@@ -59,7 +65,11 @@ MEM_COOLDOWN = 3600
 KEEP = {"explorer.exe", "applicationframehost.exe", "textinputhost.exe",
         "shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe",
         "systemsettings.exe", "lockapp.exe", "python.exe", "pythonw.exe",
-        "py.exe", "pyw.exe", "taskmgr.exe", "dwm.exe", "ctfmon.exe"}
+        "py.exe", "pyw.exe", "taskmgr.exe", "dwm.exe", "ctfmon.exe",
+        # shells / terminals: closing by name would close every window,
+        # including the one running SmartLife or this assistant
+        "powershell.exe", "pwsh.exe", "cmd.exe", "windowsterminal.exe",
+        "conhost.exe", "openconsole.exe", "bash.exe", "wsl.exe", "claude.exe"}
 DISTRACT = [w.strip().lower() for w in os.getenv(
     "PC_DISTRACT", "youtube,netflix,twitch,bilibili,steam,facebook,"
     "instagram,x.com,巴哈姆特,leagueclient,epicgameslauncher"
@@ -240,6 +250,28 @@ def fmt_disk(info, min_size=2**30):
     return text + "只列出，不會自動刪除。"
 
 
+_procs = {}
+
+
+def cpu_by_app():
+    """{exe: % of one core since the previous call}, summed per program.
+    The first call only primes the counters (returns {})."""
+    seen, out = {}, {}
+    for pr in psutil.process_iter(["name"]):
+        pr = _procs.get(pr.pid, pr)
+        try:
+            v = pr.cpu_percent()
+            name = pr.name()
+        except psutil.Error:
+            continue
+        seen[pr.pid] = pr
+        if pr.pid in _procs:
+            out[name] = out.get(name, 0) + v
+    _procs.clear()
+    _procs.update(seen)
+    return out
+
+
 def lock():
     ctypes.windll.user32.LockWorkStation()
 
@@ -314,6 +346,9 @@ class Agent:
         self.battery_warned = False
         self.active_since = None
         self.last_break = float("-inf")
+        self.hog_since = {}
+        self.hog_last = {}
+        self.hogs = set()
         self.guard = os.getenv("PC_GUARD", "1") == "1"
         self.last = None
         self.mem_since = None
@@ -387,6 +422,23 @@ class Agent:
                 out.append(("pc_battery", f"🔋 筆電電量剩 {b}%，請接上電源。"))
         elif b is None or plugged or b > BATTERY_LOW + 10:
             self.battery_warned = False
+        return out
+
+    def cpu_hogs(self, usage, now):
+        """usage = cpu_by_app(); -> [(exe, %, minutes)] newly worth a notice."""
+        out = []
+        busy = {n for n, v in usage.items()
+                if v >= CPU_HOG and n.lower() not in KEEP | SYSTEM}
+        for n in list(self.hog_since):
+            if n not in busy:
+                del self.hog_since[n]
+        for n in busy:
+            t0 = self.hog_since.setdefault(n, now)
+            if (now - t0 >= CPU_HOLD and
+                    now - self.hog_last.get(n, float("-inf")) >= CPU_COOLDOWN):
+                self.hog_last[n] = now
+                out.append((n, usage[n], (now - t0) / 60))
+        self.hogs = {n for n in busy if now - self.hog_since[n] >= CPU_HOLD}
         return out
 
     def describe(self):
@@ -497,6 +549,12 @@ def run(stop):
             events = agent.step(s, now, studying())
             if agent.mem_alert(s["mem"], now):
                 events.append(("pc_memory", idle_report(now)[1]))
+            if beat:
+                for n, v, m in agent.cpu_hogs(cpu_by_app(), now):
+                    events.append(("pc_cpu", f"🔥 {n.removesuffix('.exe')} 已連續 "
+                                   f"{m:.0f} 分鐘佔用約 {v:.0f}% CPU（一個核心 = 100%）。"
+                                   "若不是你正在用的（遊戲、編譯、訓練模型屬正常），"
+                                   f"可以用 /pc_close {n} 關閉。"))
             today = datetime.now().strftime("%Y-%m-%d")
             if agent.disk_alert(s["disk"], now) and                     summary.kv_get("disk_alert_day") != today:   # survives restarts
                 summary.kv_set("disk_alert_day", today)
@@ -550,8 +608,9 @@ def execute(action, value):
         if not name.lower().endswith(".exe"):
             name += ".exe"
         rows = idle_report()[0]
-        if name.lower() not in {n.lower() for n, _, _ in rows}:
-            return (f"{name} 不在「很久沒用」清單裡，為了安全不關閉。"
+        allowed = {n.lower() for n, _, _ in rows} | {n.lower() for n in agent.hogs}
+        if name.lower() not in allowed:
+            return (f"{name} 不在「很久沒用」或「持續吃滿 CPU」清單裡，為了安全不關閉。"
                     "先用 /pc_cleanup 查看清單。")
         n = close_app(name)
         return (f"已請 {name} 關閉 {n} 個視窗（有未存檔內容時程式會先詢問）。"

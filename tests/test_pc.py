@@ -63,6 +63,23 @@ st_ = pc.Agent()
 st_.step(s(idle=0), 0, True)
 assert "pc_break" not in kinds(st_.step(s(idle=0), pc.BREAK_AFTER * 2, True))
 
+# CPU hog: >= CPU_HOG % of a core for CPU_HOLD s, once per CPU_COOLDOWN;
+# system processes and this project never reported
+h = pc.Agent()
+use = {"busy.exe": 99.0, "svchost.exe": 300.0, "python.exe": 100.0, "calm.exe": 5.0}
+assert h.cpu_hogs(use, 0) == [] and h.hogs == set()
+assert h.cpu_hogs(use, pc.CPU_HOLD - 1) == []
+got = h.cpu_hogs(use, pc.CPU_HOLD)
+assert [g[0] for g in got] == ["busy.exe"] and h.hogs == {"busy.exe"}, got
+assert h.cpu_hogs(use, pc.CPU_HOLD + 60) == []                   # cooldown
+assert h.cpu_hogs({"busy.exe": 10.0}, pc.CPU_HOLD + 120) == [] and h.hogs == set()
+assert "busy.exe" not in h.hog_since                              # streak reset
+assert h.cpu_hogs({"powershell.exe": 100.0}, 0) == [] and     h.cpu_hogs({"powershell.exe": 100.0}, pc.CPU_HOLD) == []      # terminals never
+if sys.platform == "win32":
+    assert pc.cpu_by_app() == {} or True                          # primes
+    u = pc.cpu_by_app()
+    assert u and all(v >= 0 for v in u.values()), u
+
 # battery: warn once when unplugged and low, re-arm after charging
 d = pc.Agent()
 assert d.step(s(battery=15, plugged=False), 0, False)[0][0] == "pc_battery"
@@ -126,7 +143,7 @@ assert m.mem_alert(pc.MEM_HIGH + 1, pc.MEM_HOLD)
 assert not m.mem_alert(95, pc.MEM_HOLD + 10)
 assert not m.mem_alert(50, 99999) and not m.mem_alert(95, 99999)   # reset hold
 if sys.platform == "win32":
-    assert "不在「很久沒用」清單" in pc.execute("close", "definitely_not_running")
+    assert "為了安全不關閉" in pc.execute("close", "definitely_not_running")
 
 # disk report: places >= 1 GB biggest first, old big downloads, never deletes
 info = {"percent": 91, "free": 80 * 2**30,

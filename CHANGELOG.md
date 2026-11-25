@@ -194,3 +194,8 @@
 ## 2026-11-26 — network vs IoTtalk server alerts
 
 - `watchdog.probe_iottalk`, `internet`, `classify`: the step raises a `net` alert ("IoTtalk server down, local network fine" vs "this PC is offline") after 2 failed checks, with recovery notice. `/iottalk_status` shows server latency, local network and per-device ping round trips (`ping_rtt`).
+
+## 2026-11-26 — CPU hog notice, safer close
+
+- `pc.cpu_by_app` + `Agent.cpu_hogs`: a program at >= `PC_CPU_HOG` % of one core for `PC_CPU_HOLD` s raises `pc_cpu` (1 h cooldown per program); system processes excluded. `/pc_close` also accepts current CPU hogs.
+- Shells, terminals and Claude added to `KEEP`: closing by exe name would close every window of that program, including the terminal running SmartLife.

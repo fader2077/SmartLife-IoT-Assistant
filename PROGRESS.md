@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 02:35
+最後更新：2026-11-26 03:01
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -15,9 +15,16 @@
 - [x] （02:09 完成）Dashboard 一週電腦使用圖。
 - [x] （02:22 完成）連續使用電腦休息提醒（不需鏡頭；參考 Stretchly：連續使用 50 分鐘提醒休息，閒置 5 分鐘算休息過）。
 - [x] （02:35 完成）網路與 IoTtalk 伺服器連線品質：定期量 class.iottalk.tw 回應時間；分辨「本機斷網」和「IoTtalk 伺服器故障」，告警寫清楚是哪一種。
-- [ ] 長時間吃滿 CPU 的程式提醒（例如卡住的程式持續 5 分鐘 > 80%），附 /pc_close 建議。
+- [x] （03:01 完成）長時間吃滿 CPU 的程式提醒（例如卡住的程式持續 5 分鐘 > 80%），附 /pc_close 建議。
 
-## 2026-11-26 02:35 分辨斷網與 IoTtalk 伺服器故障（最新）
+## 2026-11-26 03:01 持續吃滿 CPU 的程式提醒（最新）
+
+- PCAgent 每 60 秒統計各程式 CPU（以一個核心 = 100% 計，同名程式加總）。某程式連續 `PC_CPU_HOLD`（5 分鐘）≥ `PC_CPU_HOG`（90%）→ 「🔥 xxx 已連續 N 分鐘佔用約 X% CPU…」經 IoTtalk 送 Discord，同一程式 1 小時最多一次。系統程序（svchost、Defender 等）和本專案、終端機不列入。
+- `/pc_close` 現在也能關「持續吃滿 CPU」清單裡的程式（同樣只送 WM_CLOSE）。
+- 安全修正：終端機與 shell（PowerShell、cmd、Windows Terminal、bash、WSL）和 Claude 加入永不建議／永不關閉名單。原因：依程式名稱關閉會關掉該程式的所有視窗，包括正在跑 SmartLife 或助理的終端機。
+- 測試：test_pc（門檻、持續時間、冷卻、系統與終端機排除、真實 CPU 取樣）PASS。真實 E2E：用一個無限迴圈的背景 PowerShell 當「卡住的程式」。Windows 11 會把隱藏背景程序降速到約 40% 核心，所以把門檻暫設 30%、持續 60 秒 → 「🔥 powershell 已連續 1 分鐘佔用約 40% CPU」經 IoTtalk 送達 Discord PASS（之後 PowerShell 才加入排除名單，排除邏輯由單元測試驗證）。測試程序已結束。
+
+## 2026-11-26 02:35 分辨斷網與 IoTtalk 伺服器故障
 
 - watchdog 每 30 秒：HTTPS 連 class.iottalk.tw（`WATCHDOG_IOTTALK_URL`）＋ TCP 連 1.1.1.1:443／8.8.8.8:53（不送資料）。
   - IoTtalk 不通但外網通 → 「🌐 連線告警：IoTtalk 伺服器沒有回應…是伺服器端的問題，恢復後可能要重新綁定」。
