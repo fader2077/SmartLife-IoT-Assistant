@@ -59,7 +59,7 @@ def validate(intent):
                                                   "screen_off", "cleanup",
                                                   "disk", "summary",
                                                   "backup_status", "weekly",
-                                                  "calendar"):
+                                                  "calendar", "health"):
             return {"intent": k, "action": intent["action"]}
         if k == "pc" and intent.get("action") == "close" and \
                 0 < len(str(intent.get("value", ""))) <= 64:

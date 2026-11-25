@@ -620,6 +620,9 @@ def execute(action, value):
         return "🌙 螢幕已關閉（動一下滑鼠即可喚醒）。"
     if action == "backup_status":
         return dbbackup.status()
+    if action == "health":
+        import health                      # imports start_all / watchdog lazily
+        return health.report()
     if action == "calendar":
         return calendar_ics.agenda(calendar_ics.load(force=True))
     if action == "weekly":
@@ -711,6 +714,11 @@ def register_pc(bot):
                       description="近 7 天總結（每週日 22:00 也會自動送出）")
     async def weekly_summary(i: discord.Interaction):
         await send(i, "weekly")
+
+    @bot.tree.command(name="health",
+                      description="系統體檢：服務、IoTtalk、M2、磁碟、備份、告警（一則訊息）")
+    async def health_cmd(i: discord.Interaction):
+        await send(i, "health")
 
     @bot.tree.command(name="calendar",
                       description="今明兩天行程（.env 的 CALENDAR_ICS；開始前 10 分鐘自動提醒）")

@@ -220,3 +220,7 @@
 ## 2026-11-26 — agenda on the Dashboard and in the daily summary
 
 - `calendar_ics.agenda_items`; PCAgent heartbeat carries `agenda` (None when no calendar is configured); Dashboard agenda list under todos; daily summary adds tomorrow's items.
+
+## 2026-11-26 — /health
+
+- New `health.py` (services via `start_all.snapshot`, supervisor check, `watchdog.status_text`, M2 age, C: usage, `dbbackup.status`, active alerts). PCAgent `health` action, `/health`, Dashboard button.

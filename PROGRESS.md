@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 04:10
+最後更新：2026-11-26 04:23
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -21,11 +21,17 @@
 - [x] （03:41 完成，等使用者填 .env）行事曆提醒：讀本機 .ics 或 .env 的 ICS 網址（Google 日曆私密網址），活動開始前 10 分鐘經 IoTtalk 提醒；網址不寫進程式或 GitHub。
 - [x] （03:58 完成）SmartTimer 暫停／繼續（AGENTS.md 10.3 規格的 PAUSED 狀態，目前缺）：/pause、/resume，依 due_at 持久化剩餘時間；選配：PCAgent 偵測離開電腦時自動暫停、回來自動繼續（`PC_AUTO_PAUSE`）。
 - [x] （04:10 完成）Dashboard 今明行程卡片（PCAgent 心跳帶 agenda）＋每日總結附上明天行程。
-- [ ] /health 一鍵總體檢：14 個服務狀態（supervisor）、IoTtalk 伺服器與各裝置 ping 往返、M2 新鮮度、磁碟、最近備份、目前告警 → 一則訊息（Demo 用）。
+- [x] （04:23 完成）/health 一鍵總體檢：14 個服務狀態（supervisor）、IoTtalk 伺服器與各裝置 ping 往返、M2 新鮮度、磁碟、最近備份、目前告警 → 一則訊息（Demo 用）。
 - [ ] 番茄鐘循環 /pomodoro rounds：讀書 → 休息 → 讀書… 自動接續 N 輪（第 4 輪後長休息），可 /stop 中斷；沿用 SmartTimer 與情境。
 - [ ] 開機自動啟動：tools\autostart.py install／remove（使用者「啟動」資料夾捷徑，不需系統管理員），登入後自動執行 start_all.py。預設不安裝，由使用者決定。
 
-## 2026-11-26 04:10 Dashboard 行程卡片＋總結附明天行程（最新）
+## 2026-11-26 04:23 /health 系統體檢（最新）
+
+- 新增 `health.py`（由 PCAgent 在電腦上產生，經 IoTtalk 送出）：服務 N/15 執行中＋哪些停止、start_all.py 監控是否在跑、IoTtalk 伺服器與本機網路、各裝置 ping 往返、M2 資料新鮮度、C: 使用率、最新資料庫備份、目前告警。一行標題「全部正常／有需要注意的項目」。Discord `/health`，Dashboard「系統體檢」按鈕。適合 Demo 開場。
+- 測試：tests\test_health.py PASS（加入 CI；正常、異常、無 M2 資料三種情境）。真實 E2E：Dashboard → IoTtalk → PCAgent → Discord，「🩺 系統體檢：全部正常、服務 15/15、IoTtalk 29 ms、SmartTimer 往返 0.5 秒…」PASS。
+- 發現：C: 剩餘空間 01:30 約 90 GB → 04:25 約 71 GB。Hugging Face 快取多了 14 GB（04:18 新下載 Qwen2.5-7B），Temp 多了 5.5 GB。SmartLife 程式沒有用到 Qwen2.5-7B，是電腦上其他程式下載的；沒有動它，留給使用者判斷。
+
+## 2026-11-26 04:10 Dashboard 行程卡片＋總結附明天行程
 
 - `calendar_ics.agenda_items`：今明兩天即將到來的行程（已過的不列，整天活動保留）。
 - PCAgent 心跳（經 IoTtalk）帶 `agenda`；Dashboard「待辦」卡片下方列出今明行程（未設定行事曆時顯示設定提示）。
