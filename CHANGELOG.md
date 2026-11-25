@@ -207,3 +207,7 @@
 ## 2026-11-26 — weekly summary
 
 - `summary.collect_week` / `fmt_week` / `week_text`; PCAgent sends it with the Sunday daily summary; `/weekly_summary` and the `weekly` Dashboard action on demand.
+
+## 2026-11-26 — calendar reminders
+
+- New `calendar_ics.py` (minimal iCalendar reader with RRULE/EXDATE via dateutil). PCAgent reminds `CALENDAR_LEAD` s before each timed occurrence, once (`cal_sent` table); `/calendar` agenda. `CALENDAR_ICS` lives in `.env` only. Pinned python-dateutil.

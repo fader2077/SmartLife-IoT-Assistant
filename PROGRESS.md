@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 03:29
+最後更新：2026-11-26 03:41
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -18,9 +18,17 @@
 - [x] （03:01 完成）長時間吃滿 CPU 的程式提醒（例如卡住的程式持續 5 分鐘 > 80%），附 /pc_close 建議。
 - [x] （03:13 完成）smartlife.db 每日自動備份（SQLite backup API，保留 7 份，存 backup\db\），/backup_status；資料庫損毀時可還原。
 - [x] （03:29 完成）每週總結：週日 22:00 送一週版（專注總時數、每日電腦使用、姿勢趨勢、M2 一週高低、完成待辦數）。
-- [ ] 行事曆提醒：讀本機 .ics 或 .env 的 ICS 網址（Google 日曆私密網址），活動開始前 10 分鐘經 IoTtalk 提醒；網址不寫進程式或 GitHub。
+- [x] （03:41 完成，等使用者填 .env）行事曆提醒：讀本機 .ics 或 .env 的 ICS 網址（Google 日曆私密網址），活動開始前 10 分鐘經 IoTtalk 提醒；網址不寫進程式或 GitHub。
 
-## 2026-11-26 03:29 每週總結（最新）
+## 2026-11-26 03:41 行事曆提醒（最新）
+
+- 新增 `calendar_ics.py`：讀 `.env` 的 `CALENDAR_ICS`（本機 .ics 路徑或 Google 日曆「iCal 格式私密網址」，可用 ; 分隔多個），每 15 分鐘更新。支援 TZID／UTC／浮動時間、整天活動、RRULE 週期活動（dateutil 展開）、EXDATE、摺行。網址屬於秘密，只放 .env，錯誤訊息不含網址。
+- PCAgent 每分鐘檢查：活動開始前 `CALENDAR_LEAD`（10 分鐘）經 IoTtalk 提醒「📅 N 分鐘後：活動（HH:MM）」，每個場次只提醒一次（cal_sent 表，重啟不重發）；整天活動不提醒。`/calendar` 列出今明兩天行程。
+- requirements.txt 釘選 python-dateutil==2.9.0.post0（已安裝，原本沒列）；.env.example 加 `CALENDAR_ICS=`。
+- 測試：tests\test_calendar.py PASS（加入 CI）。真實 E2E：本機測試 .ics（5 分鐘後的活動）→ 「📅 4 分鐘後：SmartLife 行事曆提醒測試」經 IoTtalk 送達 Discord；`/calendar` 經 IoTtalk 回到 Discord PASS。
+- **待使用者**：Google 日曆 → 設定 → 你的日曆 → 「iCal 格式的私密網址」複製到 `.env` 的 `CALENDAR_ICS=`，然後重啟（`py start_all.py stop` 再 `py start_all.py`）。真實日曆 NOT_RUN。
+
+## 2026-11-26 03:29 每週總結
 
 - `summary.collect_week` / `fmt_week`：近 7 天的專注次數與時間、電腦總時數／每日平均／最多的一天、最常用 3 個程式、姿勢平均（依筆數加權）、M2 一週高低、完成待辦數、資料過期告警次數。
 - 每週日 22:00 跟每日總結一起經 IoTtalk 送出；`/weekly_summary` 與 Dashboard 指令可隨時查。

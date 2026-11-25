@@ -38,6 +38,7 @@ import psutil
 import smart_timer as st
 import summary
 import dbbackup
+import calendar_ics
 
 SAMPLE = 5                                    # seconds between samples
 AWAY = int(os.getenv("PC_AWAY", 300))         # idle seconds = away
@@ -556,6 +557,9 @@ def run(stop):
                                    f"{m:.0f} 分鐘佔用約 {v:.0f}% CPU（一個核心 = 100%）。"
                                    "若不是你正在用的（遊戲、編譯、訓練模型屬正常），"
                                    f"可以用 /pc_close {n} 關閉。"))
+            if beat:
+                for text in calendar_ics.reminders(now):
+                    events.append(("pc_calendar", text))
             today = datetime.now().strftime("%Y-%m-%d")
             if beat and summary.kv_get("backup_day") != today:
                 summary.kv_set("backup_day", today)
@@ -611,6 +615,8 @@ def execute(action, value):
         return "🌙 螢幕已關閉（動一下滑鼠即可喚醒）。"
     if action == "backup_status":
         return dbbackup.status()
+    if action == "calendar":
+        return calendar_ics.agenda(calendar_ics.load(force=True))
     if action == "weekly":
         return summary.week_text()
     if action == "summary":
@@ -700,6 +706,11 @@ def register_pc(bot):
                       description="近 7 天總結（每週日 22:00 也會自動送出）")
     async def weekly_summary(i: discord.Interaction):
         await send(i, "weekly")
+
+    @bot.tree.command(name="calendar",
+                      description="今明兩天行程（.env 的 CALENDAR_ICS；開始前 10 分鐘自動提醒）")
+    async def calendar(i: discord.Interaction):
+        await send(i, "calendar")
 
     @bot.tree.command(name="pc_disk",
                       description="C 槽被什麼佔滿：資源回收筒、下載、快取（只列出，不刪除）")
