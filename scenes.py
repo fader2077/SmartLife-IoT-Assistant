@@ -12,11 +12,17 @@ came back through IoTtalk (event["kind"]).
                SLEEP_SCREEN_DELAY s ("off" = keep the screen on), TTS good night
   sedentary / posture_warning (PoseMonitor) -> TTS reminder
   fence_enter (TripLogger geofence) -> TTS welcome home
+  pomodoro   : /pomodoro N -> study -> (study_done) short/long break ->
+               (break_done) next study ... N rounds; /stop cancels. State in
+               SQLite (kv "pomodoro") so a bot restart continues the cycle.
+  quiet hours: no scene speech between QUIET_HOURS (default 23-7)
 """
 
 import os
+import json
 import time
 import asyncio
+from datetime import datetime
 
 import smart_timer as st
 
@@ -25,14 +31,77 @@ FOCUS_TRACK = os.getenv("FOCUS_TRACK", "Moonlight")
 BREAK_TRACK = os.getenv("BREAK_TRACK", "Waltz_Op69")
 SLEEP_SCREEN_DELAY = os.getenv("SLEEP_SCREEN_DELAY", "30")
 AUTO_PAUSE = os.getenv("PC_AUTO_PAUSE", "1") == "1"   # away -> pause timer
+QUIET_HOURS = os.getenv("QUIET_HOURS", "23-7")         # "" = always speak
 
 
 def submit(action, channel, **kw):
     return asyncio.to_thread(st.submit, action, channel, **kw)
 
 
+def quiet(hour=None):
+    """True inside QUIET_HOURS ("23-7" wraps midnight)."""
+    if not QUIET_HOURS:
+        return False
+    a, b = (int(x) for x in QUIET_HOURS.split("-"))
+    h = datetime.now().hour if hour is None else hour
+    return (a <= h or h < b) if a > b else (a <= h < b)
+
+
 async def say(channel, text):
+    if quiet():
+        return                     # text still reaches Discord via the event
     await submit("speak", channel, target="voice", value=text)
+
+
+# ---------- pomodoro (state in SQLite kv so it survives a bot restart) ----------
+
+def pomo_get():
+    import summary
+    v = summary.kv_get("pomodoro")
+    return json.loads(v) if v else None
+
+
+def pomo_set(p):
+    import summary
+    summary.kv_set("pomodoro", json.dumps(p) if p else "")
+
+
+def pomo_label(p, phase):
+    return f"🍅 番茄鐘 第 {p['k']}/{p['n']} 輪{phase}"
+
+
+async def pomodoro_start(channel, rounds, study, short, long_):
+    p = {"n": rounds, "k": 1, "study": study, "short": short, "long": long_,
+         "channel": str(channel)}
+    pomo_set(p)
+    await submit("study", channel, seconds=study, label=pomo_label(p, "專注結束"))
+
+
+async def pomodoro_step(kind, channel):
+    """study_done -> break; break_done -> next study or finish; stopped -> cancel.
+    Returns True when the pomodoro handled the event."""
+    p = pomo_get()
+    if not p:
+        return False
+    if kind == "stopped":
+        pomo_set(None)
+        return True
+    if kind == "study_done":
+        long_break = p["k"] % 4 == 0 or p["k"] == p["n"]
+        await submit("break", channel, seconds=p["long" if long_break else "short"],
+                     label=pomo_label(p, "休息結束" + (
+                         "，番茄鐘完成 🎉" if p["k"] == p["n"] else "")))
+        return True
+    if kind == "break_done":
+        if p["k"] >= p["n"]:
+            pomo_set(None)
+            return True
+        p["k"] += 1
+        pomo_set(p)
+        await submit("study", channel, seconds=p["study"],
+                     label=pomo_label(p, "專注結束"))
+        return True
+    return False
 
 
 async def study_mode(channel, seconds):
@@ -67,12 +136,14 @@ REACTIONS = {
 
 async def on_event(event, row):
     kind = event.get("kind")
-    if kind not in REACTIONS:
-        return
     # stale events (e.g. after a restart) must not re-trigger scenes
-    if time.time() - event["timestamp"] > st.COMMAND_TTL:
+    if kind is None or time.time() - event["timestamp"] > st.COMMAND_TTL:
         return
     channel = int(row["channel"])
+    if kind in ("study_done", "break_done", "stopped"):
+        await pomodoro_step(kind, channel)
+    if kind not in REACTIONS:
+        return
     actions, text = REACTIONS[kind]
     if kind in ("pc_away", "pc_back") and not AUTO_PAUSE:
         return
@@ -92,6 +163,26 @@ def register_scenes(bot):
     from discord import app_commands
 
     st.event_hooks.append(on_event)
+
+    @bot.tree.command(name="pomodoro",
+                      description="番茄鐘：專注／休息自動循環 N 輪（第 4 輪後長休息），/stop 取消")
+    @app_commands.describe(demo_seconds="Demo 用：>0 時專注用此秒數，休息為其 1/3")
+    async def pomodoro_cmd(
+        i: discord.Interaction,
+        rounds: app_commands.Range[int, 1, 8] = 4,
+        minutes: app_commands.Range[int, 5, 90] = 25,
+        short_break: app_commands.Range[int, 1, 30] = 5,
+        long_break: app_commands.Range[int, 5, 60] = 15,
+        demo_seconds: app_commands.Range[int, 0, 120] = 0
+    ):
+        if demo_seconds:
+            await pomodoro_start(i.channel_id, rounds, demo_seconds,
+                                 max(5, demo_seconds // 3), max(5, demo_seconds // 3))
+        else:
+            await pomodoro_start(i.channel_id, rounds, minutes * 60,
+                                 short_break * 60, long_break * 60)
+        await i.response.send_message(
+            f"🍅 番茄鐘 {rounds} 輪已開始（命令經 IoTtalk 送到 SmartTimer）。", ephemeral=True)
 
     @bot.tree.command(name="study_mode",
                       description="一鍵讀書模式：計時＋藍燈＋專注音樂＋姿態監測＋語音")

@@ -16,6 +16,7 @@ import gps
 gps.init_db()
 import dashboard
 import scenes
+scenes.QUIET_HOURS = ""            # speech on regardless of the test's clock
 
 c = dashboard.app.test_client()
 
@@ -81,6 +82,42 @@ with st.database() as db:
             db.execute("SELECT body FROM timer_commands ORDER BY rowid")][10:]
 assert [(b["target"], b["action"]) for b in tail] == [("timer", "pause"), ("timer", "resume")], tail
 # phone endpoints require the token
+# quiet hours: wraps midnight; no speech command inside
+scenes.QUIET_HOURS = "23-7"
+assert scenes.quiet(23) and scenes.quiet(3) and not scenes.quiet(7) and not scenes.quiet(12)
+scenes.QUIET_HOURS = "13-15"
+assert scenes.quiet(14) and not scenes.quiet(15)
+scenes.QUIET_HOURS = "0-24"
+with st.database() as db:
+    n0 = db.execute("SELECT COUNT(*) FROM timer_commands").fetchone()[0]
+asyncio.run(scenes.say(42, "噓"))
+with st.database() as db:
+    assert db.execute("SELECT COUNT(*) FROM timer_commands").fetchone()[0] == n0
+scenes.QUIET_HOURS = ""
+
+# pomodoro: 2 rounds; study -> short break -> study -> long break -> done;
+# every step is a normal SmartTimer command (goes through IoTtalk)
+def cmds_since(n):
+    with st.database() as db:
+        return [(json.loads(b)["action"], json.loads(b)["seconds"], lbl) for (b, lbl) in
+                db.execute("SELECT body, label FROM timer_commands ORDER BY rowid")][n:]
+with st.database() as db:
+    n0 = db.execute("SELECT COUNT(*) FROM timer_commands").fetchone()[0]
+asyncio.run(scenes.pomodoro_start(42, 2, 60, 20, 40))
+ev = lambda k: asyncio.run(scenes.on_event({"kind": k, "timestamp": time.time()}, {"channel": "42"}))
+ev("study_done"); ev("break_done"); ev("study_done")
+got = [(a, sec) for a, sec, _ in cmds_since(n0) if a in ("study", "break")]
+assert got == [("study", 60), ("break", 20), ("study", 60), ("break", 40)], got
+assert "第 2/2 輪休息結束，番茄鐘完成" in [l for x, _, l in cmds_since(n0) if x == "break"][-1]
+ev("break_done")
+assert scenes.pomo_get() is None
+asyncio.run(scenes.pomodoro_start(42, 4, 60, 20, 40))
+ev("stopped")
+assert scenes.pomo_get() is None
+n1 = len(cmds_since(0))
+ev("study_done")                                   # no pomodoro: nothing queued
+assert [a for a, _, _ in cmds_since(n1) if a in ("study", "break")] == []
+
 dashboard.PHONE_TOKEN = "t0k"
 assert c.get("/phone").status_code == 403
 assert c.get("/phone?token=bad").status_code == 403

@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 04:23
+最後更新：2026-11-26 04:38
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -22,10 +22,17 @@
 - [x] （03:58 完成）SmartTimer 暫停／繼續（AGENTS.md 10.3 規格的 PAUSED 狀態，目前缺）：/pause、/resume，依 due_at 持久化剩餘時間；選配：PCAgent 偵測離開電腦時自動暫停、回來自動繼續（`PC_AUTO_PAUSE`）。
 - [x] （04:10 完成）Dashboard 今明行程卡片（PCAgent 心跳帶 agenda）＋每日總結附上明天行程。
 - [x] （04:23 完成）/health 一鍵總體檢：14 個服務狀態（supervisor）、IoTtalk 伺服器與各裝置 ping 往返、M2 新鮮度、磁碟、最近備份、目前告警 → 一則訊息（Demo 用）。
-- [ ] 番茄鐘循環 /pomodoro rounds：讀書 → 休息 → 讀書… 自動接續 N 輪（第 4 輪後長休息），可 /stop 中斷；沿用 SmartTimer 與情境。
+- [x] （04:38 完成）番茄鐘循環 /pomodoro rounds：讀書 → 休息 → 讀書… 自動接續 N 輪（第 4 輪後長休息），可 /stop 中斷；沿用 SmartTimer 與情境。
 - [ ] 開機自動啟動：tools\autostart.py install／remove（使用者「啟動」資料夾捷徑，不需系統管理員），登入後自動執行 start_all.py。預設不安裝，由使用者決定。
 
-## 2026-11-26 04:23 /health 系統體檢（最新）
+## 2026-11-26 04:38 番茄鐘循環＋安靜時段（最新）
+
+- `/pomodoro rounds minutes short_break long_break demo_seconds`（Dashboard API intent `pomodoro` 也可）：專注 → 短休息 → 專注 …，每 4 輪或最後一輪長休息；每一步都是一般 SmartTimer 命令（經 IoTtalk），由 SmartTimer 經 IoTtalk 回報的 study_done／break_done 事件推進。狀態存在 SQLite kv（bot 重啟可接續）。/stop 會取消（SmartTimer 停止事件新增 kind="stopped"）。每則到期訊息附「🍅 番茄鐘 第 k/n 輪…」。
+- 新增安靜時段 `QUIET_HOURS`（預設 23-7）：情境與 Dashboard 回覆在這段時間不經喇叭說話，文字照常送 Discord。使用者自己對麥克風說的指令仍會語音回覆。
+- **自我檢討**：今晚 23:00 之後我用 Dashboard API 做測試，Dashboard 會把每個回覆用喇叭念出來，共 16 次（例如「電腦指令已送出」）。現在已經修好：安靜時段不念。
+- 測試：test_dashboard（安靜時段跨午夜、安靜時不送 speak、番茄鐘 2 輪完整流程與 /stop 取消）、test_assistant、test_smart_timer PASS。真實 E2E（全部經 IoTtalk、received／notified = 1）：2 輪 Demo（專注 30 秒／休息 10 秒）study → study_done → break → break_done → study → study_done → break（「番茄鐘完成 🎉」）→ break_done PASS；修正後 Dashboard 指令沒有再送 speak（0 次）PASS。
+
+## 2026-11-26 04:23 /health 系統體檢
 
 - 新增 `health.py`（由 PCAgent 在電腦上產生，經 IoTtalk 送出）：服務 N/15 執行中＋哪些停止、start_all.py 監控是否在跑、IoTtalk 伺服器與本機網路、各裝置 ping 往返、M2 資料新鮮度、C: 使用率、最新資料庫備份、目前告警。一行標題「全部正常／有需要注意的項目」。Discord `/health`，Dashboard「系統體檢」按鈕。適合 Demo 開場。
 - 測試：tests\test_health.py PASS（加入 CI；正常、異常、無 M2 資料三種情境）。真實 E2E：Dashboard → IoTtalk → PCAgent → Discord，「🩺 系統體檢：全部正常、服務 15/15、IoTtalk 29 ms、SmartTimer 往返 0.5 秒…」PASS。

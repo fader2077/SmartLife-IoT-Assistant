@@ -367,7 +367,8 @@ def receive_command(data):
                 "DELETE FROM timer_jobs WHERE id = 'focus'"
             ).rowcount
             emit(db, rid, "計時已停止" if gone else "目前沒有計時器",
-                 "white" if gone else None, True)
+                 "white" if gone else None, True,
+                 kind="stopped" if gone else None)
 
         elif action == "pause":
             job = db.execute("SELECT * FROM timer_jobs WHERE id = 'focus'"

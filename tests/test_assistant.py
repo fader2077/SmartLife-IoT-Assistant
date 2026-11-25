@@ -55,4 +55,7 @@ f.write_text(json.dumps({"temperature": {"value": 25.94, "timestamp": now},
 t = a.weather_text(f, now)
 assert "溫度25.9度" in t and "二氧化碳" not in t, t
 assert "過期" in a.weather_text(f, now + 1000)
+assert a.validate({"intent": "pomodoro", "rounds": 99, "minutes": 1, "demo_seconds": 30}) == {
+    "intent": "pomodoro", "rounds": 8, "minutes": 5, "demo_seconds": 30}
+assert a.validate({"intent": "pomodoro", "rounds": "x"}) is None
 print("PASS test_assistant")

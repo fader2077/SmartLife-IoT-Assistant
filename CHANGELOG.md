@@ -224,3 +224,8 @@
 ## 2026-11-26 — /health
 
 - New `health.py` (services via `start_all.snapshot`, supervisor check, `watchdog.status_text`, M2 age, C: usage, `dbbackup.status`, active alerts). PCAgent `health` action, `/health`, Dashboard button.
+
+## 2026-11-26 — pomodoro cycle, quiet hours
+
+- `scenes.pomodoro_start` / `pomodoro_step` driven by SmartTimer `study_done` / `break_done` / new `stopped` events; state in kv. `/pomodoro`, Dashboard intent `pomodoro`.
+- `scenes.quiet()` / `QUIET_HOURS` (23-7): scene speech and the Dashboard spoken echo are skipped at night (the Dashboard echo previously always spoke, including during automated tests).

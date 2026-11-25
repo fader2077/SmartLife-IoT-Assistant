@@ -53,6 +53,11 @@ def validate(intent):
             return out
         if k == "todo_add" and 0 < len(str(intent.get("title", ""))) <= 100:
             return {"intent": k, "title": str(intent["title"])}
+        if k == "pomodoro":
+            return {"intent": k,
+                    "rounds": max(1, min(8, int(intent.get("rounds", 4)))),
+                    "minutes": max(5, min(90, int(intent.get("minutes", 25)))),
+                    "demo_seconds": max(0, min(120, int(intent.get("demo_seconds", 0))))}
         if k == "voice_wake":
             return {"intent": k, "on": bool(intent.get("on"))}
         if k == "pc" and intent.get("action") in ("status", "usage", "lock",
@@ -364,7 +369,14 @@ def register_assistant(bot, state, save_state, rgb):
                 if intent["intent"] == "text":
                     await handle(intent["text"], cid, owner_env)
                     continue
-                if intent["intent"] == "voice_wake":
+                if intent["intent"] == "pomodoro":
+                    import scenes
+                    d, m = intent["demo_seconds"], intent["minutes"]
+                    await scenes.pomodoro_start(
+                        cid, intent["rounds"], d or m * 60,
+                        max(5, d // 3) if d else 300, max(5, d // 3) if d else 900)
+                    reply = f"🍅 番茄鐘 {intent['rounds']} 輪已開始。"
+                elif intent["intent"] == "voice_wake":
                     await asyncio.to_thread(st.submit, "wake", cid,
                                             target="voice",
                                             value="on" if intent["on"] else "off")
@@ -389,8 +401,8 @@ def register_assistant(bot, state, save_state, rgb):
                 ch = bot.get_channel(cid) or await bot.fetch_channel(cid)
                 await ch.send(f"🖥️ Dashboard：{reply}",
                               allowed_mentions=discord.AllowedMentions.none())
-                await asyncio.to_thread(st.submit, "speak", cid,
-                                        target="voice", value=reply)
+                import scenes                  # spoken echo respects QUIET_HOURS
+                await scenes.say(cid, reply)
             except Exception as e:
                 print("[Dashboard Request Error]", repr(e))
 
