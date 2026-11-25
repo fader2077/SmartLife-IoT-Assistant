@@ -21,6 +21,12 @@ M2_STALE = int(os.getenv("WATCHDOG_M2_STALE", 120))
 CO2_HIGH = float(os.getenv("WATCHDOG_CO2_HIGH", 1000))   # ppm; set low for a demo
 CO2_CLEAR = CO2_HIGH * 0.9                               # hysteresis
 CMD_STALE = int(os.getenv("WATCHDOG_CMD_STALE", 60))
+# Silent round-trip ping through IoTtalk to every command device. Catches a
+# server reset that drops project bindings even when nobody sends commands
+# (2026-11-25: only M2 noticed, 18 h later). 0 = off.
+PING_EVERY = int(os.getenv("WATCHDOG_PING_EVERY", 600))
+PING_TARGETS = os.getenv("WATCHDOG_PING_TARGETS",
+                         "timer,music,pose,voice,pc").split(",")
 NAMES = {"timer": "SmartTimer", "music": "MusicPlayer", "pose": "PoseMonitor",
          "voice": "VoiceAssistant", "gps": "TripLogger",
          "pc": "PCAgent"}
@@ -47,7 +53,8 @@ def problems(now=None):
     for r in rows:
         name = NAMES.get(r["t"], r["t"])
         found["cmd:" + str(r["t"])] = (f"{name} 超過 {CMD_STALE} 秒沒有收到 IoTtalk 命令"
-                                       "（檢查 DA 是否執行、Join 是否存在）")
+                                       "（檢查 DA 是否執行、Join 是否存在、"
+                                       "裝置是否仍綁定在 Project）")
     return found
 
 
@@ -68,6 +75,13 @@ def environment(now=None, active=False):
         return {"env:co2": f"M2 站點 CO₂ {v:.0f} ppm，高於 {CO2_HIGH:.0f} ppm"
                            "（M2 實際位置未確認，不代表你房間的空氣）"}
     return {}
+
+
+def ping_due(last, now):
+    """Targets to ping now; last = {target: ts of last ping}."""
+    if PING_EVERY <= 0:
+        return []
+    return [t for t in PING_TARGETS if now - last.get(t, 0) >= PING_EVERY]
 
 
 def delivered(target):
@@ -91,6 +105,7 @@ def register_watchdog(bot):
     import asyncio
 
     active = {}
+    pinged = {}
 
     def channel():
         env = os.getenv("SMARTLIFE_CHANNEL_ID")
@@ -110,6 +125,10 @@ def register_watchdog(bot):
         ch = channel()
         if not ch:
             return
+        now = time.time()
+        for t in ping_due(pinged, now):
+            st.submit("ping", ch, target=t)
+            pinged[t] = now
         with st.database() as db:
             for k, text in now_bad.items():
                 if k not in active:

@@ -281,7 +281,17 @@ def notify_direct(db, channel, text, source, **extra):
 def claim_command(db, data, target):
     """Validate a command delivered by IoTtalk. Returns it (inside the
     caller's transaction) if it is new, fresh, untampered and addressed to
-    target; otherwise None."""
+    target; otherwise None.
+    A health "ping" (watchdog) is answered here with a silent ack event, so
+    every device proves the full IoTtalk round trip without its own code."""
+    cmd = _claim(db, data, target)
+    if cmd and cmd.get("action") == "ping":
+        emit(db, cmd["id"], "", ack=True, source=target, kind="pong")
+        return None
+    return cmd
+
+
+def _claim(db, data, target):
     cmd = decode(data)
     if not cmd or cmd.get("target", "timer") != target:
         return None

@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 00:20
+最後更新：2026-11-26 01:25
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -8,13 +8,24 @@
 
 使用者要求：每輪做完就自己挑下一個電腦端功能、查資料、實作、測試、commit。不做語音；手機、雲端暫緩。
 依序（做完打勾，可依新發現調整順序）：
-- [ ] IoTtalk 綁定健康檢查：各 DA 定期看 `__Ctl_O__` 是否有 SET_DF_STATUS；伺服器重置後「已註冊但未綁定」直接告警（今天 05:00 事件花了 18 小時才發現）。
+- [x] （01:25 完成，見下方）IoTtalk 綁定健康檢查：各 DA 定期看 `__Ctl_O__` 是否有 SET_DF_STATUS；伺服器重置後「已註冊但未綁定」直接告警（今天 05:00 事件花了 18 小時才發現）。
 - [ ] 磁碟清理建議（C: 已 90%）：列出 Downloads／Temp 裡大又舊的檔案、資源回收筒大小，只列不刪；/pc_disk。
 - [ ] 每日總結 22:00：讀書時數、各程式使用時間、姿勢平均分數、M2 一天高低、未完成待辦 → 經 IoTtalk 到 Discord。
 - [ ] 睡前情境連動電腦：/sleep 時關螢幕（可設定），離開電腦時自動暫停專注計時（選配）。
 - [ ] Dashboard 一週電腦使用圖（小圖，依 dataviz 原則）。
 
-## 2026-11-26 00:20 可關閉程式清單（記憶體）（最新）
+## 2026-11-26 01:25 IoTtalk 健康檢查 ping（最新）
+
+- 先實測 `__Ctl_O__`：已綁定但重新註冊過的 pcagent 也是空的 → 不能拿來判斷綁定。改用端到端 ping。
+- watchdog 每 10 分鐘（`WATCHDOG_PING_EVERY`）對 timer、music、pose、voice、pc 各送一個無聲 `ping` 命令，經 IoTtalk 來回。
+  - `smart_timer.claim_command` 統一回覆無聲 pong（ack），各裝置不用改程式。Discord／Dashboard 不顯示。
+  - 沒回應 → 原本的「命令超過 60 秒沒收到」告警（文字加上「裝置是否仍綁定在 Project」）。最慢約 11 分鐘發現，原本要等到有人下指令。
+- 測試：test_watchdog（ping 排程、claim 回 pong、delivered）PASS，其他測試全 PASS。
+  - 真實 E2E PASS：重啟後 5 台裝置的 ping 全部經 IoTtalk 回應（processed／ack／received 都是 1）。
+  - 故障演練 PASS：停掉 PCAgent DA（ping 間隔暫設 60 秒）→ Discord 收到「⚠️ PCAgent 超過 60 秒沒有收到 IoTtalk 命令…」→ 重開 → 「✅ 已恢復」。只告警一次，沒有洗版。
+- 沒涵蓋：Bulb（瀏覽器 DA，不能回覆）、M2（已由資料新鮮度檢查）、PhoneGPS／TripLogger（沒有命令路徑）。
+
+## 2026-11-26 00:20 可關閉程式清單（記憶體）
 
 - PCAgent 新增：列出「有視窗、超過 30 分鐘沒用」的程式，依記憶體（private bytes，不重複計算瀏覽器共用記憶體）排序。
   - 「沒用多久」只從 PCAgent 開始記錄（pc_seen 表最早時間）起算，不推測之前的使用情況。

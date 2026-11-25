@@ -165,3 +165,8 @@
 
 - `pc.rank_idle` / `idle_report`: windowed apps unused for `PC_CLEANUP_IDLE` (1800 s), sorted by private bytes. Idle time counts only from when tracking began, so long-running processes are not reported as "unused for 400 hours".
 - `/pc_cleanup`, `/pc_close` (WM_CLOSE only, and only for apps on the current list), Dashboard list with close buttons, RAM ≥ `PC_MEM_HIGH` (85 %) reminder with 1 h cooldown.
+
+## 2026-11-26 — IoTtalk health ping
+
+- `smart_timer.claim_command` answers a `ping` action with a silent `pong` ack for any device (old body moved to `_claim`).
+- `watchdog` pings `WATCHDOG_PING_TARGETS` every `WATCHDOG_PING_EVERY` s (600); an unanswered ping triggers the existing stale-command alert. Reason: after the 2026-11-25 server reset only the M2 stream exposed the lost bindings. `__Ctl_O__` was checked first and is not a usable binding signal (empty for a bound device after re-registration).

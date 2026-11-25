@@ -71,4 +71,19 @@ w.write_text(json.dumps({"co2": {"value": 1500, "timestamp": now - 600}}))
 assert wd.environment(now) is None          # unknown, not "back to normal"
 assert wd.label("env:co2") == "M2 CO₂"
 
+# health ping: due per target every PING_EVERY; answered silently inside
+# claim_command (any device), which marks the command processed + acked
+assert wd.ping_due({}, 1000) == wd.PING_TARGETS
+assert wd.ping_due({t: 1000 for t in wd.PING_TARGETS}, 1000 + wd.PING_EVERY - 1) == []
+pid = st.submit("ping", 1, target="music")
+with st.database() as db:
+    data = db.execute("SELECT body FROM timer_commands WHERE id = ?",
+                      (pid,)).fetchone()["body"]
+    db.execute("BEGIN IMMEDIATE")
+    assert st.claim_command(db, data, "music") is None       # handled, not passed on
+    ev = db.execute("SELECT body FROM timer_events WHERE request_id = ?", (pid,)).fetchone()
+assert json.loads(ev["body"])["kind"] == "pong" and json.loads(ev["body"])["text"] == ""
+st.receive_event(st.next_event("music"))
+assert wd.delivered("music")
+
 print("test_watchdog: PASS")
