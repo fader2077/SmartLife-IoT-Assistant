@@ -90,4 +90,17 @@ assert "這週沒有專注計時" in summary.fmt_week(summary.collect_week(datet
 
 assert summary.fmt_distract([("youtube", 25)]) == "📵 分心網站／程式 25 秒（youtube 25 秒）"
 
+# focus score: 50 focus + 25 distraction + 25 posture (rescaled without posture)
+base = {"focus": (4, 120.0), "apps": [("Code.exe", 1)], "distract": [], "posture": (80.0, 10), "away": 0}
+assert summary.score(base) == (95, "表現很好，保持！")
+half = dict(base, focus=(2, 60.0), posture=None)                 # 25 + 25 of 75
+assert summary.score(half)[0] == 67 and "離目標 120 分" in summary.score(half)[1]
+dis = dict(base, distract=[("youtube", 1800)], away=2)           # 50 + 0 + 20 = 70
+sc = summary.score(dis)
+assert sc[0] == 70 and "分心網站 30 分" in sc[1] and "離開 2 次" in sc[1], sc
+bad_pose = dict(base, posture=(20.0, 5))
+assert "姿勢分數偏低" in summary.score(bad_pose)[1]
+assert summary.score(dict(base, focus=(0, 0.0), apps=[])) is None
+assert "🎯 專注分數 70/100" in summary.fmt(dict(c, **{k: dis[k] for k in ("focus", "apps", "distract", "posture", "away")}))
+
 print("test_summary: PASS")

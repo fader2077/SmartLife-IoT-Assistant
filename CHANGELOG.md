@@ -249,3 +249,7 @@
 ## 2026-11-26 — pomodoro / pause on the pet and Dashboard
 
 - `/api/state.pomodoro`; `desktop_pet.status_line()` shows round, mode, time and pause; pet menu gains pause / resume / 4-round pomodoro.
+
+## 2026-11-26 — daily focus score
+
+- `summary.score()` (focus vs `SUMMARY_FOCUS_GOAL`, distraction, posture; rescaled without posture) with a tip for the weakest part; daily line and weekly average. `collect()` adds `away` (PCAgent away events).

@@ -18,6 +18,8 @@ from datetime import datetime, timedelta
 
 import smart_timer as st
 
+FOCUS_GOAL = int(os.getenv("SUMMARY_FOCUS_GOAL", 120))    # minutes a day
+DISTRACT_LIMIT = 30                                       # minutes -> 0 points
 TIMER_ACTIONS = ("study", "break", "stop", "sleep", "pause", "resume")
 
 
@@ -86,6 +88,10 @@ def collect(day=None, now=None):
             "ORDER BY seconds DESC", (day_key,))]
     out["distract"] = distractions(day_key)
     with st.database() as db:
+        out["away"] = db.execute(
+            "SELECT COUNT(*) FROM timer_events WHERE source = 'pc' AND "
+            "json_extract(body, '$.kind') = 'pc_away' AND created BETWEEN ? AND ?",
+            (t0, t1)).fetchone()[0]
         scores = [r[0] for r in db.execute(
             "SELECT json_extract(body, '$.score') FROM timer_events "
             "WHERE source = 'pose' AND json_extract(body, '$.kind') = 'pose_score' "
@@ -104,6 +110,31 @@ def collect(day=None, now=None):
             "json_extract(body, '$.kind') = 'stale' AND created BETWEEN ? AND ?",
             (t0, t1)).fetchone()[0]
     return out
+
+
+def score(d):
+    """-> (0-100, tip) or None when there was nothing to score.
+    focus 50 (FOCUS_GOAL minutes), distraction 25 (0 at DISTRACT_LIMIT min),
+    posture 25 (average score); without posture data the rest is rescaled."""
+    n, m = d["focus"]
+    dist = sum(s for _, s in d.get("distract", [])) / 60
+    if not n and not d.get("apps"):
+        return None
+    parts = {"focus": (min(m / FOCUS_GOAL, 1) * 50, 50),
+             "distract": (max(0.0, 1 - dist / DISTRACT_LIMIT) * 25, 25)}
+    if d.get("posture"):
+        parts["posture"] = (d["posture"][0] / 100 * 25, 25)
+    got = sum(v for v, _ in parts.values())
+    total = round(got / sum(w for _, w in parts.values()) * 100)
+    weakest = min(parts, key=lambda k: parts[k][0] / parts[k][1])
+    tip = {"focus": f"專注 {m:.0f} 分，離目標 {FOCUS_GOAL} 分還差一些，明天試試 /pomodoro",
+           "distract": f"分心網站 {dist:.0f} 分，讀書時可開 /pc_guard",
+           "posture": "姿勢分數偏低，讀書時開 /posture_start 提醒坐姿"}[weakest]
+    if total >= 90:
+        tip = "表現很好，保持！"
+    if d.get("away"):
+        tip += f"（今天讀書中離開 {d['away']} 次）"
+    return total, tip
 
 
 def fmt(d):
@@ -135,6 +166,9 @@ def fmt(d):
         todo += f"；還有 {len(d['todos'])} 項：" + "、".join(
             t[:20] for t in d["todos"][:3]) + ("…" if len(d["todos"]) > 3 else "")
     lines.append(todo)
+    sc = score(d)
+    if sc:
+        lines.append(f"🎯 專注分數 {sc[0]}/100：{sc[1]}")
     if d["incidents"]:
         lines.append(f"⚠️ 今天有 {d['incidents']} 次資料過期告警（詳見 Dashboard）")
     if d.get("tomorrow"):
@@ -203,6 +237,9 @@ def fmt_week(days):
         lines.append("🌡️ M2 站點一週 " + "、".join(parts) + "（M2 實際位置未確認）")
     done = sum(d["done_today"] for d in days)
     lines.append(f"✅ 這週完成 {done} 項待辦；目前還有 {len(days[-1]['todos'])} 項")
+    scs = [x[0] for x in (score(d) for d in days) if x]
+    if scs:
+        lines.append(f"🎯 專注分數平均 {sum(scs) / len(scs):.0f}/100（{len(scs)} 天，最高 {max(scs)}）")
     inc = sum(d["incidents"] for d in days)
     if inc:
         lines.append(f"⚠️ 這週有 {inc} 次資料過期告警")
