@@ -170,3 +170,7 @@
 
 - `smart_timer.claim_command` answers a `ping` action with a silent `pong` ack for any device (old body moved to `_claim`).
 - `watchdog` pings `WATCHDOG_PING_TARGETS` every `WATCHDOG_PING_EVERY` s (600); an unanswered ping triggers the existing stale-command alert. Reason: after the 2026-11-25 server reset only the M2 stream exposed the lost bindings. `__Ctl_O__` was checked first and is not a usable binding signal (empty for a bound device after re-registration).
+
+## 2026-11-26 — PCAgent disk report
+
+- `pc.disk_scan` / `fmt_disk`: Recycle Bin (SHQueryRecycleBinW), Downloads, Temp, pip / npm / Hugging Face caches, old big downloads. Report only; nothing is deleted. `/pc_disk`, Dashboard button, daily reminder when C: >= `PC_DISK_HIGH` (90 %).

@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 01:25
+最後更新：2026-11-26 01:50
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -9,12 +9,19 @@
 使用者要求：每輪做完就自己挑下一個電腦端功能、查資料、實作、測試、commit。不做語音；手機、雲端暫緩。
 依序（做完打勾，可依新發現調整順序）：
 - [x] （01:25 完成，見下方）IoTtalk 綁定健康檢查：各 DA 定期看 `__Ctl_O__` 是否有 SET_DF_STATUS；伺服器重置後「已註冊但未綁定」直接告警（今天 05:00 事件花了 18 小時才發現）。
-- [ ] 磁碟清理建議（C: 已 90%）：列出 Downloads／Temp 裡大又舊的檔案、資源回收筒大小，只列不刪；/pc_disk。
+- [x] （01:50 完成）磁碟清理建議（C: 已 90%）：列出 Downloads／Temp 裡大又舊的檔案、資源回收筒大小，只列不刪；/pc_disk。
 - [ ] 每日總結 22:00：讀書時數、各程式使用時間、姿勢平均分數、M2 一天高低、未完成待辦 → 經 IoTtalk 到 Discord。
 - [ ] 睡前情境連動電腦：/sleep 時關螢幕（可設定），離開電腦時自動暫停專注計時（選配）。
 - [ ] Dashboard 一週電腦使用圖（小圖，依 dataviz 原則）。
 
-## 2026-11-26 01:25 IoTtalk 健康檢查 ping（最新）
+## 2026-11-26 01:50 磁碟空間報告（最新）
+
+- PCAgent `/pc_disk`（Dashboard「磁碟空間」按鈕）：C: 使用率、資源回收筒、下載、Temp、pip／npm／Hugging Face 快取大小（≥ 1 GB 才列），附官方清理方式；下載資料夾超過 30 天、200 MB 以上的大檔前 5 名。參考 Windows 儲存空間感知與 WinDirStat 的做法。**只列出，不會刪除任何檔案。**
+- C: ≥ 90%（`PC_DISK_HIGH`）時每天最多自動提醒一次。
+- 本機實際結果（約 2.7 秒掃完）：C: 90%、剩 90 GB；Hugging Face 快取 114.8 GB（含 SmartLife 用的 Qwen3-TTS、faster-whisper，提示別全刪）、資源回收筒 49.3 GB、pip 快取 39 GB、下載 23 GB（兩個 Ubuntu ISO 共 10.6 GB 已 260 天沒動）。
+- 測試：test_pc PASS（排序、門檻、冷卻、舊大檔篩選、資料夾大小）。真實 E2E PASS：自動提醒經 IoTtalk 送達 Discord（received、notified = 1）；Dashboard → IoTtalk → PCAgent → Discord 回覆 PASS。
+
+## 2026-11-26 01:25 IoTtalk 健康檢查 ping
 
 - 先實測 `__Ctl_O__`：已綁定但重新註冊過的 pcagent 也是空的 → 不能拿來判斷綁定。改用端到端 ping。
 - watchdog 每 10 分鐘（`WATCHDOG_PING_EVERY`）對 timer、music、pose、voice、pc 各送一個無聲 `ping` 命令，經 IoTtalk 來回。

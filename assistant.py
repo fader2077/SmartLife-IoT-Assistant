@@ -56,7 +56,8 @@ def validate(intent):
         if k == "voice_wake":
             return {"intent": k, "on": bool(intent.get("on"))}
         if k == "pc" and intent.get("action") in ("status", "usage", "lock",
-                                                  "screen_off", "cleanup"):
+                                                  "screen_off", "cleanup",
+                                                  "disk"):
             return {"intent": k, "action": intent["action"]}
         if k == "pc" and intent.get("action") == "close" and \
                 0 < len(str(intent.get("value", ""))) <= 64:

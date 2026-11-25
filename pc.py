@@ -18,7 +18,9 @@ Events: away / back during a study session, "distracting app during study"
 Commands: status, usage (today's top apps), lock, screen_off, guard on/off,
 cleanup (windowed apps not used for a while, by memory; like Chrome Memory
 Saver / Windows Task Manager), close <app> (polite WM_CLOSE, so the app can
-still ask to save; never killed).
+still ask to save; never killed), disk (what fills C:, like Windows Storage
+Sense / WinDirStat: Recycle Bin, Downloads, Temp, pip / npm / Hugging Face
+caches; only sizes and the official cleanup command, nothing is deleted).
 """
 
 import os
@@ -40,6 +42,10 @@ BEAT = 60
 CLEANUP_IDLE = int(os.getenv("PC_CLEANUP_IDLE", 1800))   # unused this long
 MEM_HIGH = int(os.getenv("PC_MEM_HIGH", 85))             # RAM % for a reminder
 MEM_HOLD = 120
+DISK_HIGH = int(os.getenv("PC_DISK_HIGH", 90))           # C: % for a reminder
+DISK_COOLDOWN = 86400
+OLD_DAYS = 30
+BIG_FILE = 200 * 2**20
 MEM_COOLDOWN = 3600
 # shell / input / this project: never suggested for closing
 KEEP = {"explorer.exe", "applicationframehost.exe", "textinputhost.exe",
@@ -151,6 +157,81 @@ def close_app(name):
     return len(hits)
 
 
+def recycle_bin():
+    """(bytes, items) in all Recycle Bins (SHQueryRecycleBinW)."""
+    class Q(ctypes.Structure):
+        _fields_ = [("cbSize", ctypes.c_ulong), ("size", ctypes.c_longlong),
+                    ("items", ctypes.c_longlong)]
+    q = Q(ctypes.sizeof(Q), 0, 0)
+    ctypes.windll.shell32.SHQueryRecycleBinW(None, ctypes.byref(q))
+    return q.size, q.items
+
+
+def folder_size(path, cap=300000):
+    total = n = 0
+    for root, _, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(root, f)).st_size
+            except OSError:
+                pass
+            n += 1
+            if n > cap:                       # ponytail: cap, not a full scan
+                return total
+    return total
+
+
+def old_big_files(path, now, limit=5):
+    out = []
+    for root, _, files in os.walk(path):
+        for f in files:
+            try:
+                s = os.lstat(os.path.join(root, f))
+            except OSError:
+                continue
+            if s.st_size >= BIG_FILE and now - s.st_mtime >= OLD_DAYS * 86400:
+                out.append((f, s.st_size, (now - s.st_mtime) / 86400))
+    return sorted(out, key=lambda x: -x[1])[:limit]
+
+
+# (label, path, official cleanup hint)
+CACHES = [
+    ("下載資料夾", "~/Downloads", "自己挑選刪除"),
+    ("暫存檔 Temp", "%TEMP%", "Windows 設定 → 儲存空間 → 暫存檔案"),
+    ("pip 快取", r"%LOCALAPPDATA%\pip\cache", "pip cache purge"),
+    ("npm 快取", r"%LOCALAPPDATA%\npm-cache", "npm cache clean --force"),
+    ("Hugging Face 模型快取", "~/.cache/huggingface",
+     "hf cache scan 後挑選刪除，裡面有 SmartLife 用的 TTS／語音模型，別全刪"),
+]
+
+
+def disk_scan(now=None):
+    now = now or time.time()
+    d = psutil.disk_usage(os.getenv("SystemDrive", "C:") + "\\")
+    rb, items = recycle_bin()
+    places = [("資源回收筒", rb, f"清空資源回收筒，共 {items} 個項目")]
+    for label, path, hint in CACHES:
+        p = os.path.expanduser(os.path.expandvars(path))
+        if os.path.isdir(p):
+            places.append((label, folder_size(p), hint))
+    return {"percent": d.percent, "free": d.free, "places": places,
+            "old": old_big_files(os.path.expanduser("~/Downloads"), now)}
+
+
+def fmt_disk(info, min_size=2**30):
+    places = sorted((p for p in info["places"] if p[1] >= min_size),
+                    key=lambda p: -p[1])
+    text = (f"💽 C: 已用 {info['percent']:.0f}%，剩 {size(info['free'])}。")
+    if places:
+        text += "可清理：" + "；".join(f"{label} {size(b)}（{hint}）"
+                                    for label, b, hint in places) + "。"
+    if info["old"]:
+        text += (f"下載資料夾超過 {OLD_DAYS} 天沒動的大檔：" + "、".join(
+            f"{name[:40]} {size(b)}（{days:.0f} 天）"
+            for name, b, days in info["old"]) + "。")
+    return text + "只列出，不會自動刪除。"
+
+
 def lock():
     ctypes.windll.user32.LockWorkStation()
 
@@ -227,6 +308,14 @@ class Agent:
         self.last = None
         self.mem_since = None
         self.last_mem_alert = float("-inf")
+        self.last_disk_alert = float("-inf")
+
+    def disk_alert(self, percent, now):
+        """True when C: >= DISK_HIGH, at most once per DISK_COOLDOWN."""
+        if percent >= DISK_HIGH and now - self.last_disk_alert >= DISK_COOLDOWN:
+            self.last_disk_alert = now
+            return True
+        return False
 
     def mem_alert(self, mem, now):
         """True once RAM stayed >= MEM_HIGH for MEM_HOLD s (then cooldown)."""
@@ -365,6 +454,8 @@ def run(stop):
             events = agent.step(s, now, studying())
             if agent.mem_alert(s["mem"], now):
                 events.append(("pc_memory", idle_report(now)[1]))
+            if agent.disk_alert(s["disk"], now):
+                events.append(("pc_disk", fmt_disk(disk_scan(now))))
             with st.database() as db:
                 log_usage(db, s, SAMPLE)
             beat = now - last_beat >= BEAT
@@ -396,6 +487,8 @@ def execute(action, value):
     if action == "screen_off":
         screen_off()
         return "🌙 螢幕已關閉（動一下滑鼠即可喚醒）。"
+    if action == "disk":
+        return fmt_disk(disk_scan())
     if action == "cleanup":
         return idle_report()[1]
     if action == "close":
@@ -463,6 +556,11 @@ def register_pc(bot):
                       description="列出很久沒用、佔記憶體的程式（可考慮關閉）")
     async def pc_cleanup(i: discord.Interaction):
         await send(i, "cleanup")
+
+    @bot.tree.command(name="pc_disk",
+                      description="C 槽被什麼佔滿：資源回收筒、下載、快取（只列出，不刪除）")
+    async def pc_disk(i: discord.Interaction):
+        await send(i, "disk")
 
     @bot.tree.command(name="pc_close",
                       description="關閉清單中的程式（正常關閉，會先詢問存檔）")

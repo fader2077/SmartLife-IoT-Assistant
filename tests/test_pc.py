@@ -101,7 +101,32 @@ assert not m.mem_alert(50, 99999) and not m.mem_alert(95, 99999)   # reset hold
 if sys.platform == "win32":
     assert "不在「很久沒用」清單" in pc.execute("close", "definitely_not_running")
 
+# disk report: places >= 1 GB biggest first, old big downloads, never deletes
+info = {"percent": 91, "free": 80 * 2**30,
+        "places": [("資源回收筒", 49 * 2**30, "清空"), ("pip 快取", 39 * 2**30, "pip cache purge"),
+                   ("npm 快取", 100 * 2**20, "npm cache clean --force")],
+        "old": [("ubuntu.iso", 6 * 2**30, 260.4)]}
+t = pc.fmt_disk(info)
+assert t.startswith("💽 C: 已用 91%，剩 80.0 GB") and "npm" not in t, t
+assert t.index("資源回收筒 49.0 GB") < t.index("pip 快取 39.0 GB")
+assert "ubuntu.iso 6.0 GB（260 天）" in t and "不會自動刪除" in t
+dk = pc.Agent()
+assert not dk.disk_alert(pc.DISK_HIGH - 1, 0)
+assert dk.disk_alert(pc.DISK_HIGH, 0) and not dk.disk_alert(99, 3600)
+assert dk.disk_alert(99, pc.DISK_COOLDOWN)
+old = tmp / "dl"
+old.mkdir()
+(old / "big.bin").write_bytes(b"\0" * pc.BIG_FILE)
+(old / "new.bin").write_bytes(b"\0" * pc.BIG_FILE)
+(old / "small.txt").write_text("x")
+import os
+os.utime(old / "big.bin", (0, 1000))
+got = pc.old_big_files(str(old), 1000 + 31 * 86400)
+assert [g[0] for g in got] == ["big.bin"], got
+assert pc.folder_size(str(old)) == 2 * pc.BIG_FILE + 1
+
 # Dashboard / LLM whitelist
+assert assistant.validate({"intent": "pc", "action": "disk"})["action"] == "disk"
 assert assistant.validate({"intent": "pc", "action": "cleanup"})["action"] == "cleanup"
 assert assistant.validate({"intent": "pc", "action": "close", "value": "Steam.exe"}) \
     == {"intent": "pc", "action": "close", "value": "Steam.exe"}
