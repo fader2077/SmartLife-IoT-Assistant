@@ -50,6 +50,7 @@
 - [x] （05:31 完成）**IoTtalk 每天 05:00 重置後自動重新綁定**：已抓到 classgui 的 API（connection_with_p_id_p_pwd → reload_data 取得各方塊 do_id → get_device_list → bind_device → restart_project）。watchdog 偵測到全部裝置 ping 失敗時，用 .env 的專案密碼自動綁回；Bulb 網頁仍需重新整理。
 - [x] （06:18 完成）Dashboard「今日」卡片：專注分數、專注分鐘、分心分鐘、離開次數（來自 PCAgent 心跳，經 IoTtalk）。
 - [x] （06:29 完成）夜間開發總結整理成一份給使用者看的「今天起床先看這裡」清單（需要使用者動手的項目集中列出）。
+- [ ] 日誌輪替：logs\ 已 28 MB（weatherreceiver.log 14 MB、dashboard.log 5 MB）。start_all 啟動服務時，超過 5 MB 的日誌改名為 .1（保留 2 份）；Dashboard 關掉每 2 秒一筆的 HTTP 存取紀錄（只留警告）。
 
 ## 2026-11-26 06:18 Dashboard 今日卡片（最新）
 
