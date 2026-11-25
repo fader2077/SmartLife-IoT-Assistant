@@ -147,3 +147,9 @@
 - Dashboard：M2 三張 24 小時小圖（10 分鐘平均，十字線與提示框）、姿勢分數加趨勢線、提醒暫停按鈕。
 - `watchdog.py`：M2 CO₂ 提醒（`WATCHDOG_CO2_HIGH`，預設 1000 ppm，降到 90% 以下才解除）。只看新鮮資料，並註明 M2 位置未確認。
 - 測試：test_pose（分數、距離、護眼、暫停、心跳）、test_watchdog（CO₂）、test_dashboard（新 API）、`tests/wake_synthetic_eval.py`。
+
+## 2026-11-25 — watchdog false recoveries
+
+- `watchdog.environment()` returns `None` when there is no fresh M2 reading; the step keeps the CO₂ reminder state instead of announcing "back below 900 ppm" when M2 merely went stale.
+- New `watchdog.delivered(target)`: a command alert only clears when the newest command for that device was actually claimed. Previously a command that expired after COMMAND_TTL triggered "✅ 已恢復" and then a fresh alert on the next command (seen live on 2026-11-25 while IoTtalk bindings were lost).
+- Diagnosis note: after the class.iottalk.tw error at 05:00 every DA re-registered, but no `SET_DF_STATUS` arrived on `__Ctl_O__`, so data stops until the devices are re-bound in the project GUI. Restarting DAs does not fix this.

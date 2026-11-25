@@ -51,19 +51,31 @@ def problems(now=None):
 
 def environment(now=None, active=False):
     """{"env:co2": text} while the fresh M2 CO2 reading is high. active = the
-    reminder is already on (clears only below CO2_CLEAR, no flapping)."""
+    reminder is already on (clears only below CO2_CLEAR, no flapping).
+    None = no fresh reading: unknown, so the caller keeps the current state
+    (a stale M2 must not be reported as "CO2 back to normal")."""
     now = now or time.time()
     try:
         c = json.loads((st.DATA / "weather_state.json").read_text("utf-8"))["co2"]
     except (OSError, ValueError, KeyError):
-        return {}
+        return None
     if now - c.get("timestamp", 0) > M2_STALE:
-        return {}                     # stale data is the staleness alert's job
+        return None                   # stale data is the staleness alert's job
     v = float(c["value"])
     if v > CO2_HIGH or (active and v > CO2_CLEAR):
         return {"env:co2": f"M2 站點 CO₂ {v:.0f} ppm，高於 {CO2_HIGH:.0f} ppm"
                            "（M2 實際位置未確認，不代表你房間的空氣）"}
     return {}
+
+
+def delivered(target):
+    """True once the newest command for target was claimed by its device.
+    A command that merely expired (TTL) is not a recovery."""
+    with st.database() as db:
+        r = db.execute("SELECT processed FROM timer_commands "
+                       "WHERE json_extract(body, '$.target') IS ? "
+                       "ORDER BY created DESC LIMIT 1", (target,)).fetchone()
+    return bool(r and r["processed"])
 
 
 def label(key):
@@ -89,7 +101,10 @@ def register_watchdog(bot):
 
     def step():
         now_bad = problems()
-        now_bad.update(environment(active="env:co2" in active))
+        env = environment(active="env:co2" in active)
+        if env is None:               # unknown: keep the reminder as it was
+            env = {k: v for k, v in active.items() if k.startswith("env:")}
+        now_bad.update(env)
         ch = channel()
         if not ch:
             return
@@ -102,6 +117,9 @@ def register_watchdog(bot):
                                      "watchdog", kind="env" if env else "stale",
                                      key=k)
             for k in set(active) - set(now_bad):
+                if k.startswith("cmd:") and not delivered(k[4:]):
+                    now_bad[k] = active[k]      # expired, not fixed: stay quiet
+                    continue
                 text = (f"✅ {label(k)} 已回到 {CO2_CLEAR:.0f} ppm 以下"
                         if k.startswith("env:") else
                         f"✅ 已恢復：{label(k)}重新經 IoTtalk 更新")

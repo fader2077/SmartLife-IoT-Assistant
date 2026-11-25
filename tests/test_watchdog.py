@@ -49,6 +49,14 @@ with st.database() as db:
     db.execute("UPDATE timer_commands SET created = ? WHERE id = ?",
                (now - st.COMMAND_TTL - 5, rid))
 assert wd.problems(now) == {}
+pid = st.submit("snooze", 1, target="pose")
+with st.database() as db:
+    db.execute("UPDATE timer_commands SET created = ? WHERE id = ?",
+               (now - st.COMMAND_TTL - 5, pid))
+assert not wd.delivered("pose")              # expired is not "recovered"
+with st.database() as db:
+    db.execute("UPDATE timer_commands SET processed = 1 WHERE id = ?", (pid,))
+assert wd.delivered("pose")
 
 assert wd.label("m2") == "M2 氣象資料" and wd.label("cmd:music") == "MusicPlayer 命令"
 
@@ -60,7 +68,7 @@ assert wd.environment(now) == {} and "env:co2" in wd.environment(now, active=Tru
 w.write_text(json.dumps({"co2": {"value": 850, "timestamp": now}}))
 assert wd.environment(now, active=True) == {}
 w.write_text(json.dumps({"co2": {"value": 1500, "timestamp": now - 600}}))
-assert wd.environment(now) == {}
+assert wd.environment(now) is None          # unknown, not "back to normal"
 assert wd.label("env:co2") == "M2 CO₂"
 
 print("test_watchdog: PASS")

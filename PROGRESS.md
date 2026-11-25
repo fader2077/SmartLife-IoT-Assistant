@@ -1,10 +1,22 @@
 # PROGRESS.md
 
-最後更新：2026-11-24 19:25
+最後更新：2026-11-25 23:30
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
-## 2026-11-24 19:25 一鍵啟動、姿態加強、喚醒詞、M2 歷史（最新）
+## 2026-11-25 23:30 IoTtalk 綁定遺失、watchdog 修正（最新）
+
+- **IoTtalk 目前斷線（BLOCKED，需使用者）**：class.iottalk.tw 在 2026-11-25 05:00 回傳 Internal Server Error，全部 DA 自動重新註冊，但之後 Project 沒有再送 SET_DF_STATUS（探測 musicplayer、weatherreceiver、m2 的 `__Ctl_O__` 皆為空）→ 裝置在 Project 裡的綁定已遺失。
+  - 現象：M2 資料停在 05:00；新命令（音量）超過 40 秒沒有被裝置接收。
+  - 已做：23:07 用 `start_all.py stop` 再啟動，14 個程序全部重新註冊成功（Register successfully），問題不變 → 不是本機程式的問題。
+  - 需要：使用者用密碼開啟 SmartLife_314833008，把每個 Device Model 重新綁到對應的 Device Name（Bulb 目前頁面名稱是 82d3.Bulb），確認 Simulation 關閉。Join 本身不用動。
+- **watchdog 修正兩個錯誤通知**（離線測試 PASS）：
+  - M2 資料過期時，原本會誤發「✅ M2 CO₂ 已回到 900 ppm 以下」。現在資料過期 = 未知，CO₂ 提醒維持原狀。
+  - 命令只是逾時被丟棄（沒有被裝置接收），原本會誤發「✅ 已恢復：MusicPlayer…」，接著又再告警，來回洗版（23:07 實際看到）。現在要裝置真的接收到最新命令才算恢復。
+- **已實測 PASS**：watchdog 告警 → Discord 實際送達（notified=1，M2 過期、MusicPlayer、VoiceAssistant 告警）。CO₂ 提醒走同一條通知路徑，但 CO₂ 本身要等 M2 資料恢復才能觸發 → NOT_RUN。
+- **整套重新啟動回歸**：`start_all.py stop` → 啟動，14 個程序全部 running；全部離線測試 PASS（test_pose 用 .venv-pose）。燈光／天氣的 IoTtalk 回歸 BLOCKED（等重新綁定）。
+
+## 2026-11-24 19:25 一鍵啟動、姿態加強、喚醒詞、M2 歷史
 
 - **一鍵啟動**：`py start_all.py`（`status`／`stop`／`--skip pet,qwen`）。日誌寫在 logs\<服務>.log。
   - 實測 PASS：14 個程序全部沿用，沒有重複啟動；手動砍掉 smarttimer 後約 5 秒自動重啟，Discord 收到「🔁 已自動重啟」，重啟後計時指令經 IoTtalk 正常回應。
