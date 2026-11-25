@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 05:13
+最後更新：2026-11-26 05:31
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -27,9 +27,18 @@
 - [x] （05:13 完成）分心網站時間統計：前景視窗符合分心關鍵字時，只記「類別」分鐘數（youtube、bilibili…，不存標題），每日／每週總結與 /pc_usage 顯示。
 - [ ] 桌寵顯示計時暫停與番茄鐘第幾輪（從 /api/state）。
 - [ ] 每日專注分數：專注分鐘、分心分鐘、離開次數、姿勢平均 → 0–100 分與一句建議，附在每日總結。
-- [ ] **（優先）IoTtalk 每天 05:00 重置後自動重新綁定**：已抓到 classgui 的 API（connection_with_p_id_p_pwd → reload_data 取得各方塊 do_id → get_device_list → bind_device → restart_project）。watchdog 偵測到全部裝置 ping 失敗時，用 .env 的專案密碼自動綁回；Bulb 網頁仍需重新整理。
+- [x] （05:31 完成）**IoTtalk 每天 05:00 重置後自動重新綁定**：已抓到 classgui 的 API（connection_with_p_id_p_pwd → reload_data 取得各方塊 do_id → get_device_list → bind_device → restart_project）。watchdog 偵測到全部裝置 ping 失敗時，用 .env 的專案密碼自動綁回；Bulb 網頁仍需重新整理。
 
-## 2026-11-26 05:13 分心網站時間統計＋05:00 IoTtalk 重置（最新）
+## 2026-11-26 05:31 IoTtalk 自動重新綁定（最新）
+
+- 新增 `iottalk_rebind.py`：照 classgui 網頁自己的 ajax.js 呼叫 API（登入專案 → reload_data 取得每個方塊與目前綁定 → get_device_list → bind_device → restart_project），只綁我們自己的 11 個裝置名稱；Bulb（網頁 DA，每次重新整理名稱都變）與課程 GPS 方塊不動；同一方塊有兩個候選時不猜。
+  - 密碼：.env 的 `IOTTALK_PROJECT_PWD`，沒有就讀 pass.txt（兩者都不進 git），不印出。
+  - 手動：`py iottalk_rebind.py --dry-run`（只檢查）或 `py iottalk_rebind.py`。
+- watchdog 自動觸發（`IOTTALK_AUTO_REBIND=1`）：同時 ≥3 條命令路徑沒回應，或 M2 過期＋≥1 條，而且不是本機斷網 → 自動重新綁定並在 Discord 回報結果；10 分鐘最多一次。
+- 測試：tests\test_rebind.py PASS（解析、只選自己的裝置、不猜、試跑不綁、登入失敗、watchdog 觸發條件與頻率；加入 CI）。真實伺服器 PASS：把 PCAgent 的兩個方塊解除綁定 → ping 不通 → `rebind()` 綁回 2 個方塊 → ping 恢復。
+- NOT_RUN：watchdog 自動觸發的完整演練（要同時解除 3 個裝置的綁定，這個動作被安全機制擋下，我沒有繞過）。明天 05:00 伺服器重置時會是第一次真實觸發，請看 Discord 是否出現「🔗 已自動重新綁定…」。Bulb 仍要手動：重新整理 Bulb 網頁後在 GUI 點一下 Bulb 方塊。
+
+## 2026-11-26 05:13 分心網站時間統計＋05:00 IoTtalk 重置
 
 - PCAgent 記錄前景視窗符合分心關鍵字的時間，只存「類別」（youtube、bilibili…）到 `pc_distract`（沒有標題欄位）。`/pc_usage`、每日總結、每週總結都會顯示「📵 分心網站／程式 X 分（youtube N 分…）」；不到 1 分鐘顯示秒數。
 - 測試：test_pc、test_summary PASS。真實：開一個標題含「YouTube」的測試視窗 25 秒（模擬活動）→ pc_distract 記到 youtube 25 秒，資料庫沒有標題；`/pc_usage` 經 IoTtalk 回到 Discord PASS。

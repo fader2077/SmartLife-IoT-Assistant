@@ -240,3 +240,8 @@
 - PCAgent logs per-category distraction seconds (`pc_distract`, no titles); shown in `/pc_usage` and the daily / weekly summaries.
 - class.iottalk.tw reset again at 05:00 (bindings lost); the health ping alerted within ~3 min. Rebound in the GUI (Bulb now `9163.Bulb`).
 - `watchdog.delivered()` ignores device `notice` anchor rows (they caused a false "recovered").
+
+## 2026-11-26 — automatic IoTtalk re-binding
+
+- New `iottalk_rebind.py` (classgui HTTP API, binds only our device names, never guesses, skips Bulb / GPS, `--dry-run`). Password from `IOTTALK_PROJECT_PWD` or the git-ignored pass.txt.
+- `watchdog.should_rebind`: >= 3 dead command paths (or M2 + 1), not offline, at most every 10 min -> re-bind and report in Discord.

@@ -166,6 +166,18 @@ def status_text(now=None):
     return "\n".join(lines)
 
 
+REBIND = os.getenv("IOTTALK_AUTO_REBIND", "1") == "1"
+REBIND_EVERY = 600
+
+
+def should_rebind(now_bad, last, now):
+    """Many command paths dead at once (or M2 + one) looks like the daily
+    server reset that drops project bindings, not one crashed DA."""
+    cmds = sum(1 for k in now_bad if k.startswith("cmd:"))
+    return REBIND and now - last >= REBIND_EVERY and (
+        cmds >= 3 or (cmds >= 1 and "m2" in now_bad))
+
+
 def label(key):
     if key == "net":
         return "網路／IoTtalk 伺服器"
@@ -181,6 +193,7 @@ def register_watchdog(bot):
     active = {}
     pinged = {}
     net = {"bad": 0, "state": "ok"}
+    rebound = {"t": 0.0}
 
     def channel():
         env = os.getenv("SMARTLIFE_CHANNEL_ID")
@@ -207,6 +220,15 @@ def register_watchdog(bot):
         if not ch:
             return
         now = time.time()
+        if should_rebind(now_bad, rebound["t"], now) and "net" not in now_bad:
+            rebound["t"] = now
+            try:
+                import iottalk_rebind
+                text = iottalk_rebind.text(*iottalk_rebind.rebind())
+            except Exception as e:
+                text = f"🔗 自動重新綁定失敗（{type(e).__name__}），請到 IoTtalk GUI 手動綁定。"
+            with st.database() as db:
+                st.notify_direct(db, ch, text, "watchdog", kind="rebind")
         for t in ping_due(pinged, now):
             st.submit("ping", ch, target=t)
             pinged[t] = now
