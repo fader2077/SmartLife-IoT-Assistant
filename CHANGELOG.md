@@ -182,3 +182,7 @@
 ## 2026-11-26 — sleep scene turns the screen off
 
 - `scenes.REACTIONS["sleep"]` adds a PCAgent `screen_off` command with `SLEEP_SCREEN_DELAY` (30 s, `off` to disable). PCAgent `screen_off` accepts a delay (0–600 s).
+
+## 2026-11-26 — weekly computer-use chart
+
+- `pc.week_usage()` (7 days, oldest first) rides in the PCAgent `pc_stats` heartbeat; Dashboard draws a single-series bar chart with hover details (`pc_week` in `/api/state`).

@@ -42,7 +42,7 @@ assert "pose_trend" in s and "pose_score" in s
 h = c.get("/api/weather_history").get_json()
 assert set(h["series"]) == {"temperature", "humidity", "co2"}
 for key in ("bulb", "weather", "timer", "todos", "events", "last_seen",
-            "trip", "location"):
+            "trip", "location", "pc_week", "pc_idle_apps"):
     assert key in s, key
 assert c.get("/").status_code == 200
 

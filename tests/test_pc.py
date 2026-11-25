@@ -62,6 +62,15 @@ with st.database() as db:
 u = pc.usage_today()
 assert "Code 20 分" in u and "chrome 5 分" in u and "0.4 小時" in u, u
 
+# 7-day usage for the Dashboard chart: oldest first, empty days are zero
+from datetime import datetime as _dt
+with st.database() as db:
+    db.execute("INSERT INTO pc_usage VALUES ('2026-11-20', 'Steam.exe', 5400)")
+    db.execute("INSERT INTO pc_usage VALUES ('2026-11-20', 'Code.exe', 1800)")
+wk = pc.week_usage(_dt(2026, 11, 26))
+assert len(wk) == 7 and wk[0] == ["11/20", 2.0, "Steam"] and wk[-1][0] == "11/26", wk
+assert wk[1] == ["11/21", 0, ""]
+
 # study detection reads the focus job
 assert not pc.studying()
 with st.database() as db:

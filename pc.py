@@ -396,6 +396,25 @@ def log_usage(db, s, seconds):
                (datetime.now().strftime("%Y-%m-%d"), s["app"], seconds))
 
 
+def week_usage(today=None):
+    """Last 7 days, oldest first: [["MM/DD", hours, top app], ...]."""
+    from datetime import timedelta
+    today = today or datetime.now()
+    days = [(today - timedelta(days=k)) for k in range(6, -1, -1)]
+    with st.database() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS pc_usage "
+                   "(day TEXT, app TEXT, seconds REAL, PRIMARY KEY (day, app))")
+        out = []
+        for d in days:
+            rows = db.execute("SELECT app, seconds FROM pc_usage WHERE day = ? "
+                              "ORDER BY seconds DESC", (d.strftime("%Y-%m-%d"),)
+                              ).fetchall()
+            out.append([d.strftime("%m/%d"),
+                        round(sum(r["seconds"] for r in rows) / 3600, 2),
+                        rows[0]["app"].removesuffix(".exe") if rows else ""])
+    return out
+
+
 def usage_today(limit=5):
     with st.database() as db:
         db.execute("CREATE TABLE IF NOT EXISTS pc_usage "
@@ -443,7 +462,8 @@ def publish(events, s, beat, idle_rows=None):
                     stats={k: s[k] for k in ("idle", "app", "locked", "cpu",
                                              "mem", "disk", "battery", "plugged")},
                     idle_apps=[[n, round(m / 2**20), round(i)]
-                               for n, m, i in idle_rows or []])
+                               for n, m, i in idle_rows or []],
+                    week=week_usage())
 
 
 def run(stop):

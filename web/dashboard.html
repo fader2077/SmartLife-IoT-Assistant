@@ -213,6 +213,10 @@
     <div id="pcuse" class="muted" style="margin-top:8px"></div>
     <div class="muted" style="margin-top:8px;font-size:12px">很久沒用、可以關閉的程式（依記憶體排序）</div>
     <ul class="plain" id="pcidle"></ul>
+    <div class="muted" style="margin-top:10px;font-size:12px">近 7 天電腦使用時數</div>
+    <svg id="pcweek" viewBox="0 0 280 90" style="width:100%;height:90px;display:block"
+         role="img" aria-label="近 7 天電腦使用時數長條圖"></svg>
+    <div id="pcweektip" class="tag" style="min-height:1.4em"></div>
     <div class="row">
       <button onclick="act({intent:'pc', action:'status'})">查詢</button>
       <button onclick="act({intent:'pc', action:'usage'})">今日使用</button>
@@ -316,6 +320,23 @@ async function refresh() {
     const p = s.pc;
     $('pcstat').textContent = p ? `${p.locked ? '已鎖定' : p.idle >= 300 ? '閒置' : '使用中'}｜${(p.app || '無').replace(/\.exe$/i, '')}｜CPU ${Math.round(p.cpu)}%｜記憶體 ${Math.round(p.mem)}%` + (p.battery == null ? '' : `｜電池 ${p.battery}%${p.plugged ? '（充電）' : ''}`) : 'PCAgent 未回報（檢查 DA 與 IoTtalk 綁定）';
     $('pcuse').textContent = s.pc_usage || '';
+    // 7-day usage: one series (magnitude), thin bars, value on hover + max label
+    const wk = s.pc_week || [];
+    if (wk.length) {
+      const W = 280, H = 70, bw = 18, gap = W / wk.length, hi = Math.max(1, ...wk.map(d => d[1]));
+      $('pcweek').innerHTML = `<line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="var(--hair)"/>` +
+        wk.map(([day, h, top], k) => {
+          const bh = h / hi * (H - 12), x = k * gap + (gap - bw) / 2;
+          return `<g data-k="${k}"><rect x="${k * gap}" y="0" width="${gap}" height="${H + 20}" fill="transparent"/>` +
+            (h > 0 ? `<path d="M${x},${H} v${-Math.max(bh - 4, 0)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${Math.max(bh - 4, 0)} z" fill="var(--signal)"/>` : '') +
+            `<text x="${k * gap + gap / 2}" y="${H + 14}" text-anchor="middle" font-size="10" fill="var(--gray)">${day.slice(3)}</text></g>`;
+        }).join('');
+      $('pcweek').querySelectorAll('g').forEach(g => {
+        const [day, h, top] = wk[+g.dataset.k];
+        g.onmouseenter = () => { $('pcweektip').textContent = `${day}　${h.toFixed(1)} 小時` + (top ? `　最多：${top}` : ''); };
+        g.onmouseleave = () => { $('pcweektip').textContent = ''; };
+      });
+    }
     const idleApps = s.pc_idle_apps || [];
     $('pcidle').innerHTML = idleApps.length ? idleApps.map(([n, mb, sec]) =>
       `<li>${esc(n.replace(/\.exe$/i, ''))}<span class="tag" style="margin-left:auto">${mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb + ' MB'}・${(sec / 3600).toFixed(1)} 小時沒用</span>

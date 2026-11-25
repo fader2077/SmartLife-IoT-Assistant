@@ -124,6 +124,7 @@ def state():
               now - pc["created"] < 150 else None,
         "pc_idle_apps": json.loads(pc["body"]).get("idle_apps", []) if pc and
                         now - pc["created"] < 150 else [],
+        "pc_week": json.loads(pc["body"]).get("week", []) if pc else [],
         "pc_usage": pc_mod.usage_today(),
         "events": events,
         "last_seen": last_seen,
