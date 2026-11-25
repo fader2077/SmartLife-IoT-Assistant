@@ -122,6 +122,8 @@ def state():
         "pose_trend": pose_trend,
         "pc": json.loads(pc["body"])["stats"] if pc and
               now - pc["created"] < 150 else None,
+        "pc_idle_apps": json.loads(pc["body"]).get("idle_apps", []) if pc and
+                        now - pc["created"] < 150 else [],
         "pc_usage": pc_mod.usage_today(),
         "events": events,
         "last_seen": last_seen,

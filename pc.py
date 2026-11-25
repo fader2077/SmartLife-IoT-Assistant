@@ -15,7 +15,10 @@ only; window titles are matched locally and never stored or sent), CPU,
 RAM, disk, battery.
 Events: away / back during a study session, "distracting app during study"
 (focus guard), battery low, silent pc_stats heartbeat for the Dashboard.
-Commands: status, usage (today's top apps), lock, screen_off, guard on/off.
+Commands: status, usage (today's top apps), lock, screen_off, guard on/off,
+cleanup (windowed apps not used for a while, by memory; like Chrome Memory
+Saver / Windows Task Manager), close <app> (polite WM_CLOSE, so the app can
+still ask to save; never killed).
 """
 
 import os
@@ -34,6 +37,15 @@ DISTRACT_HOLD = int(os.getenv("PC_DISTRACT_HOLD", 60))
 DISTRACT_COOLDOWN = 600
 BATTERY_LOW = int(os.getenv("PC_BATTERY_LOW", 20))
 BEAT = 60
+CLEANUP_IDLE = int(os.getenv("PC_CLEANUP_IDLE", 1800))   # unused this long
+MEM_HIGH = int(os.getenv("PC_MEM_HIGH", 85))             # RAM % for a reminder
+MEM_HOLD = 120
+MEM_COOLDOWN = 3600
+# shell / input / this project: never suggested for closing
+KEEP = {"explorer.exe", "applicationframehost.exe", "textinputhost.exe",
+        "shellexperiencehost.exe", "searchhost.exe", "startmenuexperiencehost.exe",
+        "systemsettings.exe", "lockapp.exe", "python.exe", "pythonw.exe",
+        "py.exe", "pyw.exe", "taskmgr.exe", "dwm.exe", "ctfmon.exe"}
 DISTRACT = [w.strip().lower() for w in os.getenv(
     "PC_DISTRACT", "youtube,netflix,twitch,bilibili,steam,facebook,"
     "instagram,x.com,巴哈姆特,leagueclient,epicgameslauncher"
@@ -88,6 +100,57 @@ def sample():
     }
 
 
+_WNDENUM = None
+
+
+def _windows():
+    """[(hwnd, exe name)] for visible, titled top-level windows."""
+    global _WNDENUM
+    u = ctypes.windll.user32
+    _WNDENUM = _WNDENUM or ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p,
+                                              ctypes.c_void_p)
+    found = []
+
+    def cb(hwnd, _):
+        if u.IsWindowVisible(hwnd) and u.GetWindowTextLengthW(hwnd):
+            pid = ctypes.c_uint32()
+            u.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(pid))
+            try:
+                found.append((hwnd, psutil.Process(pid.value).name()))
+            except psutil.Error:
+                pass
+        return True
+    u.EnumWindows(_WNDENUM(cb), 0)
+    return found
+
+
+def app_memory(names):
+    """{exe: {"mem": bytes summed over all its processes, "started": ts}}"""
+    out = {}
+    for p in psutil.process_iter(["name", "memory_info", "create_time"]):
+        n = p.info["name"]
+        if n in names and p.info["memory_info"]:
+            a = out.setdefault(n, {"mem": 0, "started": p.info["create_time"]})
+            mi = p.info["memory_info"]          # private bytes: RSS double-counts
+            a["mem"] += getattr(mi, "private", mi.rss)   # shared browser pages
+            a["started"] = min(a["started"], p.info["create_time"])
+    return out
+
+
+def last_used():
+    with st.database() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS pc_seen (app TEXT PRIMARY KEY, ts REAL)")
+        return {r["app"]: r["ts"] for r in db.execute("SELECT app, ts FROM pc_seen")}
+
+
+def close_app(name):
+    """Polite close: WM_CLOSE to the app's windows (it may ask to save)."""
+    hits = [h for h, n in _windows() if n.lower() == name.lower()]
+    for h in hits:
+        ctypes.windll.user32.PostMessageW(ctypes.c_void_p(h), 0x0010, 0, 0)
+    return len(hits)
+
+
 def lock():
     ctypes.windll.user32.LockWorkStation()
 
@@ -110,6 +173,49 @@ def studying():
     return bool(r and r["mode"] == "study")
 
 
+def rank_idle(apps, seen, now, min_idle=CLEANUP_IDLE, limit=8):
+    """apps from app_memory(); seen = {exe: last foreground ts}.
+    -> [(exe, bytes, idle seconds)] unused >= min_idle, biggest first.
+    Never seen in the foreground = idle since the process started or since
+    tracking began (earliest seen ts), whichever is later: no claims about
+    time before PCAgent was watching."""
+    track = min(seen.values(), default=now)
+    out = []
+    for name, a in apps.items():
+        if name.lower() in KEEP:
+            continue
+        idle = now - max(seen.get(name, 0), a["started"], track)
+        if idle >= min_idle:
+            out.append((name, a["mem"], idle))
+    return sorted(out, key=lambda x: -x[1])[:limit]
+
+
+def size(b):
+    return f"{b / 2**30:.1f} GB" if b >= 2**30 else f"{b / 2**20:.0f} MB"
+
+
+def fmt_idle(rows, mem_pct=None):
+    head = f"🧹 記憶體使用 {mem_pct:.0f}%。" if mem_pct is not None else "🧹 "
+    if not rows:
+        return head + f"沒有超過 {CLEANUP_IDLE // 60} 分鐘沒用的程式。"
+    items = "、".join(f"{n.removesuffix('.exe')} {size(m)}（{i / 3600:.1f} 小時沒用）"
+                     for n, m, i in rows)
+    items += "（時間從 PCAgent 開始記錄起算）"
+    tip = ("；Chrome 單一分頁的記憶體看不到，可開 Chrome 內建「記憶體節省」"
+           "（chrome://settings/performance）" if any(
+               n.lower() == "chrome.exe" for n, _, _ in rows) else "")
+    return (head + f"可以考慮關閉：{items}{tip}。用 /pc_close 程式名稱 關閉"
+            "（會先讓程式詢問存檔）。")
+
+
+def idle_report(now=None):
+    """Live list on this PC -> (rows, text)."""
+    now = now or time.time()
+    names = {n for _, n in _windows()}
+    rows = rank_idle(app_memory(names), last_used(), now)
+    return rows, fmt_idle(rows, psutil.virtual_memory().percent)
+
+
 class Agent:
     def __init__(self):
         self.away_since = None
@@ -119,6 +225,21 @@ class Agent:
         self.battery_warned = False
         self.guard = os.getenv("PC_GUARD", "1") == "1"
         self.last = None
+        self.mem_since = None
+        self.last_mem_alert = float("-inf")
+
+    def mem_alert(self, mem, now):
+        """True once RAM stayed >= MEM_HIGH for MEM_HOLD s (then cooldown)."""
+        if mem < MEM_HIGH:
+            self.mem_since = None
+            return False
+        if self.mem_since is None:
+            self.mem_since = now
+        if (now - self.mem_since >= MEM_HOLD and
+                now - self.last_mem_alert >= MEM_COOLDOWN):
+            self.last_mem_alert = now
+            return True
+        return False
 
     def step(self, s, now, study):
         """One sample -> list of (kind, text). Empty text = silent event."""
@@ -175,6 +296,8 @@ class Agent:
 def log_usage(db, s, seconds):
     if s["locked"] or s["idle"] >= AWAY or not s["app"]:
         return
+    db.execute("CREATE TABLE IF NOT EXISTS pc_seen (app TEXT PRIMARY KEY, ts REAL)")
+    db.execute("INSERT OR REPLACE INTO pc_seen VALUES (?, ?)", (s["app"], time.time()))
     db.execute("CREATE TABLE IF NOT EXISTS pc_usage "
                "(day TEXT, app TEXT, seconds REAL, PRIMARY KEY (day, app))")
     db.execute("INSERT INTO pc_usage VALUES (?, ?, ?) ON CONFLICT(day, app) "
@@ -213,7 +336,7 @@ def channel():
     return r["channel"] if r else None
 
 
-def publish(events, s, beat):
+def publish(events, s, beat, idle_rows=None):
     """Queue events for the PCStatus-I IDF (IoTtalk carries them)."""
     if not events and not beat:
         return
@@ -227,7 +350,9 @@ def publish(events, s, beat):
         if beat:
             st.emit(db, rid, "", source="pc", kind="pc_stats",
                     stats={k: s[k] for k in ("idle", "app", "locked", "cpu",
-                                             "mem", "disk", "battery", "plugged")})
+                                             "mem", "disk", "battery", "plugged")},
+                    idle_apps=[[n, round(m / 2**20), round(i)]
+                               for n, m, i in idle_rows or []])
 
 
 def run(stop):
@@ -238,12 +363,16 @@ def run(stop):
             now = time.time()
             s = sample()
             events = agent.step(s, now, studying())
+            if agent.mem_alert(s["mem"], now):
+                events.append(("pc_memory", idle_report(now)[1]))
             with st.database() as db:
                 log_usage(db, s, SAMPLE)
             beat = now - last_beat >= BEAT
+            rows = None
             if beat:
                 last_beat = now
-            publish(events, s, beat)
+                rows = idle_report(now)[0]
+            publish(events, s, beat, rows)
             for e in events:
                 print("[PC Event]", e[1], flush=True)
         except Exception as e:                # one bad sample must not stop it
@@ -267,6 +396,19 @@ def execute(action, value):
     if action == "screen_off":
         screen_off()
         return "🌙 螢幕已關閉（動一下滑鼠即可喚醒）。"
+    if action == "cleanup":
+        return idle_report()[1]
+    if action == "close":
+        name = str(value or "").strip()
+        if not name.lower().endswith(".exe"):
+            name += ".exe"
+        rows = idle_report()[0]
+        if name.lower() not in {n.lower() for n, _, _ in rows}:
+            return (f"{name} 不在「很久沒用」清單裡，為了安全不關閉。"
+                    "先用 /pc_cleanup 查看清單。")
+        n = close_app(name)
+        return (f"已請 {name} 關閉 {n} 個視窗（有未存檔內容時程式會先詢問）。"
+                if n else f"找不到 {name} 的視窗。")
     if action == "guard":
         agent.guard = value == "on"
         return "專注防分心已" + ("開啟。" if agent.guard else "關閉。")
@@ -316,6 +458,16 @@ def register_pc(bot):
     @bot.tree.command(name="pc_screen_off", description="關閉螢幕（動滑鼠即喚醒）")
     async def pc_screen_off(i: discord.Interaction):
         await send(i, "screen_off")
+
+    @bot.tree.command(name="pc_cleanup",
+                      description="列出很久沒用、佔記憶體的程式（可考慮關閉）")
+    async def pc_cleanup(i: discord.Interaction):
+        await send(i, "cleanup")
+
+    @bot.tree.command(name="pc_close",
+                      description="關閉清單中的程式（正常關閉，會先詢問存檔）")
+    async def pc_close(i: discord.Interaction, app: str):
+        await send(i, "close", value=app[:64])
 
     @bot.tree.command(name="pc_guard", description="專注時偵測分心程式（YouTube、遊戲等）並提醒")
     async def pc_guard(i: discord.Interaction, mode: Literal["on", "off"] = "on"):

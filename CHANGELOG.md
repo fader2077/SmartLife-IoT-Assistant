@@ -160,3 +160,8 @@
 - New `pc.py` + DA `pcagent314833008`: the computer as an IoTtalk device (idle/lock, foreground app, CPU/RAM/disk/battery; away/back and distraction alerts during study; battery low; remote lock / screen off; local per-app usage log). Window titles are only matched locally, never stored or sent.
 - New DFs PCStatus-I_314833008 / PCControl-O_314833008, DM PCAgent_314833008, Join 19 and Join 20.
 - `watchdog`: stale M2 text shows seconds under one minute ("已 0 分鐘" before).
+
+## 2026-11-26 — PCAgent cleanup suggestions
+
+- `pc.rank_idle` / `idle_report`: windowed apps unused for `PC_CLEANUP_IDLE` (1800 s), sorted by private bytes. Idle time counts only from when tracking began, so long-running processes are not reported as "unused for 400 hours".
+- `/pc_cleanup`, `/pc_close` (WM_CLOSE only, and only for apps on the current list), Dashboard list with close buttons, RAM ≥ `PC_MEM_HIGH` (85 %) reminder with 1 h cooldown.

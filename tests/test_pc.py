@@ -76,7 +76,36 @@ if sys.platform == "win32":
     a.last = r
     assert "CPU" in a.describe()
 
+# cleanup ranking: biggest idle apps first; KEEP never listed; time counted
+# only from when tracking began
+apps = {"Steam.exe": {"mem": 3 * 2**30, "started": 0},
+        "Code.exe": {"mem": 2**30, "started": 0},
+        "notes.exe": {"mem": 50 * 2**20, "started": 9000},
+        "explorer.exe": {"mem": 9 * 2**30, "started": 0}}
+seen = {"Code.exe": 9900, "Spotify.exe": 5000}           # tracking began at 5000
+rows = pc.rank_idle(apps, seen, 10000, min_idle=1800)
+assert [r[0] for r in rows] == ["Steam.exe"] and rows[0][2] == 5000, rows
+rows = pc.rank_idle(apps, seen, 10000, min_idle=60)
+assert [r[0] for r in rows] == ["Steam.exe", "Code.exe", "notes.exe"], rows
+t = pc.fmt_idle(rows, 88)
+assert "88%" in t and "Steam 3.0 GB" in t and "notes 50 MB" in t and "/pc_close" in t
+assert "沒有超過" in pc.fmt_idle([], 40)
+assert "記憶體節省" in pc.fmt_idle([("chrome.exe", 2**30, 4000)])
+
+# RAM reminder: only after MEM_HOLD above MEM_HIGH, then cooldown
+m = pc.Agent()
+assert not m.mem_alert(pc.MEM_HIGH, 0)
+assert m.mem_alert(pc.MEM_HIGH + 1, pc.MEM_HOLD)
+assert not m.mem_alert(95, pc.MEM_HOLD + 10)
+assert not m.mem_alert(50, 99999) and not m.mem_alert(95, 99999)   # reset hold
+if sys.platform == "win32":
+    assert "不在「很久沒用」清單" in pc.execute("close", "definitely_not_running")
+
 # Dashboard / LLM whitelist
+assert assistant.validate({"intent": "pc", "action": "cleanup"})["action"] == "cleanup"
+assert assistant.validate({"intent": "pc", "action": "close", "value": "Steam.exe"}) \
+    == {"intent": "pc", "action": "close", "value": "Steam.exe"}
+assert assistant.validate({"intent": "pc", "action": "close", "value": ""}) is None
 assert assistant.validate({"intent": "pc", "action": "lock"}) == {
     "intent": "pc", "action": "lock"}
 assert assistant.validate({"intent": "pc", "action": "shutdown"}) is None
