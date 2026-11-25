@@ -186,6 +186,8 @@
   <section class="mod">
     <h2><span class="idx">07</span>待辦</h2>
     <ul class="plain" id="todos"></ul>
+    <div class="muted" style="margin-top:10px;font-size:12px">今明兩天行程（Google 日曆 .ics）</div>
+    <ul class="plain" id="agenda"></ul>
     <div class="row"><input id="todo" placeholder="新增待辦…" maxlength="100">
       <button onclick="if(todo.value){act({intent:'todo_add', title: todo.value}); todo.value=''}">新增</button></div>
   </section>
@@ -312,6 +314,10 @@ async function refresh() {
       `CO₂ ${fresh('co2') ? w.co2.value.toFixed(0) + ' ppm' : '過期'}　（超過 30 秒未更新即標示過期）`;
     $('timer').textContent = s.timer ? `${s.timer.mode === 'study' ? '專注' : '休息'} ${fmt(s.timer.remaining)}${s.timer.paused ? '（暫停）' : ''}` : '未計時';
     $('music').textContent = s.music || '尚無播放器回報';
+    $('agenda').innerHTML = s.agenda == null
+      ? '<li class="muted">未設定行事曆（.env 的 CALENDAR_ICS）</li>'
+      : s.agenda.map(([d, t, x]) => `<li><span class="tag">${esc(d)} ${esc(t)}</span>${esc(x)}</li>`).join('')
+        || '<li class="muted">今明兩天沒有行程</li>';
     $('todos').innerHTML = s.todos.map(t => `<li><span class="tag">#${t.id}</span>${esc(t.title)}</li>`).join('') || '<li class="muted">沒有待辦</li>';
     const poseEv = s.events.find(e => e.source === 'pose');
     $('pose_score').textContent = s.pose_score == null ? '分數 --' : `分數 ${s.pose_score}`;

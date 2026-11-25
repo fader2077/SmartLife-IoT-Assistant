@@ -11,6 +11,7 @@ Everything comes from the local SQLite that the devices already fill:
 Days are local calendar days (Asia/Taipei on this PC).
 """
 
+import os
 import json
 import time
 from datetime import datetime, timedelta
@@ -115,11 +116,21 @@ def fmt(d):
     lines.append(todo)
     if d["incidents"]:
         lines.append(f"⚠️ 今天有 {d['incidents']} 次資料過期告警（詳見 Dashboard）")
+    if d.get("tomorrow"):
+        lines.append("📅 明天：" + "、".join(f"{t} {s[:20]}" for _, t, s in d["tomorrow"]))
     return "\n".join(lines)
 
 
 def text(day=None):
-    return fmt(collect(day))
+    d = collect(day)
+    if os.getenv("CALENDAR_ICS"):
+        import calendar_ics
+        try:
+            d["tomorrow"] = calendar_ics.agenda_items(
+                calendar_ics.load(), days=2, limit=5, first_day=1)
+        except Exception as e:                 # calendar must not block it
+            print("[Summary] calendar skipped:", repr(e), flush=True)
+    return fmt(d)
 
 
 def collect_week(end=None, now=None):

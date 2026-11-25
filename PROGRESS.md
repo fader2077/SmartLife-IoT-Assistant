@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 03:58
+最後更新：2026-11-26 04:10
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -20,9 +20,16 @@
 - [x] （03:29 完成）每週總結：週日 22:00 送一週版（專注總時數、每日電腦使用、姿勢趨勢、M2 一週高低、完成待辦數）。
 - [x] （03:41 完成，等使用者填 .env）行事曆提醒：讀本機 .ics 或 .env 的 ICS 網址（Google 日曆私密網址），活動開始前 10 分鐘經 IoTtalk 提醒；網址不寫進程式或 GitHub。
 - [x] （03:58 完成）SmartTimer 暫停／繼續（AGENTS.md 10.3 規格的 PAUSED 狀態，目前缺）：/pause、/resume，依 due_at 持久化剩餘時間；選配：PCAgent 偵測離開電腦時自動暫停、回來自動繼續（`PC_AUTO_PAUSE`）。
-- [ ] Dashboard 今明行程卡片（PCAgent 心跳帶 agenda）＋每日總結附上明天行程。
+- [x] （04:10 完成）Dashboard 今明行程卡片（PCAgent 心跳帶 agenda）＋每日總結附上明天行程。
 
-## 2026-11-26 03:58 計時暫停／繼續＋離開電腦自動暫停（最新）
+## 2026-11-26 04:10 Dashboard 行程卡片＋總結附明天行程（最新）
+
+- `calendar_ics.agenda_items`：今明兩天即將到來的行程（已過的不列，整天活動保留）。
+- PCAgent 心跳（經 IoTtalk）帶 `agenda`；Dashboard「待辦」卡片下方列出今明行程（未設定行事曆時顯示設定提示）。
+- 每日總結最後一行附「📅 明天：…」（有設定 CALENDAR_ICS 才加；讀取失敗不影響總結）。
+- 測試：test_calendar（agenda_items 今天已過不列、只看明天）、test_summary（明天那一行）PASS。真實 E2E：PCAgent 讀測試 .ics → 心跳經 IoTtalk → Dashboard 卡片顯示「今天 07:09 測試：交期末報告／明天 09:30 測試：IoT Demo」（console 無錯誤）；`/daily_summary` 經 IoTtalk 送達，最後一行「📅 明天：09:30 測試：IoT Demo」PASS。測完恢復為未設定行事曆。
+
+## 2026-11-26 03:58 計時暫停／繼續＋離開電腦自動暫停
 
 - SmartTimer 補上 AGENTS.md 10.3 規格的 PAUSED 狀態：`timer_jobs.paused_left`（啟動時自動遷移），暫停時把剩餘秒數存起來、due 移到很遠（不會到期），繼續時 due = 現在 + 剩餘。重啟後狀態仍在。
   - Discord `/pause`、`/resume`；Dashboard「暫停／繼續」按鈕，計時顯示「（暫停）」；語音／文字「暫停計時」「繼續讀書計時」（不影響「音樂暫停」）。`/timer` 會顯示暫停中剩餘時間。

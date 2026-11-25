@@ -216,3 +216,7 @@
 
 - SmartTimer `pause` / `resume` (PAUSED state from the AGENTS.md spec): `timer_jobs.paused_left` column (migrated in `init_db`), paused job parked at `PAUSED_DUE`. `/pause`, `/resume`, Dashboard buttons, rule-based text intents, `/timer` shows paused time.
 - Scenes: PCAgent `pc_away` during study -> pause, `pc_back` -> resume (`PC_AUTO_PAUSE`, no speech). `pc.studying()` is false while paused; `Agent` reports back when the absence started during study. Summary focus minutes exclude paused time.
+
+## 2026-11-26 — agenda on the Dashboard and in the daily summary
+
+- `calendar_ics.agenda_items`; PCAgent heartbeat carries `agenda` (None when no calendar is configured); Dashboard agenda list under todos; daily summary adds tomorrow's items.

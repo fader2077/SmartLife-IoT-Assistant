@@ -169,19 +169,28 @@ def reminders(now=None):
     return out
 
 
-def agenda(events, now=None, days=2, limit=8):
+def agenda_items(events, now=None, days=2, limit=8, first_day=0):
+    """[["今天"/"明天", "HH:MM"/"整天", summary]] upcoming, sorted."""
     nowdt = datetime.fromtimestamp(now or time.time(), LOCAL)
-    end = (nowdt + timedelta(days=days)).replace(hour=0, minute=0, second=0)
-    items = occurrences(events, nowdt.replace(hour=0, minute=0, second=0), end)
-    items = [i for i in items if i[3] or i[0] >= nowdt][:limit]
+    midnight = nowdt.replace(hour=0, minute=0, second=0, microsecond=0)
+    start = midnight + timedelta(days=first_day)
+    items = occurrences(events, start, midnight + timedelta(days=days))
+    out = []
+    for when, summary, _, all_day in items:
+        if not all_day and when < nowdt:
+            continue
+        w = when.astimezone(LOCAL)
+        day = "今天" if w.date() == nowdt.date() else "明天"
+        out.append([day, "整天" if all_day else f"{w:%H:%M}", summary])
+    return out[:limit]
+
+
+def agenda(events, now=None, days=2, limit=8):
+    items = agenda_items(events, now, days, limit)
     if not os.getenv("CALENDAR_ICS"):
         return "📅 尚未設定行事曆：在 .env 加 CALENDAR_ICS=（.ics 檔路徑或 Google 日曆私密 iCal 網址）。"
     errs = _cache.get("errors") or []
     if not items:
         return "📅 今明兩天沒有行程。" + ("；".join(errs) and "（" + "；".join(errs) + "）")
-    lines = ["📅 今明兩天行程："]
-    for when, summary, _, all_day in items:
-        w = when.astimezone(LOCAL)
-        day = "今天" if w.date() == nowdt.date() else "明天"
-        lines.append(f"・{day} {'整天' if all_day else f'{w:%H:%M}'} {summary}")
+    lines = ["📅 今明兩天行程："] + [f"・{d} {t} {s}" for d, t, s in items]
     return "\n".join(lines + errs)

@@ -126,6 +126,8 @@ def state():
         "pc_idle_apps": json.loads(pc["body"]).get("idle_apps", []) if pc and
                         now - pc["created"] < 150 else [],
         "pc_week": json.loads(pc["body"]).get("week", []) if pc else [],
+        # None = no calendar configured; [] = nothing today/tomorrow
+        "agenda": json.loads(pc["body"]).get("agenda") if pc else None,
         "pc_usage": pc_mod.usage_today(),
         "events": events,
         "last_seen": last_seen,

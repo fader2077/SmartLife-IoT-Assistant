@@ -71,6 +71,11 @@ assert len(cal.reminders(t)) == 1 and cal.reminders(t) == []
 a = cal.agenda(cal.load(), datetime(2026, 11, 26, 9, 30, tzinfo=T).timestamp())
 assert "今天 10:00 UTC 會議" in a and "今天 20:00 每週讀書會" in a and "明天 整天 整天活動" in a
 assert "09:00" not in a                                  # already past
+items = cal.agenda_items(cal.load(), datetime(2026, 11, 26, 9, 30, tzinfo=T).timestamp())
+assert items == [["今天", "10:00", "UTC 會議"], ["今天", "20:00", "每週讀書會"],
+                 ["明天", "整天", "整天活動"]], items
+tmr = cal.agenda_items(cal.load(), datetime(2026, 11, 26, 9, 30, tzinfo=T).timestamp(), first_day=1)
+assert tmr == [["明天", "整天", "整天活動"]], tmr
 os.environ["CALENDAR_ICS"] = str(tmp / "missing.ics")
 cal.load(force=True)
 assert "讀取失敗" in cal.agenda(cal.load()) and "missing" not in cal.agenda(cal.load())

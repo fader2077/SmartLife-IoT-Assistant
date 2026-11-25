@@ -540,7 +540,9 @@ def publish(events, s, beat, idle_rows=None):
                                              "mem", "disk", "battery", "plugged")},
                     idle_apps=[[n, round(m / 2**20), round(i)]
                                for n, m, i in idle_rows or []],
-                    week=week_usage())
+                    week=week_usage(),
+                    agenda=calendar_ics.agenda_items(calendar_ics.load())
+                    if os.getenv("CALENDAR_ICS") else None)
 
 
 def run(stop):

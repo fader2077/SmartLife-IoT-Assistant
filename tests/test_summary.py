@@ -65,6 +65,9 @@ assert "📊 11/26 每日總結" in t and "專注 1 次，共 20 分鐘" in t
 assert "使用電腦 2.5 小時（Code 120 分、chrome 30 分）" in t
 assert "姿勢平均 85 分" in t and "CO₂ 410–520 ppm" in t and "M2 實際位置未確認" in t
 assert "今天完成 1 項待辦；還有 1 項：期末報告" in t and "告警" not in t
+assert "明天" not in t
+c["tomorrow"] = [["明天", "09:00", "期末 Demo"], ["明天", "整天", "校慶"]]
+assert "📅 明天：09:00 期末 Demo、整天 校慶" in summary.fmt(c)
 
 empty = summary.fmt(summary.collect(datetime(2026, 1, 1)))
 assert "今天沒有專注計時" in empty and "使用電腦" not in empty
