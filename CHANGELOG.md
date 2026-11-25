@@ -178,3 +178,7 @@
 ## 2026-11-26 — daily summary
 
 - New `summary.py` (focus minutes cut at the next timer command, app usage, posture average, M2 min/max, todos, stale alerts). PCAgent sends it daily at `PC_SUMMARY_AT` (22:00) via IoTtalk; `/daily_summary` and a Dashboard button on demand. Sent day and disk-alert day stored in a `kv` table so restarts do not resend.
+
+## 2026-11-26 — sleep scene turns the screen off
+
+-  adds a PCAgent  command with  (30 s,  to disable). PCAgent  accepts a delay (0–600 s).

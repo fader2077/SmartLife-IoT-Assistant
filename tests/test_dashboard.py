@@ -64,6 +64,15 @@ with st.database() as db:
     tail = [(json.loads(b)["target"], json.loads(b)["action"]) for (b,) in
             db.execute("SELECT body FROM timer_commands ORDER BY rowid")][4:]
 assert tail == [("music", "play"), ("voice", "speak")], tail
+# fresh sleep event -> stop music + pose, screen off after the delay, speech
+asyncio.run(scenes.on_event({"kind": "sleep", "timestamp": time.time()},
+                            {"channel": "42"}))
+with st.database() as db:
+    tail = [json.loads(b) for (b,) in
+            db.execute("SELECT body FROM timer_commands ORDER BY rowid")][6:]
+assert [(b["target"], b["action"]) for b in tail] == [
+    ("music", "stop"), ("pose", "stop"), ("pc", "screen_off"), ("voice", "speak")], tail
+assert tail[2]["value"] == int(scenes.SLEEP_SCREEN_DELAY)
 # phone endpoints require the token
 dashboard.PHONE_TOKEN = "t0k"
 assert c.get("/phone").status_code == 403

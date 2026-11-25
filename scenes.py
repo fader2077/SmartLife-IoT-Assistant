@@ -8,7 +8,8 @@ came back through IoTtalk (event["kind"]).
   study_done : (SmartTimer) -> break music + TTS
   break_done : -> stop music + TTS
   sleep      : (SmartTimer sleep, from /sleep or voice) -> stop music,
-               stop posture monitor, TTS good night
+               stop posture monitor, PCAgent screen off after
+               SLEEP_SCREEN_DELAY s ("off" = keep the screen on), TTS good night
   sedentary / posture_warning (PoseMonitor) -> TTS reminder
   fence_enter (TripLogger geofence) -> TTS welcome home
 """
@@ -22,6 +23,7 @@ import smart_timer as st
 active = {"study": False}   # music reactions only for study mode sessions
 FOCUS_TRACK = os.getenv("FOCUS_TRACK", "Moonlight")
 BREAK_TRACK = os.getenv("BREAK_TRACK", "Waltz_Op69")
+SLEEP_SCREEN_DELAY = os.getenv("SLEEP_SCREEN_DELAY", "30")
 
 
 def submit(action, channel, **kw):
@@ -48,7 +50,10 @@ REACTIONS = {
                    "專注時間結束，起來休息一下吧。"),
     "break_done": ([("stop", {"target": "music"})],
                    "休息結束，回來繼續加油。"),
-    "sleep": ([("stop", {"target": "music"}), ("stop", {"target": "pose"})],
+    "sleep": ([("stop", {"target": "music"}), ("stop", {"target": "pose"})]
+              + ([] if SLEEP_SCREEN_DELAY.lower() in ("", "off") else
+                 [("screen_off", {"target": "pc",
+                                  "value": int(SLEEP_SCREEN_DELAY)})]),
               "晚安，祝你好夢。"),
     "sedentary": ([], "你已經坐很久了，站起來伸展一下。"),
     "posture_warning": ([], "注意坐姿，背打直。"),

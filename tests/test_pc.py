@@ -137,4 +137,14 @@ assert assistant.validate({"intent": "pc", "action": "shutdown"}) is None
 assert pc.execute("guard", "off") == "專注防分心已關閉。" and not pc.agent.guard
 assert "不支援" in pc.execute("format_c", None)
 
+# delayed screen off (sleep scene): timer scheduled, not run immediately
+calls = []
+pc.screen_off = lambda: calls.append(1)
+import threading
+real_timer = threading.Timer
+threading.Timer = lambda d, f: type("T", (), {"start": lambda self: calls.append(("timer", d))})()
+assert pc.execute("screen_off", 30).startswith("🌙 30 秒後") and calls == [("timer", 30)]
+assert pc.execute("screen_off", None).startswith("🌙 螢幕已關閉") and calls[-1] == 1
+threading.Timer = real_timer
+
 print("test_pc: PASS")

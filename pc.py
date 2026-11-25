@@ -493,6 +493,10 @@ def execute(action, value):
         lock()
         return "🔒 電腦已鎖定。"
     if action == "screen_off":
+        delay = max(0, min(600, int(value or 0)))
+        if delay:
+            threading.Timer(delay, screen_off).start()
+            return f"🌙 {delay} 秒後關閉螢幕（動一下滑鼠即可喚醒）。"
         screen_off()
         return "🌙 螢幕已關閉（動一下滑鼠即可喚醒）。"
     if action == "summary":
