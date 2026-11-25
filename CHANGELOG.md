@@ -199,3 +199,7 @@
 
 - `pc.cpu_by_app` + `Agent.cpu_hogs`: a program at >= `PC_CPU_HOG` % of one core for `PC_CPU_HOLD` s raises `pc_cpu` (1 h cooldown per program); system processes excluded. `/pc_close` also accepts current CPU hogs.
 - Shells, terminals and Claude added to `KEEP`: closing by exe name would close every window of that program, including the terminal running SmartLife.
+
+## 2026-11-26 — daily database backup
+
+- New `dbbackup.py` (SQLite online backup, integrity check, keep 7). PCAgent runs it once a day and alerts only on failure; `/backup_status` via IoTtalk.

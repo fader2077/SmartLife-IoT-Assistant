@@ -37,6 +37,7 @@ import psutil
 
 import smart_timer as st
 import summary
+import dbbackup
 
 SAMPLE = 5                                    # seconds between samples
 AWAY = int(os.getenv("PC_AWAY", 300))         # idle seconds = away
@@ -556,6 +557,15 @@ def run(stop):
                                    "若不是你正在用的（遊戲、編譯、訓練模型屬正常），"
                                    f"可以用 /pc_close {n} 關閉。"))
             today = datetime.now().strftime("%Y-%m-%d")
+            if beat and summary.kv_get("backup_day") != today:
+                summary.kv_set("backup_day", today)
+                try:
+                    path, ok = dbbackup.backup()
+                    if not ok:
+                        events.append(("pc_backup", f"💾 今天的資料庫備份 {path.name} "
+                                       "完整性檢查失敗，請檢查 smartlife.db。"))
+                except Exception as e:
+                    events.append(("pc_backup", f"💾 資料庫備份失敗：{e!r}"))
             if agent.disk_alert(s["disk"], now) and                     summary.kv_get("disk_alert_day") != today:   # survives restarts
                 summary.kv_set("disk_alert_day", today)
                 events.append(("pc_disk", fmt_disk(disk_scan(now))))
@@ -597,6 +607,8 @@ def execute(action, value):
             return f"🌙 {delay} 秒後關閉螢幕（動一下滑鼠即可喚醒）。"
         screen_off()
         return "🌙 螢幕已關閉（動一下滑鼠即可喚醒）。"
+    if action == "backup_status":
+        return dbbackup.status()
     if action == "summary":
         return summary.text()
     if action == "disk":
@@ -674,6 +686,11 @@ def register_pc(bot):
                       description="今日總結：專注、電腦使用、姿勢、M2、待辦（每天 22:00 也會自動送出）")
     async def daily_summary(i: discord.Interaction):
         await send(i, "summary")
+
+    @bot.tree.command(name="backup_status",
+                      description="smartlife.db 每日備份狀態（保留 7 天）與還原方式")
+    async def backup_status(i: discord.Interaction):
+        await send(i, "backup_status")
 
     @bot.tree.command(name="pc_disk",
                       description="C 槽被什麼佔滿：資源回收筒、下載、快取（只列出，不刪除）")

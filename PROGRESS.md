@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 03:01
+最後更新：2026-11-26 03:13
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -16,11 +16,18 @@
 - [x] （02:22 完成）連續使用電腦休息提醒（不需鏡頭；參考 Stretchly：連續使用 50 分鐘提醒休息，閒置 5 分鐘算休息過）。
 - [x] （02:35 完成）網路與 IoTtalk 伺服器連線品質：定期量 class.iottalk.tw 回應時間；分辨「本機斷網」和「IoTtalk 伺服器故障」，告警寫清楚是哪一種。
 - [x] （03:01 完成）長時間吃滿 CPU 的程式提醒（例如卡住的程式持續 5 分鐘 > 80%），附 /pc_close 建議。
-- [ ] smartlife.db 每日自動備份（SQLite backup API，保留 7 份，存 backup\db\），/backup_status；資料庫損毀時可還原。
+- [x] （03:13 完成）smartlife.db 每日自動備份（SQLite backup API，保留 7 份，存 backup\db\），/backup_status；資料庫損毀時可還原。
 - [ ] 每週總結：週日 22:00 送一週版（專注總時數、每日電腦使用、姿勢趨勢、M2 一週高低、完成待辦數）。
 - [ ] 行事曆提醒：讀本機 .ics 或 .env 的 ICS 網址（Google 日曆私密網址），活動開始前 10 分鐘經 IoTtalk 提醒；網址不寫進程式或 GitHub。
 
-## 2026-11-26 03:01 持續吃滿 CPU 的程式提醒（最新）
+## 2026-11-26 03:13 資料庫每日備份（最新）
+
+- 新增 `dbbackup.py`：用 SQLite backup API 線上備份 smartlife.db（裝置持續寫入時也安全）到 `backup\db\smartlife-YYYYMMDD.db`，先寫暫存檔再改名，備份完跑 `PRAGMA integrity_check`，保留最新 7 份（`DB_BACKUP_KEEP`）。backup\ 已在 .gitignore。
+- PCAgent 每天第一次心跳時自動備份（記在 kv 表，重啟不重做）；成功不打擾，失敗或完整性檢查不過才經 IoTtalk 告警。
+- `/backup_status`：備份份數、大小、最新一份、還原方式（`py start_all.py stop` 後把備份複製成 smartlife.db）。
+- 測試：tests\test_dbbackup.py PASS（內容正確、同日覆蓋、只留 7 份、沒有殘留暫存檔；加入 CI）。真實 E2E：刪掉手動備份 → 重啟 PCAgent 後自動產生今天的備份 PASS；`/backup_status` 經 IoTtalk 回到 Discord PASS。實際還原沒有做（要停掉全部服務）→ NOT_RUN。
+
+## 2026-11-26 03:01 持續吃滿 CPU 的程式提醒
 
 - PCAgent 每 60 秒統計各程式 CPU（以一個核心 = 100% 計，同名程式加總）。某程式連續 `PC_CPU_HOLD`（5 分鐘）≥ `PC_CPU_HOG`（90%）→ 「🔥 xxx 已連續 N 分鐘佔用約 X% CPU…」經 IoTtalk 送 Discord，同一程式 1 小時最多一次。系統程序（svchost、Defender 等）和本專案、終端機不列入。
 - `/pc_close` 現在也能關「持續吃滿 CPU」清單裡的程式（同樣只送 WM_CLOSE）。
