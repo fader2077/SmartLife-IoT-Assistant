@@ -190,3 +190,7 @@
 ## 2026-11-26 — continuous-use break reminder
 
 - `pc.Agent.step` emits `pc_break` after `PC_BREAK_AFTER` s (3000) of continuous input; idle >= `PC_BREAK_RESET` (300 s) or a locked screen resets it; repeats every 600 s; suppressed while a study timer runs.
+
+## 2026-11-26 — network vs IoTtalk server alerts
+
+- `watchdog.probe_iottalk`, `internet`, `classify`: the step raises a `net` alert ("IoTtalk server down, local network fine" vs "this PC is offline") after 2 failed checks, with recovery notice. `/iottalk_status` shows server latency, local network and per-device ping round trips (`ping_rtt`).

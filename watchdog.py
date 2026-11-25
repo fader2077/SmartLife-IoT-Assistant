@@ -14,6 +14,9 @@ event queue (Discord + Dashboard + desktop pet see the same message).
 import os
 import time
 import json
+import socket
+import urllib.request
+import urllib.error
 
 import smart_timer as st
 
@@ -94,7 +97,75 @@ def delivered(target):
     return bool(r and r["processed"])
 
 
+# ---------- network vs IoTtalk server (which side is broken?) ----------
+IOTTALK_URL = os.getenv("WATCHDOG_IOTTALK_URL", "https://class.iottalk.tw/")
+NET_HOSTS = [("1.1.1.1", 443), ("8.8.8.8", 53)]   # plain TCP connect, no data
+NET_FAILS = 2                                       # consecutive bad checks
+
+
+def probe_iottalk(timeout=5):
+    """(ok, milliseconds or None, short reason)."""
+    t = time.time()
+    try:
+        with urllib.request.urlopen(IOTTALK_URL, timeout=timeout) as r:
+            return r.status < 500, round((time.time() - t) * 1000), str(r.status)
+    except urllib.error.HTTPError as e:
+        return e.code < 500, round((time.time() - t) * 1000), str(e.code)
+    except Exception as e:
+        return False, None, type(e).__name__
+
+
+def internet(timeout=3):
+    for host in NET_HOSTS:
+        try:
+            socket.create_connection(host, timeout).close()
+            return True
+        except OSError:
+            pass
+    return False
+
+
+def classify(iot_ok, net_ok):
+    if iot_ok:
+        return "ok"
+    return "iottalk_down" if net_ok else "offline"
+
+
+NET_TEXT = {
+    "iottalk_down": "IoTtalk 伺服器（class.iottalk.tw）沒有回應或回傳錯誤，但這台電腦的網路正常"
+                    "：是伺服器端的問題，恢復後可能要重新綁定 Project 裡的裝置",
+    "offline": "這台電腦連不上網路（IoTtalk 和外部網站都連不到）：請檢查 Wi-Fi／網路線",
+}
+
+
+def ping_rtt(since):
+    """{target: seconds} command -> device pong round trip, latest per target."""
+    with st.database() as db:
+        rows = db.execute(
+            "SELECT json_extract(c.body, '$.target') t, e.created - c.created rtt "
+            "FROM timer_commands c JOIN timer_events e ON e.request_id = c.id "
+            "WHERE json_extract(c.body, '$.action') = 'ping' AND c.created > ? "
+            "AND e.received = 1 ORDER BY c.created", (since,)).fetchall()
+    return {r["t"]: r["rtt"] for r in rows}
+
+
+def status_text(now=None):
+    now = now or time.time()
+    ok, ms, why = probe_iottalk()
+    net = internet()
+    lines = [f"🌐 IoTtalk 伺服器：{'正常' if ok else '異常'}（{ms} ms，{why}）"
+             if ms is not None else f"🌐 IoTtalk 伺服器：連不上（{why}）",
+             f"本機網路：{'正常' if net else '斷線'}"]
+    rtt = ping_rtt(now - 3 * PING_EVERY if PING_EVERY else now - 1800)
+    if rtt:
+        lines.append("裝置往返（命令 → IoTtalk → 裝置）：" + "、".join(
+            f"{NAMES.get(t, t)} {v:.1f} 秒" for t, v in sorted(rtt.items())))
+    return "\n".join(lines)
+
+
 def label(key):
+    if key == "net":
+        return "網路／IoTtalk 伺服器"
     if key == "env:co2":
         return "M2 CO₂"
     return "M2 氣象資料" if key == "m2" else NAMES.get(key[4:], key[4:]) + " 命令"
@@ -106,6 +177,7 @@ def register_watchdog(bot):
 
     active = {}
     pinged = {}
+    net = {"bad": 0, "state": "ok"}
 
     def channel():
         env = os.getenv("SMARTLIFE_CHANNEL_ID")
@@ -122,6 +194,12 @@ def register_watchdog(bot):
         if env is None:               # unknown: keep the reminder as it was
             env = {k: v for k, v in active.items() if k.startswith("env:")}
         now_bad.update(env)
+        state = classify(probe_iottalk()[0], internet())
+        net["bad"] = net["bad"] + 1 if state != "ok" else 0
+        if state != "ok":
+            net["state"] = state
+        if net["bad"] >= NET_FAILS or ("net" in active and state != "ok"):
+            now_bad["net"] = NET_TEXT[net["state"]]
         ch = channel()
         if not ch:
             return
@@ -133,16 +211,18 @@ def register_watchdog(bot):
             for k, text in now_bad.items():
                 if k not in active:
                     env = k.startswith("env:")
-                    st.notify_direct(db, ch, ("🌬️ 環境提醒：" if env else
-                                              "⚠️ 資料過期告警：") + text,
-                                     "watchdog", kind="env" if env else "stale",
-                                     key=k)
+                    prefix = ("🌐 連線告警：" if k == "net" else
+                              "🌬️ 環境提醒：" if env else "⚠️ 資料過期告警：")
+                    st.notify_direct(db, ch, prefix + text, "watchdog",
+                                     kind="net" if k == "net" else
+                                     "env" if env else "stale", key=k)
             for k in set(active) - set(now_bad):
                 if k.startswith("cmd:") and not delivered(k[4:]):
                     now_bad[k] = active[k]      # expired, not fixed: stay quiet
                     continue
                 text = (f"✅ {label(k)} 已回到 {CO2_CLEAR:.0f} ppm 以下"
                         if k.startswith("env:") else
+                        f"✅ 已恢復：{label(k)}連線正常" if k == "net" else
                         f"✅ 已恢復：{label(k)}重新經 IoTtalk 更新")
                 st.notify_direct(db, ch, text, "watchdog",
                                  kind="recovered", key=k)
@@ -155,6 +235,14 @@ def register_watchdog(bot):
             await asyncio.to_thread(step)
         except Exception as e:
             print("[Watchdog Error]", repr(e))
+
+    import discord
+
+    @bot.tree.command(name="iottalk_status",
+                      description="IoTtalk 伺服器與本機網路狀態、各裝置命令往返時間")
+    async def iottalk_status(i: discord.Interaction):
+        await i.response.defer(ephemeral=True)
+        await i.followup.send(await asyncio.to_thread(status_text), ephemeral=True)
 
     @bot.listen("on_ready")
     async def start_watchdog():

@@ -86,4 +86,18 @@ assert json.loads(ev["body"])["kind"] == "pong" and json.loads(ev["body"])["text
 st.receive_event(st.next_event("music"))
 assert wd.delivered("music")
 
+# network vs IoTtalk server: which side is broken
+assert wd.classify(True, False) == "ok"
+assert wd.classify(False, True) == "iottalk_down"
+assert wd.classify(False, False) == "offline"
+assert "伺服器端" in wd.NET_TEXT["iottalk_down"] and "Wi-Fi" in wd.NET_TEXT["offline"]
+wd.IOTTALK_URL = "http://127.0.0.1:9/"          # closed port: fails fast
+ok, ms, why = wd.probe_iottalk(timeout=2)
+assert not ok and ms is None and why, (ok, ms, why)
+wd.NET_HOSTS = [("127.0.0.1", 9)]
+assert wd.internet(timeout=2) is False
+assert wd.label("net") == "網路／IoTtalk 伺服器"
+assert "music" in wd.ping_rtt(0)                 # the pong above
+assert "連不上" in wd.status_text() and "本機網路：斷線" in wd.status_text()
+
 print("test_watchdog: PASS")
