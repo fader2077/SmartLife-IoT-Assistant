@@ -1,10 +1,25 @@
 # PROGRESS.md
 
-最後更新：2026-11-25 23:30
+最後更新：2026-11-25 23:45
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
-## 2026-11-25 23:30 IoTtalk 綁定遺失、watchdog 修正（最新）
+## 2026-11-25 23:45 IoTtalk 重新綁定、PCAgent（最新）
+
+- **IoTtalk 已恢復**（用 pass.txt 開專案，經使用者同意）：15 個裝置全部重新綁定；Bulb 網頁重新整理後名稱為 **cd4e.Bulb**。Join 沒有改動。
+  - 回歸 PASS：M2 資料恢復即時；音樂音量命令經 IoTtalk 回應；燈光紅色＋亮度 50%（Bulb 網頁截圖確認）。
+  - CO₂ 提醒實際送到 Discord：**PASS**（暫時把門檻設為 400 ppm 測試，讀值 432，notified=1）。測完已恢復預設 1000。
+  - M2 停止資料過期測試（AGENTS.md Phase 2 未勾項目）：**PASS**。停掉 M2 DA → 「⚠️ M2 資料過期」送達 Discord，CO₂ 提醒沒有誤報恢復 → 重開 M2 → 「✅ 已恢復」送達。
+- **新功能 PCAgent（電腦本身當成 IoTtalk 裝置）**，參考 HASS.Agent（PC 感測＋遠端指令）、ActivityWatch（閒置／前景程式紀錄，資料只存本機）、Stretchly（閒置偵測）：
+  - `pc.py` ＋ DA `pcagent314833008\`（device_id 2f805107-1968-4acb-a626-622a64465e05，主環境 `py DAI.py`，已加入 start_all.py）。
+  - IoTtalk：DF PCStatus-I_314833008（IDF string）、PCControl-O_314833008（ODF string），DM PCAgent_314833008；Join 19 TimerCommand-I → PCControl-O，Join 20 PCStatus-I → TimerNotify-O（sample、x1，與其他裝置相同）。
+  - 感測：鍵鼠閒置秒數、螢幕鎖定、前景程式（只存程式名稱；視窗標題只在本機比對分心關鍵字，不儲存、不上傳）、CPU、記憶體、磁碟、電池。
+  - 事件：讀書中離開電腦／回來、讀書中在 YouTube 等分心網站停留 60 秒（10 分鐘冷卻，`/pc_guard` 開關）、筆電電量低（本機是桌機，沒有電池）、每 60 秒無聲狀態給 Dashboard。
+  - Discord：`/pc`、`/pc_usage`、`/pc_lock`、`/pc_screen_off`、`/pc_guard`。Dashboard 新增「這台電腦」卡片。
+  - 測試：tests	est_pc.py PASS（加入 CI）。真實 E2E PASS：Dashboard → IoTtalk → PCAgent → IoTtalk → Discord 回覆狀態與今日使用；Dashboard 卡片顯示 IoTtalk 送來的狀態，console 沒有錯誤。
+  - NOT_RUN：`/pc_lock`、`/pc_screen_off` 實機執行（會打斷使用者，留給使用者自己按）；分心提醒真實情境（需要真的開讀書計時並看 YouTube 60 秒）。
+
+## 2026-11-25 23:30 IoTtalk 綁定遺失、watchdog 修正
 
 - **IoTtalk 目前斷線（BLOCKED，需使用者）**：class.iottalk.tw 在 2026-11-25 05:00 回傳 Internal Server Error，全部 DA 自動重新註冊，但之後 Project 沒有再送 SET_DF_STATUS（探測 musicplayer、weatherreceiver、m2 的 `__Ctl_O__` 皆為空）→ 裝置在 Project 裡的綁定已遺失。
   - 現象：M2 資料停在 05:00；新命令（音量）超過 40 秒沒有被裝置接收。

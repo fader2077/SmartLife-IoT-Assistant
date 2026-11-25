@@ -40,6 +40,7 @@ SERVICES = {
     "musicplayer":     ("musicplayer314833008", "py", "DAI.py", True),
     "triplogger":      ("triplogger314833008", "py", "DAI.py", True),
     "phonegps":        ("phonegps314833008", "py", "DAI.py", True),
+    "pcagent":         ("pcagent314833008", "py", "DAI.py", True),
     "posemonitor":     ("posemonitor314833008", VENV("pose"), "DAI.py", True),
     "voiceassistant":  ("voiceassistant314833008", VENV("voice"), "DAI.py", True),
     "qwen":            (".", VENV("qwen"), "qwen_tts_server.py", True),

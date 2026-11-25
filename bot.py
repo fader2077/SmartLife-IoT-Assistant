@@ -284,6 +284,12 @@ from music import register_music
 register_music(bot)
 
 
+# ===== PCAgent: the computer as an IoTtalk device (pc.py) =====
+
+from pc import register_pc
+
+register_pc(bot)
+
 # ===== Phase 5: PoseMonitor commands (pose.py; inference runs in its DA) =====
 
 from pose import register_pose

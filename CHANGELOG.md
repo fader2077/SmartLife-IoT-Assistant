@@ -153,3 +153,10 @@
 - `watchdog.environment()` returns `None` when there is no fresh M2 reading; the step keeps the CO₂ reminder state instead of announcing "back below 900 ppm" when M2 merely went stale.
 - New `watchdog.delivered(target)`: a command alert only clears when the newest command for that device was actually claimed. Previously a command that expired after COMMAND_TTL triggered "✅ 已恢復" and then a fresh alert on the next command (seen live on 2026-11-25 while IoTtalk bindings were lost).
 - Diagnosis note: after the class.iottalk.tw error at 05:00 every DA re-registered, but no `SET_DF_STATUS` arrived on `__Ctl_O__`, so data stops until the devices are re-bound in the project GUI. Restarting DAs does not fix this.
+
+## 2026-11-25 (late) — PCAgent, rebinding after server reset
+
+- Re-bound all 15 devices after the class.iottalk.tw reset (Joins untouched). Bulb page now `cd4e.Bulb`.
+- New `pc.py` + DA `pcagent314833008`: the computer as an IoTtalk device (idle/lock, foreground app, CPU/RAM/disk/battery; away/back and distraction alerts during study; battery low; remote lock / screen off; local per-app usage log). Window titles are only matched locally, never stored or sent.
+- New DFs PCStatus-I_314833008 / PCControl-O_314833008, DM PCAgent_314833008, Join 19 and Join 20.
+- `watchdog`: stale M2 text shows seconds under one minute ("已 0 分鐘" before).

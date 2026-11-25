@@ -16,6 +16,7 @@ from flask import Flask, jsonify, request, send_from_directory, abort
 import smart_timer as st
 import gps
 import watchdog
+import pc as pc_mod
 
 app = Flask(__name__, static_folder=None)   # /static served from web/static
 WEB = st.BASE / "web"
@@ -76,6 +77,11 @@ def state():
             "SELECT created, json_extract(body, '$.score') s FROM timer_events "
             "WHERE source = 'pose' AND json_extract(body, '$.kind') = "
             "'pose_score' AND created > ? ORDER BY rowid", (now - 600,))]
+        # silent PCAgent heartbeat, only once IoTtalk delivered it (received)
+        pc = db.execute(
+            "SELECT body, created FROM timer_events WHERE source = 'pc' AND "
+            "json_extract(body, '$.kind') = 'pc_stats' AND received = 1 "
+            "ORDER BY rowid DESC LIMIT 1").fetchone()
         recent = db.execute(
             "SELECT body FROM timer_events WHERE created > ? "
             "ORDER BY rowid DESC LIMIT 1", (now - 6,)).fetchone()
@@ -114,6 +120,9 @@ def state():
         "pose_score": pose_trend[-1][1] if pose_trend and
                       now - pose_trend[-1][0] < 90 else None,
         "pose_trend": pose_trend,
+        "pc": json.loads(pc["body"])["stats"] if pc and
+              now - pc["created"] < 150 else None,
+        "pc_usage": pc_mod.usage_today(),
         "events": events,
         "last_seen": last_seen,
         "location": fix,

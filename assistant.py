@@ -55,6 +55,9 @@ def validate(intent):
             return {"intent": k, "title": str(intent["title"])}
         if k == "voice_wake":
             return {"intent": k, "on": bool(intent.get("on"))}
+        if k == "pc" and intent.get("action") in ("status", "usage", "lock",
+                                                  "screen_off"):
+            return {"intent": k, "action": intent["action"]}
         if k == "pose_snooze":
             return {"intent": k,
                     "minutes": max(0, min(240, int(intent.get("minutes", 30))))}
@@ -359,6 +362,10 @@ def register_assistant(bot, state, save_state, rgb):
                                             target="pose",
                                             value=intent["minutes"])
                     reply = f"姿態提醒暫停 {intent['minutes']} 分鐘命令已送出。"
+                elif intent["intent"] == "pc":
+                    await asyncio.to_thread(st.submit, intent["action"], cid,
+                                            target="pc")
+                    reply = "電腦指令已送出，等待 PCAgent 回應。"
                 elif intent["intent"] in ("pose_start", "pose_stop"):
                     await asyncio.to_thread(
                         st.submit, intent["intent"][5:], cid, target="pose")

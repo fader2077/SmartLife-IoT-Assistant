@@ -22,7 +22,8 @@ CO2_HIGH = float(os.getenv("WATCHDOG_CO2_HIGH", 1000))   # ppm; set low for a de
 CO2_CLEAR = CO2_HIGH * 0.9                               # hysteresis
 CMD_STALE = int(os.getenv("WATCHDOG_CMD_STALE", 60))
 NAMES = {"timer": "SmartTimer", "music": "MusicPlayer", "pose": "PoseMonitor",
-         "voice": "VoiceAssistant", "gps": "TripLogger"}
+         "voice": "VoiceAssistant", "gps": "TripLogger",
+         "pc": "PCAgent"}
 
 
 def problems(now=None):
@@ -35,7 +36,8 @@ def problems(now=None):
     except (OSError, ValueError):
         age = None
     if age is None or age > M2_STALE:
-        found["m2"] = ("M2 氣象資料" + (f"已 {int(age // 60)} 分鐘" if age else "")
+        found["m2"] = ("M2 氣象資料" + ((f"已 {int(age // 60)} 分鐘" if age >= 60 else f"已 {int(age)} 秒")
+                                       if age else "")
                        + "沒有經 IoTtalk 更新（檢查 Project 是否開啟、裝置是否綁定）")
     with st.database() as db:
         rows = db.execute(

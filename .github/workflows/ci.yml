@@ -28,6 +28,7 @@ jobs:
           python tests/test_dashboard.py
           python tests/test_music.py
           python tests/test_watchdog.py
+          python tests/test_pc.py
           python tests/test_split_host.py
 
   docker:
@@ -41,7 +42,7 @@ jobs:
         run: >
           docker run --rm -e SMARTLIFE_DATA=/tmp smartlife-core:${{ github.sha }}
           sh -c "python tests/test_smart_timer.py && python tests/test_gps.py &&
-          python tests/test_assistant.py && python tests/test_dashboard.py && python tests/test_watchdog.py && python tests/test_split_host.py"
+          python tests/test_assistant.py && python tests/test_dashboard.py && python tests/test_watchdog.py && python tests/test_split_host.py && python tests/test_pc.py"
       - name: Validate compose file
         run: |
           touch .env token.txt
