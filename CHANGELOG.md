@@ -186,3 +186,7 @@
 ## 2026-11-26 — weekly computer-use chart
 
 - `pc.week_usage()` (7 days, oldest first) rides in the PCAgent `pc_stats` heartbeat; Dashboard draws a single-series bar chart with hover details (`pc_week` in `/api/state`).
+
+## 2026-11-26 — continuous-use break reminder
+
+- `pc.Agent.step` emits `pc_break` after `PC_BREAK_AFTER` s (3000) of continuous input; idle >= `PC_BREAK_RESET` (300 s) or a locked screen resets it; repeats every 600 s; suppressed while a study timer runs.

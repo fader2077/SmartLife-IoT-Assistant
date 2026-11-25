@@ -45,6 +45,24 @@ c.guard = False
 assert c.step(yt, 0, True) == [] and c.step(yt, 9999, True) == []
 assert pc.distracting("Code.exe", "pc.py - SmartLife") is None
 
+# break reminder: BREAK_AFTER of continuous use, repeat after BREAK_REPEAT,
+# a BREAK_RESET idle gap resets it, never during a study timer
+br = pc.Agent()
+kinds = lambda ev: [k for k, _ in ev]
+assert br.step(s(idle=0), 0, False) == []
+assert "pc_break" not in kinds(br.step(s(idle=1), pc.BREAK_AFTER - 10, False))
+ev = br.step(s(idle=1), pc.BREAK_AFTER, False)
+assert kinds(ev) == ["pc_break"] and "50 分鐘" in ev[0][1], ev
+assert "pc_break" not in kinds(br.step(s(idle=1), pc.BREAK_AFTER + 60, False))
+assert "pc_break" in kinds(br.step(s(idle=1), pc.BREAK_AFTER + pc.BREAK_REPEAT, False))
+br.step(s(idle=pc.BREAK_RESET), pc.BREAK_AFTER + 700, False)          # rested
+assert br.active_since is None
+br.step(s(idle=0), 10000, False)
+assert "pc_break" not in kinds(br.step(s(idle=0), 10000 + pc.BREAK_AFTER - 1, False))
+st_ = pc.Agent()
+st_.step(s(idle=0), 0, True)
+assert "pc_break" not in kinds(st_.step(s(idle=0), pc.BREAK_AFTER * 2, True))
+
 # battery: warn once when unplugged and low, re-arm after charging
 d = pc.Agent()
 assert d.step(s(battery=15, plugged=False), 0, False)[0][0] == "pc_battery"

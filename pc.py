@@ -13,7 +13,10 @@ foreground-app watchers, data kept locally) and Stretchly (idle pauses).
 Sensors: keyboard/mouse idle time, screen locked, foreground app (exe name
 only; window titles are matched locally and never stored or sent), CPU,
 RAM, disk, battery.
-Events: away / back during a study session, "distracting app during study"
+Events: break reminder after BREAK_AFTER s of continuous use (Stretchly:
+idle >= BREAK_RESET counts as a natural break; skipped during a study timer,
+which has its own breaks), away / back during a study session,
+"distracting app during study"
 (focus guard), battery low, silent pc_stats heartbeat for the Dashboard.
 Commands: status, usage (today's top apps), lock, screen_off, guard on/off,
 cleanup (windowed apps not used for a while, by memory; like Chrome Memory
@@ -40,6 +43,9 @@ DISTRACT_HOLD = int(os.getenv("PC_DISTRACT_HOLD", 60))
 DISTRACT_COOLDOWN = 600
 BATTERY_LOW = int(os.getenv("PC_BATTERY_LOW", 20))
 BEAT = 60
+BREAK_AFTER = int(os.getenv("PC_BREAK_AFTER", 3000))     # 50 min; 0 = off
+BREAK_RESET = int(os.getenv("PC_BREAK_RESET", 300))      # idle this long = rested
+BREAK_REPEAT = 600
 CLEANUP_IDLE = int(os.getenv("PC_CLEANUP_IDLE", 1800))   # unused this long
 MEM_HIGH = int(os.getenv("PC_MEM_HIGH", 85))             # RAM % for a reminder
 MEM_HOLD = 120
@@ -306,6 +312,8 @@ class Agent:
         self.distract_word = None
         self.last_distract = float("-inf")
         self.battery_warned = False
+        self.active_since = None
+        self.last_break = float("-inf")
         self.guard = os.getenv("PC_GUARD", "1") == "1"
         self.last = None
         self.mem_since = None
@@ -359,6 +367,18 @@ class Agent:
                             f"{int(now - self.distract_since)} 秒，要回到讀書嗎？"))
         else:
             self.distract_since = self.distract_word = None
+
+        # continuous-use break reminder (not during study: the timer handles it)
+        if s["locked"] or s["idle"] >= BREAK_RESET:
+            self.active_since = None
+        elif self.active_since is None:
+            self.active_since = now - s["idle"]
+        elif (BREAK_AFTER and not study and
+              now - self.active_since >= BREAK_AFTER and
+              now - self.last_break >= BREAK_REPEAT):
+            self.last_break = now
+            out.append(("pc_break", f"🧘 已連續使用電腦 {(now - self.active_since) / 60:.0f} "
+                        f"分鐘，起來走走、看看遠方 {BREAK_RESET // 60} 分鐘吧。"))
 
         b, plugged = s["battery"], s["plugged"]
         if b is not None and not plugged and b <= BATTERY_LOW:
