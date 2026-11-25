@@ -178,6 +178,61 @@ def should_rebind(now_bad, last, now):
         cmds >= 3 or (cmds >= 1 and "m2" in now_bad))
 
 
+GROUP_MIN = 3        # this many data-path alerts at once -> one message
+
+
+def messages(new, recovered):
+    """new = {key: text} just went bad, recovered = [keys] just fixed.
+    -> [(text, kind, key)]. Data-path (m2 / cmd:*) alerts that start or end
+    together (the daily IoTtalk reset) are merged so Discord gets one line."""
+    out = []
+    paths = [k for k in new if k == "m2" or k.startswith("cmd:")]
+    if len(paths) >= GROUP_MIN:
+        out.append((f"⚠️ 資料過期告警：{len(paths)} 個資料路徑同時中斷（"
+                    + "、".join(label(k) for k in paths)
+                    + "）。多半是 IoTtalk 伺服器重置或 Project 綁定遺失，會先嘗試自動重新綁定。",
+                    "stale", "group"))
+    else:
+        paths = []
+    for k, text in new.items():
+        if k in paths:
+            continue
+        env = k.startswith("env:")
+        prefix = ("🌐 連線告警：" if k == "net" else
+                  "🌬️ 環境提醒：" if env else "⚠️ 資料過期告警：")
+        out.append((prefix + text, "net" if k == "net" else
+                    "env" if env else "stale", k))
+    back = [k for k in recovered if k == "m2" or k.startswith("cmd:")]
+    if len(back) >= GROUP_MIN:
+        out.append((f"✅ 已恢復：{len(back)} 個資料路徑重新經 IoTtalk 更新（"
+                    + "、".join(label(k) for k in back) + "）", "recovered", "group"))
+    else:
+        back = []
+    for k in recovered:
+        if k in back:
+            continue
+        out.append((f"✅ {label(k)} 已回到 {CO2_CLEAR:.0f} ppm 以下"
+                    if k.startswith("env:") else
+                    f"✅ 已恢復：{label(k)}連線正常" if k == "net" else
+                    f"✅ 已恢復：{label(k)}重新經 IoTtalk 更新", "recovered", k))
+    return out
+
+
+def load_active():
+    """Alerts already announced, kept across bot restarts so the matching
+    "recovered" message is still sent (kv table, see summary.kv_*)."""
+    import summary
+    try:
+        return json.loads(summary.kv_get("watchdog_active") or "{}")
+    except ValueError:
+        return {}
+
+
+def save_active(active):
+    import summary
+    summary.kv_set("watchdog_active", json.dumps(active, ensure_ascii=False))
+
+
 def label(key):
     if key == "net":
         return "網路／IoTtalk 伺服器"
@@ -190,7 +245,7 @@ def register_watchdog(bot):
     from discord.ext import tasks
     import asyncio
 
-    active = {}
+    active = load_active()
     pinged = {}
     net = {"bad": 0, "state": "ok"}
     rebound = {"t": 0.0}
@@ -233,26 +288,18 @@ def register_watchdog(bot):
             st.submit("ping", ch, target=t)
             pinged[t] = now
         with st.database() as db:
-            for k, text in now_bad.items():
-                if k not in active:
-                    env = k.startswith("env:")
-                    prefix = ("🌐 連線告警：" if k == "net" else
-                              "🌬️ 環境提醒：" if env else "⚠️ 資料過期告警：")
-                    st.notify_direct(db, ch, prefix + text, "watchdog",
-                                     kind="net" if k == "net" else
-                                     "env" if env else "stale", key=k)
-            for k in set(active) - set(now_bad):
+            new = {k: t for k, t in now_bad.items() if k not in active}
+            recovered = []
+            for k in sorted(set(active) - set(now_bad)):
                 if k.startswith("cmd:") and not delivered(k[4:]):
                     now_bad[k] = active[k]      # expired, not fixed: stay quiet
                     continue
-                text = (f"✅ {label(k)} 已回到 {CO2_CLEAR:.0f} ppm 以下"
-                        if k.startswith("env:") else
-                        f"✅ 已恢復：{label(k)}連線正常" if k == "net" else
-                        f"✅ 已恢復：{label(k)}重新經 IoTtalk 更新")
-                st.notify_direct(db, ch, text, "watchdog",
-                                 kind="recovered", key=k)
+                recovered.append(k)
+            for text, kind, key in messages(new, recovered):
+                st.notify_direct(db, ch, text, "watchdog", kind=kind, key=key)
         active.clear()
         active.update(now_bad)
+        save_active(active)
 
     @tasks.loop(seconds=30)
     async def watch_loop():

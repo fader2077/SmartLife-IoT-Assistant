@@ -103,4 +103,20 @@ assert wd.label("net") == "網路／IoTtalk 伺服器"
 assert "music" in wd.ping_rtt(0)                 # the pong above
 assert "連不上" in wd.status_text() and "本機網路：斷線" in wd.status_text()
 
+# grouping: 3+ data paths at once -> one message each way; others separate
+new = {"m2": "x", "cmd:music": "y", "cmd:pc": "z", "env:co2": "CO2 高"}
+m = wd.messages(new, [])
+assert len(m) == 2 and m[0][2] == "group" and "3 個資料路徑同時中斷" in m[0][0], m
+assert "MusicPlayer 命令" in m[0][0] and m[1][1] == "env"
+m = wd.messages({"cmd:pc": "z"}, ["m2", "cmd:music", "cmd:pc", "net"])
+assert [x[2] for x in m] == ["cmd:pc", "group", "net"], m
+assert "✅ 已恢復：3 個資料路徑" in m[1][0] and "連線正常" in m[2][0]
+assert [x[2] for x in wd.messages({"m2": "a", "cmd:pc": "b"}, [])] == ["m2", "cmd:pc"]
+
+# announced alerts survive a bot restart
+assert wd.load_active() == {}
+wd.save_active({"m2": "M2 停了"})
+assert wd.load_active() == {"m2": "M2 停了"}
+wd.save_active({})
+
 print("test_watchdog: PASS")

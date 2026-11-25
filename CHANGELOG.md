@@ -261,3 +261,7 @@
 ## 2026-11-26 — log rotation
 
 - `start_all.rotate` / `rotate_all` (LOG_MAX_MB, keep 2; locked files skipped) before each service start and at supervisor start. Dashboard silences werkzeug request logging.
+
+## 2026-11-26 — grouped alerts, alert state across restarts
+
+- `watchdog.messages()` merges >= 3 simultaneous data-path alerts (and recoveries) into one Discord line. Announced alerts persist in kv `watchdog_active` so a restarted bot still sends "recovered".
