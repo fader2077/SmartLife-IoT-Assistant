@@ -181,4 +181,4 @@
 
 ## 2026-11-26 — sleep scene turns the screen off
 
--  adds a PCAgent  command with  (30 s,  to disable). PCAgent  accepts a delay (0–600 s).
+- `scenes.REACTIONS["sleep"]` adds a PCAgent `screen_off` command with `SLEEP_SCREEN_DELAY` (30 s, `off` to disable). PCAgent `screen_off` accepts a delay (0–600 s).

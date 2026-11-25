@@ -16,8 +16,8 @@
 
 ## 2026-11-26 01:56 睡前情境關螢幕（最新）
 
-- 睡前情境（/sleep、語音、Dashboard）在 SmartTimer 經 IoTtalk 回報 sleep 事件後，多送一個 PCAgent  命令，延遲  秒（預設 30，讓你先看到 Discord 回覆；設  就不關螢幕）。
-- PCAgent  支援延遲（0–600 秒）。
+- 睡前情境（/sleep、語音、Dashboard）在 SmartTimer 經 IoTtalk 回報 sleep 事件後，多送一個 PCAgent `screen_off` 命令，延遲 `SLEEP_SCREEN_DELAY` 秒（預設 30，讓你先看到 Discord 回覆；設 `off` 就不關螢幕）。
+- PCAgent `screen_off` 支援延遲（0–600 秒）。
 - 沒做：離開電腦時自動暫停專注計時。SmartTimer 目前沒有暫停狀態，要另外設計，先不做；離開與回來已經會通知。
 - 測試：test_dashboard（sleep 情境依序送 music stop、pose stop、pc screen_off、voice speak）、test_pc（延遲排程）PASS。真實 E2E：screen_off（延遲 10 秒）經 IoTtalk 送到 PCAgent 並回覆（ack=1）PASS。完整 /sleep 沒在半夜實跑（會關燈並用喇叭說晚安）→ NOT_RUN。
 
