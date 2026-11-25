@@ -19,6 +19,8 @@
 - [x] （03:13 完成）smartlife.db 每日自動備份（SQLite backup API，保留 7 份，存 backup\db\），/backup_status；資料庫損毀時可還原。
 - [x] （03:29 完成）每週總結：週日 22:00 送一週版（專注總時數、每日電腦使用、姿勢趨勢、M2 一週高低、完成待辦數）。
 - [x] （03:41 完成，等使用者填 .env）行事曆提醒：讀本機 .ics 或 .env 的 ICS 網址（Google 日曆私密網址），活動開始前 10 分鐘經 IoTtalk 提醒；網址不寫進程式或 GitHub。
+- [ ] SmartTimer 暫停／繼續（AGENTS.md 10.3 規格的 PAUSED 狀態，目前缺）：/pause、/resume，依 due_at 持久化剩餘時間；選配：PCAgent 偵測離開電腦時自動暫停、回來自動繼續（`PC_AUTO_PAUSE`）。
+- [ ] Dashboard 今明行程卡片（PCAgent 心跳帶 agenda）＋每日總結附上明天行程。
 
 ## 2026-11-26 03:41 行事曆提醒（最新）
 
