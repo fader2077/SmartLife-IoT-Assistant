@@ -269,3 +269,7 @@
 ## 2026-11-26 — command queue round-robin
 
 - `next_command()` now round-robins unacknowledged commands (`timer_commands.last_sent`, migrated in `init_db`), so an offline device no longer blocks every other device's commands until COMMAND_TTL.
+
+## 2026-11-26 — morning briefing
+
+- `summary.morning()`; PCAgent sends it at `PC_MORNING_AT` (08:00, before noon, once per day via kv `morning_day`); `/morning`.

@@ -107,4 +107,16 @@ card = summary.today_card(dis)
 assert card == {"score": 70, "tip": card["tip"], "focus_min": 120, "distract_min": 30, "away": 2}, card
 assert summary.today_card(dict(base, focus=(0, 0.0), apps=[]))["score"] is None
 
+# morning briefing (inputs injected; M2 reading must be fresh)
+import time as _t
+mt = summary.morning(datetime(2026, 11, 27, 8, 0),
+                     weather={"co2": {"value": 450, "timestamp": _t.time()},
+                              "temperature": {"value": 20.04, "timestamp": 0}},
+                     forecast_text="今天晴，氣溫 18 到 25 度。",
+                     agenda=[["今天", "09:30", "IoT Demo"]])
+assert mt.startswith("☀️ 早安！11/27 簡報"), mt
+assert "📅 今天：09:30 IoT Demo" in mt and "📝 待辦：期末報告" in mt
+assert "CO₂ 450 ppm" in mt and "溫度" not in mt                # stale temp left out
+assert "🌦️ 今天晴" in mt
+
 print("test_summary: PASS")

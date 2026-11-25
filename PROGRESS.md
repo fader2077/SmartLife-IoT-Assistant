@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 07:27
+最後更新：2026-11-26 07:41
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -52,10 +52,15 @@
 - [x] （06:29 完成）夜間開發總結整理成一份給使用者看的「今天起床先看這裡」清單（需要使用者動手的項目集中列出）。
 - [x] （06:44 完成）日誌輪替：logs\ 已 28 MB（weatherreceiver.log 14 MB、dashboard.log 5 MB）。start_all 啟動服務時，超過 5 MB 的日誌改名為 .1（保留 2 份）；Dashboard 關掉每 2 秒一筆的 HTTP 存取紀錄（只留警告）。
 - [x] （07:11 完成）告警合併：同一輪 watchdog 有 3 個以上新告警（例如 05:00 伺服器重置時 5 台裝置同時不通）→ 合成一則「⚠️ N 個資料路徑同時中斷…」，恢復時也合成一則，避免 Discord 洗版。
-- [ ] 早安簡報（`PC_MORNING_AT` 預設 08:00）：今天行程、未完成待辦、M2 現況、天氣預報（forecast.py）、昨天專注分數 → 經 IoTtalk 一則訊息；/morning 隨時查。
+- [x] （07:41 完成）早安簡報（`PC_MORNING_AT` 預設 08:00）：今天行程、未完成待辦、M2 現況、天氣預報（forecast.py）、昨天專注分數 → 經 IoTtalk 一則訊息；/morning 隨時查。
 - [x] （07:27 完成）**命令佇列塞車**：TimerBridge IDF 只推「最舊的未確認命令」，某台裝置離線時它的命令會擋住其他裝置的命令，直到 120 秒逾時（實測：只停 3 台，VoiceAssistant 也被判定不通）。改成跟事件佇列一樣輪流推送（last_sent）。
 
-## 2026-11-26 07:27 修正命令佇列塞車（最新）
+## 2026-11-26 07:41 早安簡報（最新）
+
+- `summary.morning()`：今天行程（有設定 CALENDAR_ICS 時）、未完成待辦、M2 站點現況（10 分鐘內的讀值，註明位置未確認）、Open-Meteo 今天預報、昨天專注分數。PCAgent 每天 `PC_MORNING_AT`（08:00）送一次（中午前、kv 記錄防重送），`/morning` 與 Dashboard 動作 `morning` 隨時查。
+- 測試：test_summary（各段落、過期 M2 不列）PASS。真實：`/morning` 經 IoTtalk 送達 Discord PASS（☀️ 早安！11/26 簡報…毛毛雨 19–26 度…昨天專注分數 33）。08:00 自動送出：見夜間總結。
+
+## 2026-11-26 07:27 修正命令佇列塞車
 
 - `smart_timer.next_command()`（TimerBridge IDF）原本永遠推「最舊的未確認命令」：某台裝置離線時，它的命令會擋住所有裝置的命令，直到 120 秒逾時。改成和事件佇列一樣輪流推送（`timer_commands.last_sent`，啟動時自動遷移）：沒送過的先送，再依上次送出時間輪流。
 - 測試：test_smart_timer 新增輪流順序與確認後移除的檢查；test_music、test_split_host、test_gps、test_pose、test_watchdog、test_dashboard 等全部 PASS。

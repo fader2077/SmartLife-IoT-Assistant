@@ -261,6 +261,49 @@ def week_text(end=None):
     return fmt_week(collect_week(end))
 
 
+def morning(now=None, weather=None, forecast_text=None, agenda=None):
+    """Morning briefing; every input can be injected for tests."""
+    now = now or datetime.now()
+    lines = [f"☀️ 早安！{now:%m/%d} 簡報"]
+    if agenda is None and os.getenv("CALENDAR_ICS"):
+        try:
+            import calendar_ics
+            agenda = calendar_ics.agenda_items(calendar_ics.load(), days=1, limit=5)
+        except Exception:
+            agenda = None
+    if agenda:
+        lines.append("📅 今天：" + "、".join(f"{t} {s[:20]}" for _, t, s in agenda))
+    with st.database() as db:
+        todos = [r["title"] for r in db.execute(
+            "SELECT title FROM todos WHERE done = 0 ORDER BY id LIMIT 5")]
+    lines.append("📝 待辦：" + "、".join(t[:20] for t in todos) if todos
+                 else "📝 沒有未完成待辦")
+    if weather is None:
+        try:
+            weather = json.loads((st.DATA / "weather_state.json").read_text("utf-8"))
+        except (OSError, ValueError):
+            weather = {}
+    fresh = {k: v["value"] for k, v in weather.items()
+             if time.time() - v.get("timestamp", 0) < 600}
+    if fresh:
+        lines.append("🌡️ M2 站點現在 " + "、".join(
+            f"{n} {fresh[k]:.{dp}f}{u}" for k, n, u, dp in
+            (("temperature", "溫度", "°C", 1), ("humidity", "濕度", "%", 0),
+             ("co2", "CO₂", " ppm", 0)) if k in fresh) + "（M2 實際位置未確認）")
+    if forecast_text is None:
+        try:
+            import forecast
+            forecast_text = forecast.summary(0)
+        except Exception:
+            forecast_text = ""
+    if forecast_text:
+        lines.append("🌦️ " + forecast_text)
+    y = score(collect(now - timedelta(days=1)))
+    if y:
+        lines.append(f"🎯 昨天專注分數 {y[0]}/100")
+    return "\n".join(lines)
+
+
 def due(now_dt, at, last_day):
     """True once per day at/after at ("HH:MM"); last_day = 'YYYY-MM-DD' sent."""
     h, m = map(int, at.split(":"))

@@ -61,6 +61,7 @@ DISK_HIGH = int(os.getenv("PC_DISK_HIGH", 90))           # C: % for a reminder
 DISK_COOLDOWN = 86400
 OLD_DAYS = 30
 SUMMARY_AT = os.getenv("PC_SUMMARY_AT", "22:00")         # "" = no daily summary
+MORNING_AT = os.getenv("PC_MORNING_AT", "08:00")         # "" = no morning briefing
 BIG_FILE = 200 * 2**20
 MEM_COOLDOWN = 3600
 # shell / input / this project: never suggested for closing
@@ -589,6 +590,11 @@ def run(stop):
             if agent.disk_alert(s["disk"], now) and                     summary.kv_get("disk_alert_day") != today:   # survives restarts
                 summary.kv_set("disk_alert_day", today)
                 events.append(("pc_disk", fmt_disk(disk_scan(now))))
+            if beat and MORNING_AT and summary.due(
+                    datetime.now(), MORNING_AT, summary.kv_get("morning_day")) \
+                    and datetime.now().hour < 12:          # not at 3 pm after a late start
+                summary.kv_set("morning_day", datetime.now().strftime("%Y-%m-%d"))
+                events.append(("pc_morning", summary.morning()))
             if beat and SUMMARY_AT and summary.due(datetime.now(), SUMMARY_AT,
                                                    summary.last_sent()):
                 events.append(("pc_summary", summary.text()))
@@ -636,6 +642,8 @@ def execute(action, value):
         return health.report()
     if action == "calendar":
         return calendar_ics.agenda(calendar_ics.load(force=True))
+    if action == "morning":
+        return summary.morning()
     if action == "weekly":
         return summary.week_text()
     if action == "summary":
@@ -720,6 +728,11 @@ def register_pc(bot):
                       description="smartlife.db 每日備份狀態（保留 7 天）與還原方式")
     async def backup_status(i: discord.Interaction):
         await send(i, "backup_status")
+
+    @bot.tree.command(name="morning",
+                      description="早安簡報：今天行程、待辦、M2、天氣預報、昨天專注分數（每天 08:00 自動）")
+    async def morning_cmd(i: discord.Interaction):
+        await send(i, "morning")
 
     @bot.tree.command(name="weekly_summary",
                       description="近 7 天總結（每週日 22:00 也會自動送出）")
