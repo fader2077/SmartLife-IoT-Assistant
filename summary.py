@@ -47,6 +47,23 @@ def focus_minutes(cmds, now):
     return n, total / 60
 
 
+def distractions(day_key):
+    """[(category, seconds)] for one 'YYYY-MM-DD', biggest first."""
+    with st.database() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS pc_distract "
+                   "(day TEXT, word TEXT, seconds REAL, PRIMARY KEY (day, word))")
+        return [(r["word"], r["seconds"]) for r in db.execute(
+            "SELECT word, seconds FROM pc_distract WHERE day = ? "
+            "ORDER BY seconds DESC", (day_key,))]
+
+
+def fmt_distract(rows):
+    total = sum(s for _, s in rows)
+    t = (lambda x: f"{x / 60:.0f} 分") if total >= 60 else (lambda x: f"{x:.0f} 秒")
+    return (f"📵 分心網站／程式 {t(total)}（" +
+            "、".join(f"{w} {t(s)}" for w, s in rows[:4]) + "）")
+
+
 def collect(day=None, now=None):
     now = now or time.time()
     t0, t1 = day_bounds(day)
@@ -67,6 +84,8 @@ def collect(day=None, now=None):
         out["apps"] = [(r["app"], r["seconds"]) for r in db.execute(
             "SELECT app, seconds FROM pc_usage WHERE day = ? "
             "ORDER BY seconds DESC", (day_key,))]
+    out["distract"] = distractions(day_key)
+    with st.database() as db:
         scores = [r[0] for r in db.execute(
             "SELECT json_extract(body, '$.score') FROM timer_events "
             "WHERE source = 'pose' AND json_extract(body, '$.kind') = 'pose_score' "
@@ -96,6 +115,8 @@ def fmt(d):
         top = "、".join(f"{a.removesuffix('.exe')} {s / 60:.0f} 分"
                        for a, s in d["apps"][:3])
         lines.append(f"🖥️ 使用電腦 {total:.1f} 小時（{top}）")
+    if d.get("distract"):
+        lines.append(fmt_distract(d["distract"]))
     if d["posture"]:
         avg, k = d["posture"]
         lines.append(f"🧍 姿勢平均 {avg:.0f} 分（{k} 筆，約 {k / 2:.0f} 分鐘監測）")
@@ -157,6 +178,12 @@ def fmt_week(days):
                        sorted(apps.items(), key=lambda x: -x[1])[:3])
         lines.append(f"🖥️ 電腦 {sum(hours):.1f} 小時（平均每天 {sum(hours) / 7:.1f}，"
                      f"最多 {days[best]['date']} {hours[best]:.1f} 小時）；最常用：{top}")
+    dist = {}
+    for d in days:
+        for w, s in d.get("distract", []):
+            dist[w] = dist.get(w, 0) + s
+    if dist:
+        lines.append(fmt_distract(sorted(dist.items(), key=lambda x: -x[1])))
     scored = [d["posture"] for d in days if d["posture"]]
     if scored:
         k = sum(c for _, c in scored)

@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 04:55
+最後更新：2026-11-26 05:13
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -24,11 +24,20 @@
 - [x] （04:23 完成）/health 一鍵總體檢：14 個服務狀態（supervisor）、IoTtalk 伺服器與各裝置 ping 往返、M2 新鮮度、磁碟、最近備份、目前告警 → 一則訊息（Demo 用）。
 - [x] （04:38 完成）番茄鐘循環 /pomodoro rounds：讀書 → 休息 → 讀書… 自動接續 N 輪（第 4 輪後長休息），可 /stop 中斷；沿用 SmartTimer 與情境。
 - [x] （04:55 完成，未安裝）開機自動啟動：tools\autostart.py install／remove（使用者「啟動」資料夾捷徑，不需系統管理員），登入後自動執行 start_all.py。預設不安裝，由使用者決定。
-- [ ] 分心網站時間統計：前景視窗符合分心關鍵字時，只記「類別」分鐘數（youtube、bilibili…，不存標題），每日／每週總結與 /pc_usage 顯示。
+- [x] （05:13 完成）分心網站時間統計：前景視窗符合分心關鍵字時，只記「類別」分鐘數（youtube、bilibili…，不存標題），每日／每週總結與 /pc_usage 顯示。
 - [ ] 桌寵顯示計時暫停與番茄鐘第幾輪（從 /api/state）。
 - [ ] 每日專注分數：專注分鐘、分心分鐘、離開次數、姿勢平均 → 0–100 分與一句建議，附在每日總結。
+- [ ] **（優先）IoTtalk 每天 05:00 重置後自動重新綁定**：已抓到 classgui 的 API（connection_with_p_id_p_pwd → reload_data 取得各方塊 do_id → get_device_list → bind_device → restart_project）。watchdog 偵測到全部裝置 ping 失敗時，用 .env 的專案密碼自動綁回；Bulb 網頁仍需重新整理。
 
-## 2026-11-26 04:55 開機自動啟動工具（最新）
+## 2026-11-26 05:13 分心網站時間統計＋05:00 IoTtalk 重置（最新）
+
+- PCAgent 記錄前景視窗符合分心關鍵字的時間，只存「類別」（youtube、bilibili…）到 `pc_distract`（沒有標題欄位）。`/pc_usage`、每日總結、每週總結都會顯示「📵 分心網站／程式 X 分（youtube N 分…）」；不到 1 分鐘顯示秒數。
+- 測試：test_pc、test_summary PASS。真實：開一個標題含「YouTube」的測試視窗 25 秒（模擬活動）→ pc_distract 記到 youtube 25 秒，資料庫沒有標題；`/pc_usage` 經 IoTtalk 回到 Discord PASS。
+- **05:00 class.iottalk.tw 又重置了**（05:00:02 Internal Server Error，跟昨天同一時間）→ 綁定全部遺失。今晚的健康檢查 ping 在約 3 分鐘內就發出 5 台裝置的告警（昨天花了 18 小時才發現）。已用 GUI 重新綁定 16 個裝置，Bulb 網頁重新整理後是 **9163.Bulb**；M2 恢復、命令往返恢復 PASS。
+- 修正：watchdog 的 `delivered()` 把 PCAgent 自己的通知錨點列（建立時就是 processed）當成「裝置收到命令」，造成一次誤報「✅ 已恢復：PCAgent」。現在排除 notice 列（test_watchdog 新增檢查）。
+- 這次也抓到 classgui 綁定用的 HTTP API，下一項把重新綁定自動化。
+
+## 2026-11-26 04:55 開機自動啟動工具
 
 - `tools\autostart.py install｜remove｜status`：在使用者「啟動」資料夾放 SmartLife.vbs（不需系統管理員），登入時隱藏執行 `py -u start_all.py`，輸出寫 `logs\autostart.log`。**目前沒有安裝**，要用請執行 `py tools\autostart.py install`。
 - start_all.py 新增防重複：已有監控在跑時，第二個直接結束（「已經有 start_all.py 監控在執行」）。`stop` 改用同一個找監控的函式。

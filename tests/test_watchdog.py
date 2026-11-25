@@ -55,6 +55,9 @@ with st.database() as db:
                (now - st.COMMAND_TTL - 5, pid))
 assert not wd.delivered("pose")              # expired is not "recovered"
 with st.database() as db:
+    st.anchor(db, 1, "pose")                 # device notice anchor: not a delivery
+assert not wd.delivered("pose")
+with st.database() as db:
     db.execute("UPDATE timer_commands SET processed = 1 WHERE id = ?", (pid,))
 assert wd.delivered("pose")
 

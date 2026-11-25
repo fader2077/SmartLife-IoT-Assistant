@@ -57,6 +57,10 @@ with st.database() as db:
     db.execute("INSERT INTO todos (owner, title, done, created_at) VALUES ('1', '期末報告', 0, 0)")
     db.execute("INSERT INTO todos (owner, title, done, created_at, completed_at) "
                "VALUES ('1', '買牛奶', 1, 0, ?)", (t0 + 10,))
+    db.execute("CREATE TABLE IF NOT EXISTS pc_distract (day TEXT, word TEXT, seconds REAL, "
+               "PRIMARY KEY (day, word))")
+    db.execute("INSERT INTO pc_distract VALUES ('2026-11-26', 'youtube', 1200)")
+    db.execute("INSERT INTO pc_distract VALUES ('2026-11-26', 'bilibili', 600)")
 c = summary.collect(day, now=t0 + 86000)
 assert c["focus"] == (1, 20.0) and c["posture"] == (85.0, 2), c
 assert c["weather"]["co2"] == (410, 520) and c["done_today"] == 1
@@ -64,6 +68,7 @@ t = summary.fmt(c)
 assert "📊 11/26 每日總結" in t and "專注 1 次，共 20 分鐘" in t
 assert "使用電腦 2.5 小時（Code 120 分、chrome 30 分）" in t
 assert "姿勢平均 85 分" in t and "CO₂ 410–520 ppm" in t and "M2 實際位置未確認" in t
+assert "📵 分心網站／程式 30 分（youtube 20 分、bilibili 10 分）" in t, t
 assert "今天完成 1 項待辦；還有 1 項：期末報告" in t and "告警" not in t
 assert "明天" not in t
 c["tomorrow"] = [["明天", "09:00", "期末 Demo"], ["明天", "整天", "校慶"]]
@@ -79,7 +84,10 @@ w = summary.fmt_week(wk)
 assert w.startswith("🗓️ 週總結 11/20–11/26"), w
 assert "專注 1 次，共 20 分鐘" in w and "電腦 2.5 小時" in w and "最多 11/26 2.5 小時" in w
 assert "Code 2.0 小時" in w and "姿勢平均 85 分（1 天有監測）" in w
+assert "📵 分心網站／程式 30 分（youtube 20 分、bilibili 10 分）" in w
 assert "CO₂ 410–999 ppm" in w and "這週完成 1 項待辦；目前還有 1 項" in w
 assert "這週沒有專注計時" in summary.fmt_week(summary.collect_week(datetime(2026, 1, 10)))
+
+assert summary.fmt_distract([("youtube", 25)]) == "📵 分心網站／程式 25 秒（youtube 25 秒）"
 
 print("test_summary: PASS")

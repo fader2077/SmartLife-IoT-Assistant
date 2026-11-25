@@ -91,8 +91,11 @@ def delivered(target):
     """True once the newest command for target was claimed by its device.
     A command that merely expired (TTL) is not a recovery."""
     with st.database() as db:
+        # "notice" rows are device-initiated anchors (born processed), not
+        # commands the device received, so they prove nothing
         r = db.execute("SELECT processed FROM timer_commands "
-                       "WHERE json_extract(body, '$.target') IS ? "
+                       "WHERE json_extract(body, '$.target') IS ? AND "
+                       "json_extract(body, '$.action') IS NOT 'notice' "
                        "ORDER BY created DESC LIMIT 1", (target,)).fetchone()
     return bool(r and r["processed"])
 

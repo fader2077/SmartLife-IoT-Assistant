@@ -234,3 +234,9 @@
 
 - `tools/autostart.py` (Startup-folder .vbs, hidden, logs to `logs/autostart.log`; not installed by default).
 - `start_all.other_supervisors()` (excludes this process and all ancestors); a second supervisor exits immediately; `stop` uses it.
+
+## 2026-11-26 — distraction time, 05:00 reset, delivered() fix
+
+- PCAgent logs per-category distraction seconds (`pc_distract`, no titles); shown in `/pc_usage` and the daily / weekly summaries.
+- class.iottalk.tw reset again at 05:00 (bindings lost); the health ping alerted within ~3 min. Rebound in the GUI (Bulb now `9163.Bulb`).
+- `watchdog.delivered()` ignores device `notice` anchor rows (they caused a false "recovered").

@@ -471,6 +471,14 @@ def log_usage(db, s, seconds):
     db.execute("INSERT INTO pc_usage VALUES (?, ?, ?) ON CONFLICT(day, app) "
                "DO UPDATE SET seconds = seconds + excluded.seconds",
                (datetime.now().strftime("%Y-%m-%d"), s["app"], seconds))
+    # distraction time per keyword category only (the title is never stored)
+    word = distracting(s["app"], s.get("title", ""))
+    if word:
+        db.execute("CREATE TABLE IF NOT EXISTS pc_distract "
+                   "(day TEXT, word TEXT, seconds REAL, PRIMARY KEY (day, word))")
+        db.execute("INSERT INTO pc_distract VALUES (?, ?, ?) ON CONFLICT(day, word) "
+                   "DO UPDATE SET seconds = seconds + excluded.seconds",
+                   (datetime.now().strftime("%Y-%m-%d"), word, seconds))
 
 
 def week_usage(today=None):
@@ -504,7 +512,9 @@ def usage_today(limit=5):
     total = sum(r["seconds"] for r in rows)
     top = "、".join(f"{r['app'].removesuffix('.exe')} {r['seconds'] / 60:.0f} 分"
                    for r in rows[:limit])
-    return f"🖥️ 今天使用電腦 {total / 3600:.1f} 小時；最多：{top}。"
+    d = summary.distractions(datetime.now().strftime("%Y-%m-%d"))
+    return (f"🖥️ 今天使用電腦 {total / 3600:.1f} 小時；最多：{top}。" +
+            (summary.fmt_distract(d) + "。" if d else ""))
 
 
 # ---------- DA side ----------

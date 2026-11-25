@@ -101,8 +101,13 @@ with st.database() as db:
     pc.log_usage(db, s(app="chrome.exe"), 300)
     pc.log_usage(db, s(app="chrome.exe", idle=pc.AWAY), 999)
     pc.log_usage(db, s(app="chrome.exe", locked=True), 999)
+    pc.log_usage(db, s(app="chrome.exe", title="lofi - YouTube - Google Chrome"), 120)
+    pc.log_usage(db, s(app="chrome.exe", title="secret plan - YouTube", idle=pc.AWAY), 999)
+    cols = [r[1] for r in db.execute("PRAGMA table_info(pc_distract)")]
+    assert cols == ["day", "word", "seconds"]                     # no title column
 u = pc.usage_today()
-assert "Code 20 分" in u and "chrome 5 分" in u and "0.4 小時" in u, u
+assert "📵 分心網站／程式 2 分（youtube 2 分）" in u, u
+assert "Code 20 分" in u and "chrome 7 分" in u and "0.5 小時" in u, u
 
 # 7-day usage for the Dashboard chart: oldest first, empty days are zero
 from datetime import datetime as _dt
