@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 04:38
+最後更新：2026-11-26 04:55
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -23,9 +23,16 @@
 - [x] （04:10 完成）Dashboard 今明行程卡片（PCAgent 心跳帶 agenda）＋每日總結附上明天行程。
 - [x] （04:23 完成）/health 一鍵總體檢：14 個服務狀態（supervisor）、IoTtalk 伺服器與各裝置 ping 往返、M2 新鮮度、磁碟、最近備份、目前告警 → 一則訊息（Demo 用）。
 - [x] （04:38 完成）番茄鐘循環 /pomodoro rounds：讀書 → 休息 → 讀書… 自動接續 N 輪（第 4 輪後長休息），可 /stop 中斷；沿用 SmartTimer 與情境。
-- [ ] 開機自動啟動：tools\autostart.py install／remove（使用者「啟動」資料夾捷徑，不需系統管理員），登入後自動執行 start_all.py。預設不安裝，由使用者決定。
+- [x] （04:55 完成，未安裝）開機自動啟動：tools\autostart.py install／remove（使用者「啟動」資料夾捷徑，不需系統管理員），登入後自動執行 start_all.py。預設不安裝，由使用者決定。
 
-## 2026-11-26 04:38 番茄鐘循環＋安靜時段（最新）
+## 2026-11-26 04:55 開機自動啟動工具（最新）
+
+- `tools\autostart.py install｜remove｜status`：在使用者「啟動」資料夾放 SmartLife.vbs（不需系統管理員），登入時隱藏執行 `py -u start_all.py`，輸出寫 `logs\autostart.log`。**目前沒有安裝**，要用請執行 `py tools\autostart.py install`。
+- start_all.py 新增防重複：已有監控在跑時，第二個直接結束（「已經有 start_all.py 監控在執行」）。`stop` 改用同一個找監控的函式。
+- 修正過程中發現：.vbs 的 cmd.exe 命令列也含有 start_all.py，第一版會把自己的祖先程序當成「另一個監控」而拒絕啟動；改成排除自己所有祖先程序。另外 supervisor.out.log 被手動啟動的監控佔用時無法附加，所以 .vbs 改寫 autostart.log。
+- 測試：tests\test_autostart.py PASS（加入 CI；用暫存資料夾，不碰真正的啟動資料夾）。真實測試 PASS：沒有監控時執行 .vbs → 監控啟動並接管 15 個服務；再執行一次 → 拒絕，監控仍只有 1 個；真正的啟動資料夾 install → status → remove 都正常（最後是未安裝）；`start_all.py stop` → 全停、監控 0 個 → 重新啟動 → 全部 running、監控 1 個。重新開機實測 NOT_RUN。
+
+## 2026-11-26 04:38 番茄鐘循環＋安靜時段
 
 - `/pomodoro rounds minutes short_break long_break demo_seconds`（Dashboard API intent `pomodoro` 也可）：專注 → 短休息 → 專注 …，每 4 輪或最後一輪長休息；每一步都是一般 SmartTimer 命令（經 IoTtalk），由 SmartTimer 經 IoTtalk 回報的 study_done／break_done 事件推進。狀態存在 SQLite kv（bot 重啟可接續）。/stop 會取消（SmartTimer 停止事件新增 kind="stopped"）。每則到期訊息附「🍅 番茄鐘 第 k/n 輪…」。
 - 新增安靜時段 `QUIET_HOURS`（預設 23-7）：情境與 Dashboard 回覆在這段時間不經喇叭說話，文字照常送 Discord。使用者自己對麥克風說的指令仍會語音回覆。

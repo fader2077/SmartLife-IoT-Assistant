@@ -147,6 +147,33 @@ def supervise(names):
                 notify(msg)
 
 
+def other_supervisors():
+    """Other running `start_all.py` supervisors (not status/stop calls, not
+    this process or its ancestors)."""
+    # this process and every ancestor (py.exe launcher, the cmd.exe of the
+    # logon .vbs whose command line also names start_all.py) are not "others"
+    mine = {os.getpid()} | {q.pid for q in psutil.Process().parents()}
+    out = []
+    for p in psutil.process_iter(["cmdline"]):
+        try:
+            args = p.info["cmdline"] or []
+            if p.pid not in mine and "start_all.py" in args and \
+                    "stop" not in args and "status" not in args:
+                out.append(p)
+        except (psutil.Error, TypeError):
+            pass
+    # a py.exe launcher and its python.exe child are one supervisor
+    pids = {p.pid for p in out}
+    return [p for p in out if _ppid(p) not in pids]
+
+
+def _ppid(p):
+    try:
+        return p.ppid()
+    except psutil.Error:
+        return None
+
+
 def main(argv):
     skip = set()
     if "--skip" in argv:
@@ -162,21 +189,22 @@ def main(argv):
             print(f"{n:16} {'running ' + str(pids) if pids else 'stopped'}")
     elif "stop" in argv:
         # stop the supervisor first, or it would restart what we stop
-        me = os.getpid()
-        for p in psutil.process_iter(["cmdline"]):
-            try:
-                if p.pid != me and p.pid != os.getppid() and \
-                        "start_all.py" in (p.info["cmdline"] or []) and \
-                        "stop" not in p.info["cmdline"] and \
-                        "status" not in p.info["cmdline"]:
-                    p.kill()
-            except (psutil.Error, TypeError):
-                pass
+        for p in other_supervisors():
+            for q in [p] + p.children(recursive=False):
+                try:
+                    if "start_all.py" in (q.cmdline() or []):
+                        q.kill()
+                except psutil.Error:
+                    pass
         for n in names:
             for p in running(n, snap):
                 p.kill()
             print(f"[{n}] stopped")
     else:
+        # autostart at logon + a manual start must not supervise twice
+        if other_supervisors():
+            print("已經有 start_all.py 監控在執行，這次不再啟動。")
+            return
         supervise(names)
 
 

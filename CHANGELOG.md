@@ -229,3 +229,8 @@
 
 - `scenes.pomodoro_start` / `pomodoro_step` driven by SmartTimer `study_done` / `break_done` / new `stopped` events; state in kv. `/pomodoro`, Dashboard intent `pomodoro`.
 - `scenes.quiet()` / `QUIET_HOURS` (23-7): scene speech and the Dashboard spoken echo are skipped at night (the Dashboard echo previously always spoke, including during automated tests).
+
+## 2026-11-26 — logon autostart, single supervisor
+
+- `tools/autostart.py` (Startup-folder .vbs, hidden, logs to `logs/autostart.log`; not installed by default).
+- `start_all.other_supervisors()` (excludes this process and all ancestors); a second supervisor exits immediately; `stop` uses it.
