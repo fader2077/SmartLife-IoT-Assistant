@@ -265,3 +265,7 @@
 ## 2026-11-26 — grouped alerts, alert state across restarts
 
 - `watchdog.messages()` merges >= 3 simultaneous data-path alerts (and recoveries) into one Discord line. Announced alerts persist in kv `watchdog_active` so a restarted bot still sends "recovered".
+
+## 2026-11-26 — command queue round-robin
+
+- `next_command()` now round-robins unacknowledged commands (`timer_commands.last_sent`, migrated in `init_db`), so an offline device no longer blocks every other device's commands until COMMAND_TTL.

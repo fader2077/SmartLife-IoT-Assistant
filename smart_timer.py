@@ -124,6 +124,9 @@ def init_db():
                        "ADD COLUMN source TEXT DEFAULT 'timer'")
         if "last_sent" not in cols:   # round-robin resend in next_event
             db.execute("ALTER TABLE timer_events ADD COLUMN last_sent REAL")
+        ccols = [r[1] for r in db.execute("PRAGMA table_info(timer_commands)")]
+        if "last_sent" not in ccols:  # round-robin resend in next_command
+            db.execute("ALTER TABLE timer_commands ADD COLUMN last_sent REAL")
         # Migration: PAUSED state (remaining seconds; due parked far away)
         jcols = [r[1] for r in db.execute("PRAGMA table_info(timer_jobs)")]
         if "paused_left" not in jcols:
@@ -201,13 +204,22 @@ def submit(action, channel, seconds=0, due=0, label="", target="timer",
 
 
 def next_command():
+    """Command for the TimerBridge IDF. Round-robin over unacknowledged ones
+    (never-sent first, then least recently sent), like next_event: a device
+    that is offline must not hold every other device's commands back until
+    COMMAND_TTL (seen 2026-11-26: three DAs down made a fourth look dead)."""
+    now = time.time()
     with database() as db:
+        db.execute("BEGIN IMMEDIATE")
         row = db.execute("""
-            SELECT body FROM timer_commands
+            SELECT id, body FROM timer_commands
             WHERE acknowledged = 0
             AND created > ?
-            ORDER BY rowid LIMIT 1
-        """, (time.time() - COMMAND_TTL,)).fetchone()
+            ORDER BY last_sent IS NOT NULL, last_sent, rowid LIMIT 1
+        """, (now - COMMAND_TTL,)).fetchone()
+        if row:
+            db.execute("UPDATE timer_commands SET last_sent = ? WHERE id = ?",
+                       (now, row["id"]))
 
     return row["body"] if row else None
 

@@ -153,4 +153,18 @@ assert "沒有暫停中" in roundtrip("resume")[0]["text"]
 roundtrip("stop")
 assert "沒有計時器可以暫停" in roundtrip("pause")[0]["text"]
 
+# command queue round-robin: an unclaimed command (device offline) must not
+# block the others; each pending one gets its turn
+a1 = st.submit("play", 123, target="music")         # music DA "offline"
+a2 = st.submit("status", 123, target="pc")
+a3 = st.submit("ping", 123, target="voice")
+order = [json.loads(st.next_command())["id"] for _ in range(4)]
+assert order == [a1, a2, a3, a1], order
+with st.database() as db:
+    db.execute("UPDATE timer_commands SET acknowledged = 1 WHERE id IN (?, ?)", (a2, a3))
+assert json.loads(st.next_command())["id"] == a1
+with st.database() as db:
+    db.execute("UPDATE timer_commands SET acknowledged = 1 WHERE id = ?", (a1,))
+assert st.next_command() is None
+
 print("PASS test_smart_timer")

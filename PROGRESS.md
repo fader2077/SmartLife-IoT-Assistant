@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 07:11
+最後更新：2026-11-26 07:27
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -53,9 +53,15 @@
 - [x] （06:44 完成）日誌輪替：logs\ 已 28 MB（weatherreceiver.log 14 MB、dashboard.log 5 MB）。start_all 啟動服務時，超過 5 MB 的日誌改名為 .1（保留 2 份）；Dashboard 關掉每 2 秒一筆的 HTTP 存取紀錄（只留警告）。
 - [x] （07:11 完成）告警合併：同一輪 watchdog 有 3 個以上新告警（例如 05:00 伺服器重置時 5 台裝置同時不通）→ 合成一則「⚠️ N 個資料路徑同時中斷…」，恢復時也合成一則，避免 Discord 洗版。
 - [ ] 早安簡報（`PC_MORNING_AT` 預設 08:00）：今天行程、未完成待辦、M2 現況、天氣預報（forecast.py）、昨天專注分數 → 經 IoTtalk 一則訊息；/morning 隨時查。
-- [ ] **（優先）命令佇列塞車**：TimerBridge IDF 只推「最舊的未確認命令」，某台裝置離線時它的命令會擋住其他裝置的命令，直到 120 秒逾時（實測：只停 3 台，VoiceAssistant 也被判定不通）。改成跟事件佇列一樣輪流推送（last_sent）。
+- [x] （07:27 完成）**命令佇列塞車**：TimerBridge IDF 只推「最舊的未確認命令」，某台裝置離線時它的命令會擋住其他裝置的命令，直到 120 秒逾時（實測：只停 3 台，VoiceAssistant 也被判定不通）。改成跟事件佇列一樣輪流推送（last_sent）。
 
-## 2026-11-26 07:11 告警合併＋告警狀態跨重啟（最新）
+## 2026-11-26 07:27 修正命令佇列塞車（最新）
+
+- `smart_timer.next_command()`（TimerBridge IDF）原本永遠推「最舊的未確認命令」：某台裝置離線時，它的命令會擋住所有裝置的命令，直到 120 秒逾時。改成和事件佇列一樣輪流推送（`timer_commands.last_sent`，啟動時自動遷移）：沒送過的先送，再依上次送出時間輪流。
+- 測試：test_smart_timer 新增輪流順序與確認後移除的檢查；test_music、test_split_host、test_gps、test_pose、test_watchdog、test_dashboard 等全部 PASS。
+- 真實 E2E PASS：全部重啟（遷移）後只停 MusicPlayer，先排一個音樂命令、再排一個 PCAgent ping → PCAgent 1.5 秒就回應，音樂命令維持未確認（裝置確實離線）。修正前最壞要等 120 秒。
+
+## 2026-11-26 07:11 告警合併＋告警狀態跨重啟
 
 - `watchdog.messages()`：同一輪有 3 個以上資料路徑（M2、各裝置命令）同時中斷 → 一則「⚠️ N 個資料路徑同時中斷（…）。多半是 IoTtalk 伺服器重置…」；同時恢復也合成一則。CO₂、網路告警維持單獨訊息。
 - 修正：bot 重啟後會忘記已發過的告警，所以「已恢復」永遠不會出現。現在已發出的告警存在 SQLite kv（`watchdog_active`），重啟後接續。
