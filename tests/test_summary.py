@@ -1,0 +1,69 @@
+"""Offline daily-summary test (temp DB, synthetic rows).
+Run: py tests\\test_summary.py
+"""
+import sys
+import json
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import smart_timer as st
+
+tmp = Path(tempfile.mkdtemp())
+st.DB, st.DATA = tmp / "test.db", tmp
+st.init_db()
+import summary
+
+# focus time: a study cut short by stop counts only until the stop
+cmds = [(0, "study", 1500), (600, "stop", 0), (1000, "study", 1500),
+        (1000 + 1500, "break", 300)]
+assert summary.focus_minutes(cmds, 99999) == (2, 35.0)
+assert summary.focus_minutes([(0, "study", 1500)], 300) == (1, 5.0)  # still running
+
+# once a day at/after the configured time
+d = datetime(2026, 11, 26, 21, 59)
+assert not summary.due(d, "22:00", None)
+assert summary.due(d.replace(hour=22, minute=0), "22:00", None)
+assert not summary.due(d.replace(hour=23), "22:00", "2026-11-26")
+assert summary.last_sent() is None
+summary.mark_sent("2026-11-26")
+assert summary.last_sent() == "2026-11-26"
+
+# collect + format from real tables
+day = datetime(2026, 11, 26, 12)
+t0, _ = summary.day_bounds(day)
+with st.database() as db:
+    for i, (a, s, at) in enumerate([("study", 1500, 3600), ("stop", 0, 3600 + 1200)]):
+        db.execute("INSERT INTO timer_commands (id, body, channel, label, created, "
+                   "processed, acknowledged) VALUES (?, ?, '1', '', ?, 1, 1)",
+                   (f"c{i}", json.dumps({"target": "timer", "action": a, "seconds": s}),
+                    t0 + at))
+    db.execute("CREATE TABLE IF NOT EXISTS pc_usage (day TEXT, app TEXT, seconds REAL, "
+               "PRIMARY KEY (day, app))")
+    db.execute("INSERT INTO pc_usage VALUES ('2026-11-26', 'Code.exe', 7200)")
+    db.execute("INSERT INTO pc_usage VALUES ('2026-11-26', 'chrome.exe', 1800)")
+    for k, sc in enumerate((80, 90)):
+        db.execute("INSERT INTO timer_events (id, request_id, body, created, source) "
+                   "VALUES (?, 'r', ?, ?, 'pose')",
+                   (f"p{k}", json.dumps({"kind": "pose_score", "score": sc}), t0 + 100))
+    db.execute("CREATE TABLE IF NOT EXISTS weather_history (ts REAL, metric TEXT, value REAL)")
+    db.execute("INSERT INTO weather_history VALUES (?, 'co2', 410)", (t0 + 50,))
+    db.execute("INSERT INTO weather_history VALUES (?, 'co2', 520)", (t0 + 60,))
+    db.execute("INSERT INTO weather_history VALUES (?, 'co2', 999)", (t0 - 60,))  # yesterday
+    db.execute("INSERT INTO todos (owner, title, done, created_at) VALUES ('1', '期末報告', 0, 0)")
+    db.execute("INSERT INTO todos (owner, title, done, created_at, completed_at) "
+               "VALUES ('1', '買牛奶', 1, 0, ?)", (t0 + 10,))
+c = summary.collect(day, now=t0 + 86000)
+assert c["focus"] == (1, 20.0) and c["posture"] == (85.0, 2), c
+assert c["weather"]["co2"] == (410, 520) and c["done_today"] == 1
+t = summary.fmt(c)
+assert "📊 11/26 每日總結" in t and "專注 1 次，共 20 分鐘" in t
+assert "使用電腦 2.5 小時（Code 120 分、chrome 30 分）" in t
+assert "姿勢平均 85 分" in t and "CO₂ 410–520 ppm" in t and "M2 實際位置未確認" in t
+assert "今天完成 1 項待辦；還有 1 項：期末報告" in t and "告警" not in t
+
+empty = summary.fmt(summary.collect(datetime(2026, 1, 1)))
+assert "今天沒有專注計時" in empty and "使用電腦" not in empty
+
+print("test_summary: PASS")

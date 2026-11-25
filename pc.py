@@ -32,6 +32,7 @@ from datetime import datetime
 import psutil
 
 import smart_timer as st
+import summary
 
 SAMPLE = 5                                    # seconds between samples
 AWAY = int(os.getenv("PC_AWAY", 300))         # idle seconds = away
@@ -45,6 +46,7 @@ MEM_HOLD = 120
 DISK_HIGH = int(os.getenv("PC_DISK_HIGH", 90))           # C: % for a reminder
 DISK_COOLDOWN = 86400
 OLD_DAYS = 30
+SUMMARY_AT = os.getenv("PC_SUMMARY_AT", "22:00")         # "" = no daily summary
 BIG_FILE = 200 * 2**20
 MEM_COOLDOWN = 3600
 # shell / input / this project: never suggested for closing
@@ -451,14 +453,20 @@ def run(stop):
         try:
             now = time.time()
             s = sample()
+            beat = now - last_beat >= BEAT
             events = agent.step(s, now, studying())
             if agent.mem_alert(s["mem"], now):
                 events.append(("pc_memory", idle_report(now)[1]))
-            if agent.disk_alert(s["disk"], now):
+            today = datetime.now().strftime("%Y-%m-%d")
+            if agent.disk_alert(s["disk"], now) and                     summary.kv_get("disk_alert_day") != today:   # survives restarts
+                summary.kv_set("disk_alert_day", today)
                 events.append(("pc_disk", fmt_disk(disk_scan(now))))
+            if beat and SUMMARY_AT and summary.due(datetime.now(), SUMMARY_AT,
+                                                   summary.last_sent()):
+                events.append(("pc_summary", summary.text()))
+                summary.mark_sent(datetime.now().strftime("%Y-%m-%d"))
             with st.database() as db:
                 log_usage(db, s, SAMPLE)
-            beat = now - last_beat >= BEAT
             rows = None
             if beat:
                 last_beat = now
@@ -487,6 +495,8 @@ def execute(action, value):
     if action == "screen_off":
         screen_off()
         return "🌙 螢幕已關閉（動一下滑鼠即可喚醒）。"
+    if action == "summary":
+        return summary.text()
     if action == "disk":
         return fmt_disk(disk_scan())
     if action == "cleanup":
@@ -556,6 +566,11 @@ def register_pc(bot):
                       description="列出很久沒用、佔記憶體的程式（可考慮關閉）")
     async def pc_cleanup(i: discord.Interaction):
         await send(i, "cleanup")
+
+    @bot.tree.command(name="daily_summary",
+                      description="今日總結：專注、電腦使用、姿勢、M2、待辦（每天 22:00 也會自動送出）")
+    async def daily_summary(i: discord.Interaction):
+        await send(i, "summary")
 
     @bot.tree.command(name="pc_disk",
                       description="C 槽被什麼佔滿：資源回收筒、下載、快取（只列出，不刪除）")

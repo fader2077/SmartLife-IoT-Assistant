@@ -174,3 +174,7 @@
 ## 2026-11-26 — PCAgent disk report
 
 - `pc.disk_scan` / `fmt_disk`: Recycle Bin (SHQueryRecycleBinW), Downloads, Temp, pip / npm / Hugging Face caches, old big downloads. Report only; nothing is deleted. `/pc_disk`, Dashboard button, daily reminder when C: >= `PC_DISK_HIGH` (90 %).
+
+## 2026-11-26 — daily summary
+
+- New `summary.py` (focus minutes cut at the next timer command, app usage, posture average, M2 min/max, todos, stale alerts). PCAgent sends it daily at `PC_SUMMARY_AT` (22:00) via IoTtalk; `/daily_summary` and a Dashboard button on demand. Sent day and disk-alert day stored in a `kv` table so restarts do not resend.

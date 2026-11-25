@@ -1,0 +1,150 @@
+"""Daily summary (one Discord message per evening, sent by PCAgent via IoTtalk).
+
+Everything comes from the local SQLite that the devices already fill:
+  focus time  : SmartTimer study commands (ended early by the next timer
+                command: study / break / stop / sleep)
+  computer    : PCAgent pc_usage (active, unlocked time per app)
+  posture     : PoseMonitor pose_score heartbeats
+  environment : WeatherReceiver weather_history (M2 site, not your room)
+  todos       : open items
+  incidents   : watchdog stale alerts
+Days are local calendar days (Asia/Taipei on this PC).
+"""
+
+import json
+import time
+from datetime import datetime, timedelta
+
+import smart_timer as st
+
+TIMER_ACTIONS = ("study", "break", "stop", "sleep")
+
+
+def day_bounds(day=None):
+    d = (day or datetime.now()).replace(hour=0, minute=0, second=0,
+                                        microsecond=0)
+    return d.timestamp(), (d + timedelta(days=1)).timestamp()
+
+
+def focus_minutes(cmds, now):
+    """cmds = [(created, action, seconds)] sorted, acknowledged timer commands.
+    -> (sessions, minutes actually spent in study)."""
+    total, n = 0.0, 0
+    for i, (t, action, seconds) in enumerate(cmds):
+        if action != "study":
+            continue
+        n += 1
+        end = t + seconds
+        if i + 1 < len(cmds):
+            end = min(end, cmds[i + 1][0])
+        total += max(0.0, min(end, now) - t)
+    return n, total / 60
+
+
+def collect(day=None, now=None):
+    now = now or time.time()
+    t0, t1 = day_bounds(day)
+    out = {"date": datetime.fromtimestamp(t0).strftime("%m/%d")}
+    with st.database() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS pc_usage "
+                   "(day TEXT, app TEXT, seconds REAL, PRIMARY KEY (day, app))")
+        db.execute("CREATE TABLE IF NOT EXISTS weather_history "
+                   "(ts REAL, metric TEXT, value REAL)")
+        cmds = [(r["created"], r["a"], r["s"] or 0) for r in db.execute(
+            "SELECT created, json_extract(body, '$.action') a, "
+            "json_extract(body, '$.seconds') s FROM timer_commands "
+            "WHERE json_extract(body, '$.target') IS 'timer' AND acknowledged = 1 "
+            "AND created BETWEEN ? AND ? ORDER BY created", (t0, t1))
+            if r["a"] in TIMER_ACTIONS]
+        out["focus"] = focus_minutes(cmds, min(now, t1))
+        day_key = datetime.fromtimestamp(t0).strftime("%Y-%m-%d")
+        out["apps"] = [(r["app"], r["seconds"]) for r in db.execute(
+            "SELECT app, seconds FROM pc_usage WHERE day = ? "
+            "ORDER BY seconds DESC", (day_key,))]
+        scores = [r[0] for r in db.execute(
+            "SELECT json_extract(body, '$.score') FROM timer_events "
+            "WHERE source = 'pose' AND json_extract(body, '$.kind') = 'pose_score' "
+            "AND created BETWEEN ? AND ?", (t0, t1)) if r[0] is not None]
+        out["posture"] = (sum(scores) / len(scores), len(scores)) if scores else None
+        out["weather"] = {r["metric"]: (r["lo"], r["hi"]) for r in db.execute(
+            "SELECT metric, MIN(value) lo, MAX(value) hi FROM weather_history "
+            "WHERE ts BETWEEN ? AND ? GROUP BY metric", (t0, t1))}
+        out["todos"] = [r["title"] for r in db.execute(
+            "SELECT title FROM todos WHERE done = 0 ORDER BY id")]
+        out["done_today"] = db.execute(
+            "SELECT COUNT(*) FROM todos WHERE done = 1 AND completed_at "
+            "BETWEEN ? AND ?", (t0, t1)).fetchone()[0]
+        out["incidents"] = db.execute(
+            "SELECT COUNT(*) FROM timer_events WHERE source = 'watchdog' AND "
+            "json_extract(body, '$.kind') = 'stale' AND created BETWEEN ? AND ?",
+            (t0, t1)).fetchone()[0]
+    return out
+
+
+def fmt(d):
+    lines = [f"📊 {d['date']} 每日總結"]
+    n, m = d["focus"]
+    lines.append(f"📚 專注 {n} 次，共 {m:.0f} 分鐘" if n else "📚 今天沒有專注計時")
+    if d["apps"]:
+        total = sum(s for _, s in d["apps"]) / 3600
+        top = "、".join(f"{a.removesuffix('.exe')} {s / 60:.0f} 分"
+                       for a, s in d["apps"][:3])
+        lines.append(f"🖥️ 使用電腦 {total:.1f} 小時（{top}）")
+    if d["posture"]:
+        avg, k = d["posture"]
+        lines.append(f"🧍 姿勢平均 {avg:.0f} 分（{k} 筆，約 {k / 2:.0f} 分鐘監測）")
+    w = d["weather"]
+    if w:
+        parts = []
+        for key, name, unit, dp in (("temperature", "溫度", "°C", 1),
+                                    ("humidity", "濕度", "%", 0),
+                                    ("co2", "CO₂", " ppm", 0)):
+            if key in w:
+                lo, hi = w[key]
+                parts.append(f"{name} {lo:.{dp}f}–{hi:.{dp}f}{unit}")
+        lines.append("🌡️ M2 站點 " + "、".join(parts) + "（M2 實際位置未確認）")
+    todo = f"✅ 今天完成 {d['done_today']} 項待辦"
+    if d["todos"]:
+        todo += f"；還有 {len(d['todos'])} 項：" + "、".join(
+            t[:20] for t in d["todos"][:3]) + ("…" if len(d["todos"]) > 3 else "")
+    lines.append(todo)
+    if d["incidents"]:
+        lines.append(f"⚠️ 今天有 {d['incidents']} 次資料過期告警（詳見 Dashboard）")
+    return "\n".join(lines)
+
+
+def text(day=None):
+    return fmt(collect(day))
+
+
+def due(now_dt, at, last_day):
+    """True once per day at/after at ("HH:MM"); last_day = 'YYYY-MM-DD' sent."""
+    h, m = map(int, at.split(":"))
+    today = now_dt.strftime("%Y-%m-%d")
+    return last_day != today and (now_dt.hour, now_dt.minute) >= (h, m)
+
+
+def kv_get(k):
+    with st.database() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)")
+        r = db.execute("SELECT v FROM kv WHERE k = ?", (k,)).fetchone()
+    return r["v"] if r else None
+
+
+def kv_set(k, v):
+    with st.database() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)")
+        db.execute("INSERT OR REPLACE INTO kv VALUES (?, ?)", (k, v))
+
+
+def last_sent():
+    return kv_get("summary_day")
+
+
+def mark_sent(day):
+    kv_set("summary_day", day)
+
+
+if __name__ == "__main__":
+    print(text())
+    print(json.dumps(collect(), ensure_ascii=False, default=str)[:300])
