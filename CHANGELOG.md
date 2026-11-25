@@ -211,3 +211,8 @@
 ## 2026-11-26 — calendar reminders
 
 - New `calendar_ics.py` (minimal iCalendar reader with RRULE/EXDATE via dateutil). PCAgent reminds `CALENDAR_LEAD` s before each timed occurrence, once (`cal_sent` table); `/calendar` agenda. `CALENDAR_ICS` lives in `.env` only. Pinned python-dateutil.
+
+## 2026-11-26 — timer pause/resume, auto-pause when away
+
+- SmartTimer `pause` / `resume` (PAUSED state from the AGENTS.md spec): `timer_jobs.paused_left` column (migrated in `init_db`), paused job parked at `PAUSED_DUE`. `/pause`, `/resume`, Dashboard buttons, rule-based text intents, `/timer` shows paused time.
+- Scenes: PCAgent `pc_away` during study -> pause, `pc_back` -> resume (`PC_AUTO_PAUSE`, no speech). `pc.studying()` is false while paused; `Agent` reports back when the absence started during study. Summary focus minutes exclude paused time.

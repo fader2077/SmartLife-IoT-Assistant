@@ -24,6 +24,7 @@ active = {"study": False}   # music reactions only for study mode sessions
 FOCUS_TRACK = os.getenv("FOCUS_TRACK", "Moonlight")
 BREAK_TRACK = os.getenv("BREAK_TRACK", "Waltz_Op69")
 SLEEP_SCREEN_DELAY = os.getenv("SLEEP_SCREEN_DELAY", "30")
+AUTO_PAUSE = os.getenv("PC_AUTO_PAUSE", "1") == "1"   # away -> pause timer
 
 
 def submit(action, channel, **kw):
@@ -58,6 +59,9 @@ REACTIONS = {
     "sedentary": ([], "你已經坐很久了，站起來伸展一下。"),
     "posture_warning": ([], "注意坐姿，背打直。"),
     "fence_enter": ([], "歡迎回家。"),
+    # PCAgent: left the desk during study -> pause, back -> resume (no speech)
+    "pc_away": ([("pause", {})], None),
+    "pc_back": ([("resume", {})], None),
 }
 
 
@@ -70,13 +74,16 @@ async def on_event(event, row):
         return
     channel = int(row["channel"])
     actions, text = REACTIONS[kind]
+    if kind in ("pc_away", "pc_back") and not AUTO_PAUSE:
+        return
     if kind in ("study_done", "break_done") and not active["study"]:
         actions = []          # plain /study: speak only, do not start music
     if kind in ("break_done", "sleep"):
         active["study"] = False
     for action, kw in actions:
         await submit(action, channel, **kw)
-    await say(channel, text)
+    if text:
+        await say(channel, text)
     print("[Scene]", kind, flush=True)
 
 

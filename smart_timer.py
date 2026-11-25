@@ -124,6 +124,10 @@ def init_db():
                        "ADD COLUMN source TEXT DEFAULT 'timer'")
         if "last_sent" not in cols:   # round-robin resend in next_event
             db.execute("ALTER TABLE timer_events ADD COLUMN last_sent REAL")
+        # Migration: PAUSED state (remaining seconds; due parked far away)
+        jcols = [r[1] for r in db.execute("PRAGMA table_info(timer_jobs)")]
+        if "paused_left" not in jcols:
+            db.execute("ALTER TABLE timer_jobs ADD COLUMN paused_left REAL")
 
 
 init_db()
@@ -319,6 +323,9 @@ def _claim(db, data, target):
     return cmd
 
 
+PAUSED_DUE = 1e18          # due of a paused focus job: never fires
+
+
 def set_job(db, jid, rid, mode, due, repeat=0):
     db.execute("""
         INSERT OR REPLACE INTO timer_jobs
@@ -362,12 +369,44 @@ def receive_command(data):
             emit(db, rid, "計時已停止" if gone else "目前沒有計時器",
                  "white" if gone else None, True)
 
+        elif action == "pause":
+            job = db.execute("SELECT * FROM timer_jobs WHERE id = 'focus'"
+                             ).fetchone()
+            if not job:
+                emit(db, rid, "目前沒有計時器可以暫停", ack=True)
+            elif job["paused_left"] is not None:
+                emit(db, rid, "計時器已經是暫停狀態", ack=True)
+            else:
+                left = max(0, job["due"] - now)
+                db.execute("UPDATE timer_jobs SET paused_left = ?, due = ? "
+                           "WHERE id = 'focus'", (left, PAUSED_DUE))
+                m, s = divmod(math.ceil(left), 60)
+                emit(db, rid, f"⏸️ 計時已暫停，剩 {m:02d}:{s:02d}（/resume 繼續）",
+                     ack=True, kind="paused")
+
+        elif action == "resume":
+            job = db.execute("SELECT * FROM timer_jobs WHERE id = 'focus'"
+                             ).fetchone()
+            if not job or job["paused_left"] is None:
+                emit(db, rid, "目前沒有暫停中的計時器", ack=True)
+            else:
+                db.execute("UPDATE timer_jobs SET due = ?, paused_left = NULL "
+                           "WHERE id = 'focus'", (now + job["paused_left"],))
+                m, s = divmod(math.ceil(job["paused_left"]), 60)
+                name = "專注" if job["mode"] == "study" else "休息"
+                emit(db, rid, f"▶️ {name}計時繼續，剩 {m:02d}:{s:02d}",
+                     ack=True, kind="resumed")
+
         elif action == "timer":
             job = db.execute("""
                 SELECT * FROM timer_jobs WHERE id = 'focus'
             """).fetchone()
 
-            if job:
+            if job and job["paused_left"] is not None:
+                m, s = divmod(math.ceil(job["paused_left"]), 60)
+                emit(db, rid, f"計時暫停中：剩餘 {m:02d}:{s:02d}（/resume 繼續）",
+                     ack=True)
+            elif job:
                 remaining = max(0, math.ceil(job["due"] - now))
                 m, s = divmod(remaining, 60)
                 name = "專注" if job["mode"] == "study" else "休息"
@@ -655,6 +694,14 @@ def register_timer(bot, state, save_state):
     @bot.tree.command(name="timer", description="查看剩餘時間")
     async def timer(i: discord.Interaction):
         await send(i, "timer")
+
+    @bot.tree.command(name="pause", description="暫停專注或休息計時")
+    async def pause(i: discord.Interaction):
+        await send(i, "pause")
+
+    @bot.tree.command(name="resume", description="繼續暫停中的計時")
+    async def resume(i: discord.Interaction):
+        await send(i, "resume")
 
     @bot.tree.command(name="stop", description="停止專注或休息")
     async def stop(i: discord.Interaction):

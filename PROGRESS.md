@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 03:41
+最後更新：2026-11-26 03:58
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -19,10 +19,18 @@
 - [x] （03:13 完成）smartlife.db 每日自動備份（SQLite backup API，保留 7 份，存 backup\db\），/backup_status；資料庫損毀時可還原。
 - [x] （03:29 完成）每週總結：週日 22:00 送一週版（專注總時數、每日電腦使用、姿勢趨勢、M2 一週高低、完成待辦數）。
 - [x] （03:41 完成，等使用者填 .env）行事曆提醒：讀本機 .ics 或 .env 的 ICS 網址（Google 日曆私密網址），活動開始前 10 分鐘經 IoTtalk 提醒；網址不寫進程式或 GitHub。
-- [ ] SmartTimer 暫停／繼續（AGENTS.md 10.3 規格的 PAUSED 狀態，目前缺）：/pause、/resume，依 due_at 持久化剩餘時間；選配：PCAgent 偵測離開電腦時自動暫停、回來自動繼續（`PC_AUTO_PAUSE`）。
+- [x] （03:58 完成）SmartTimer 暫停／繼續（AGENTS.md 10.3 規格的 PAUSED 狀態，目前缺）：/pause、/resume，依 due_at 持久化剩餘時間；選配：PCAgent 偵測離開電腦時自動暫停、回來自動繼續（`PC_AUTO_PAUSE`）。
 - [ ] Dashboard 今明行程卡片（PCAgent 心跳帶 agenda）＋每日總結附上明天行程。
 
-## 2026-11-26 03:41 行事曆提醒（最新）
+## 2026-11-26 03:58 計時暫停／繼續＋離開電腦自動暫停（最新）
+
+- SmartTimer 補上 AGENTS.md 10.3 規格的 PAUSED 狀態：`timer_jobs.paused_left`（啟動時自動遷移），暫停時把剩餘秒數存起來、due 移到很遠（不會到期），繼續時 due = 現在 + 剩餘。重啟後狀態仍在。
+  - Discord `/pause`、`/resume`；Dashboard「暫停／繼續」按鈕，計時顯示「（暫停）」；語音／文字「暫停計時」「繼續讀書計時」（不影響「音樂暫停」）。`/timer` 會顯示暫停中剩餘時間。
+- 離開電腦自動暫停（`PC_AUTO_PAUSE=1` 預設開）：讀書中 PCAgent 偵測離開（閒置 `PC_AWAY` 秒或鎖定）→ 情境自動送 pause；回來 → 自動 resume。不說話。暫停中不算讀書，分心提醒也停。每日總結的專注時間扣掉暫停的部分。
+- 測試：test_smart_timer（暫停、重複暫停、暫停中不到期、繼續後剩餘正確、無計時可暫停）、test_summary、test_pc、test_assistant、test_dashboard（情境）全部 PASS。
+- 真實 E2E PASS（全部經 IoTtalk）：開始 15 分鐘讀書 → 停止操作（PC_AWAY 暫設 30 秒）→ 「⏸️ 計時已暫停，剩 14:09」→ 模擬回到座位 → 「▶️ 專注計時繼續，剩 14:09」→ 停止。半夜沒有人，在座／離開用 0 像素滑鼠移動模擬；過程中 Bulb 網頁會變藍再變白（虛擬燈泡）。
+
+## 2026-11-26 03:41 行事曆提醒
 
 - 新增 `calendar_ics.py`：讀 `.env` 的 `CALENDAR_ICS`（本機 .ics 路徑或 Google 日曆「iCal 格式私密網址」，可用 ; 分隔多個），每 15 分鐘更新。支援 TZID／UTC／浮動時間、整天活動、RRULE 週期活動（dateutil 展開）、EXDATE、摺行。網址屬於秘密，只放 .env，錯誤訊息不含網址。
 - PCAgent 每分鐘檢查：活動開始前 `CALENDAR_LEAD`（10 分鐘）經 IoTtalk 提醒「📅 N 分鐘後：活動（HH:MM）」，每個場次只提醒一次（cal_sent 表，重啟不重發）；整天活動不提醒。`/calendar` 列出今明兩天行程。

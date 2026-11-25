@@ -154,6 +154,8 @@
       <input id="min" type="number" min="1" max="180" value="25" aria-label="分鐘">
       <button class="primary" onclick="act({intent:'timer', action:'study', minutes: min.value})">讀書模式</button>
       <button onclick="act({intent:'timer', action:'break', minutes: 5})">休息 5 分</button>
+      <button onclick="act({intent:'timer', action:'pause'})">暫停</button>
+      <button onclick="act({intent:'timer', action:'resume'})">繼續</button>
       <button onclick="act({intent:'timer', action:'stop'})">停止</button>
     </div>
     <div class="row"><button onclick="act({intent:'sleep'})">睡前模式</button></div>
@@ -299,7 +301,7 @@ async function refresh() {
     $('alerts').innerHTML = al.map(a => `<div><b>資料過期</b>${esc(a)}</div>`).join('');
     if (s.avatar !== petState) { petState = s.avatar; petFrame = 0; }
     $('petState').textContent = al.length ? '需要注意' : (PET[petState] || PET.idle)[2];
-    $('say_bubble').textContent = al[0] || (s.timer ? `${s.timer.mode === 'study' ? '專注中' : '休息中'}，剩 ${fmt(s.timer.remaining)}`
+    $('say_bubble').textContent = al[0] || (s.timer ? `${s.timer.paused ? '計時暫停' : s.timer.mode === 'study' ? '專注中' : '休息中'}，剩 ${fmt(s.timer.remaining)}`
       : s.events[0] ? s.events[0].text : '今天想做什麼？');
     const b = s.bulb, c = b.color || [255,255,255], lv = b.brightness ?? 1;
     $('bulb').style.background = `rgb(${c.map(v => Math.round(v * lv)).join(',')})`;
@@ -308,7 +310,7 @@ async function refresh() {
     $('temp').textContent = fresh('temperature') ? w.temperature.value.toFixed(1) : '過期';
     $('wx').textContent = `濕度 ${fresh('humidity') ? w.humidity.value.toFixed(1) + '%' : '過期'}　` +
       `CO₂ ${fresh('co2') ? w.co2.value.toFixed(0) + ' ppm' : '過期'}　（超過 30 秒未更新即標示過期）`;
-    $('timer').textContent = s.timer ? `${s.timer.mode === 'study' ? '專注' : '休息'} ${fmt(s.timer.remaining)}` : '未計時';
+    $('timer').textContent = s.timer ? `${s.timer.mode === 'study' ? '專注' : '休息'} ${fmt(s.timer.remaining)}${s.timer.paused ? '（暫停）' : ''}` : '未計時';
     $('music').textContent = s.music || '尚無播放器回報';
     $('todos').innerHTML = s.todos.map(t => `<li><span class="tag">#${t.id}</span>${esc(t.title)}</li>`).join('') || '<li class="muted">沒有待辦</li>';
     const poseEv = s.events.find(e => e.source === 'pose');

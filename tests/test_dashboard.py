@@ -73,6 +73,13 @@ with st.database() as db:
 assert [(b["target"], b["action"]) for b in tail] == [
     ("music", "stop"), ("pose", "stop"), ("pc", "screen_off"), ("voice", "speak")], tail
 assert tail[2]["value"] == int(scenes.SLEEP_SCREEN_DELAY)
+# PCAgent away during study -> pause, back -> resume; no speech
+asyncio.run(scenes.on_event({"kind": "pc_away", "timestamp": time.time()}, {"channel": "42"}))
+asyncio.run(scenes.on_event({"kind": "pc_back", "timestamp": time.time()}, {"channel": "42"}))
+with st.database() as db:
+    tail = [json.loads(b) for (b,) in
+            db.execute("SELECT body FROM timer_commands ORDER BY rowid")][10:]
+assert [(b["target"], b["action"]) for b in tail] == [("timer", "pause"), ("timer", "resume")], tail
 # phone endpoints require the token
 dashboard.PHONE_TOKEN = "t0k"
 assert c.get("/phone").status_code == 403

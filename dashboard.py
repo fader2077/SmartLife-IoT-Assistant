@@ -48,7 +48,7 @@ def state():
                    "age": round(now - v.get("timestamp", 0))}
                for k, v in read_json("weather_state.json").items()}
     with st.database() as db:
-        job = db.execute("SELECT mode, due FROM timer_jobs "
+        job = db.execute("SELECT mode, due, paused_left FROM timer_jobs "
                          "WHERE id = 'focus'").fetchone()
         todos = [dict(r) for r in db.execute(
             "SELECT id, title FROM todos WHERE done = 0 ORDER BY id LIMIT 10")]
@@ -113,8 +113,9 @@ def state():
         "alerts": alerts,
         "bulb": read_json("bulb_state.json"),
         "weather": weather,
-        "timer": {"mode": job["mode"],
-                  "remaining": max(0, round(job["due"] - now))} if job else None,
+        "timer": {"mode": job["mode"], "paused": job["paused_left"] is not None,
+                  "remaining": round(job["paused_left"]) if job["paused_left"]
+                  is not None else max(0, round(job["due"] - now))} if job else None,
         "todos": todos,
         "music": json.loads(music["body"])["text"] if music else None,
         "pose_score": pose_trend[-1][1] if pose_trend and

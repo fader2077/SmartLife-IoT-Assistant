@@ -292,8 +292,9 @@ def distracting(app, title):
 
 def studying():
     with st.database() as db:
-        r = db.execute("SELECT mode FROM timer_jobs WHERE id = 'focus'").fetchone()
-    return bool(r and r["mode"] == "study")
+        r = db.execute("SELECT mode, paused_left FROM timer_jobs "
+                       "WHERE id = 'focus'").fetchone()
+    return bool(r and r["mode"] == "study" and r["paused_left"] is None)
 
 
 def rank_idle(apps, seen, now, min_idle=CLEANUP_IDLE, limit=8):
@@ -384,13 +385,15 @@ class Agent:
         idle = s["idle"] >= AWAY or s["locked"]
         if idle and self.away_since is None:
             self.away_since = now - (0 if s["locked"] else s["idle"])
+            self.away_study = study
             if study:
                 out.append(("pc_away", "💻 專注時間中，電腦已閒置／鎖定，"
                                        "看起來你離開座位了。"))
         elif not idle and self.away_since is not None:
             minutes = (now - self.away_since) / 60
             self.away_since = None
-            if study:
+            if study or getattr(self, "away_study", False):
+                self.away_study = False
                 out.append(("pc_back", f"💻 歡迎回來，離開約 {minutes:.0f} 分鐘。"))
 
         word = distracting(s["app"], s["title"]) if not idle else None

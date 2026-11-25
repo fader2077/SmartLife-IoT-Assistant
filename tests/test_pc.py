@@ -28,6 +28,13 @@ assert a.step(s(idle=pc.AWAY + 1), 1000, study=True)[0][0] == "pc_away"
 assert a.step(s(idle=pc.AWAY + 50), 1050, study=True) == []        # once
 back = a.step(s(), 1000 + 600, study=True)
 assert back[0][0] == "pc_back" and "分鐘" in back[0][1], back
+# auto-pause flow: away during study, timer paused meanwhile (study False
+# now), back is still reported so the scene can resume
+ap = pc.Agent()
+assert ap.step(s(idle=pc.AWAY + 1), 0, study=True)[0][0] == "pc_away"
+assert ap.step(s(), 600, study=False)[0][0] == "pc_back"
+assert ap.step(s(idle=pc.AWAY + 1), 700, study=False) == []
+assert ap.step(s(), 1300, study=False) == []
 b = pc.Agent()
 assert b.step(s(locked=True), 0, study=False) == [] and b.away_since == 0
 assert b.step(s(), 60, study=False) == []
@@ -111,6 +118,9 @@ assert not pc.studying()
 with st.database() as db:
     st.set_job(db, "focus", "r", "study", 9e9)
 assert pc.studying()
+with st.database() as db:
+    db.execute("UPDATE timer_jobs SET paused_left = 60 WHERE id = 'focus'")
+assert not pc.studying()                              # paused is not studying
 
 # real sensors on this PC (read-only; Windows only, CI runs Linux)
 assert pc.Agent().describe() == "PCAgent 尚未取得資料。"

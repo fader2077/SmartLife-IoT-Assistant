@@ -20,6 +20,9 @@ cmds = [(0, "study", 1500), (600, "stop", 0), (1000, "study", 1500),
         (1000 + 1500, "break", 300)]
 assert summary.focus_minutes(cmds, 99999) == (2, 35.0)
 assert summary.focus_minutes([(0, "study", 1500)], 300) == (1, 5.0)  # still running
+# pause ends a segment, resume starts one (ends at the next timer command)
+assert summary.focus_minutes([(0, "study", 1500), (600, "pause", 0),
+                              (900, "resume", 0), (1800, "stop", 0)], 9999) == (1, 25.0)
 
 # once a day at/after the configured time
 d = datetime(2026, 11, 26, 21, 59)

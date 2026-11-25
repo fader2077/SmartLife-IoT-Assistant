@@ -40,7 +40,7 @@ def validate(intent):
         if k == "brightness" and str(intent.get("value", "")).isdigit():
             return {"intent": k, "value": max(0, min(100, int(intent["value"])))}
         if k == "timer" and intent.get("action") in ("study", "break", "stop",
-                                                     "timer"):
+                                                     "timer", "pause", "resume"):
             m = int(intent.get("minutes") or 25)
             return {"intent": k, "action": intent["action"],
                     "minutes": max(1, min(180, m))}
@@ -164,6 +164,11 @@ def parse(text):
         return {"intent": "weather"}
 
     # study timer
+    if any(k in t for k in ("計時", "讀書", "專注", "番茄")):
+        if "暫停" in t:
+            return {"intent": "timer", "action": "pause"}
+        if "繼續" in t:
+            return {"intent": "timer", "action": "resume"}
     if "讀書" in t or "專注" in t or "番茄" in t:
         if "停" in t or "結束" in t:
             return {"intent": "timer", "action": "stop"}
@@ -269,6 +274,7 @@ def register_assistant(bot, state, save_state, rgb):
             return {"study": f"開始專注 {intent.get('minutes')} 分鐘，加油！",
                     "break": f"休息 {intent.get('minutes')} 分鐘。",
                     "stop": "已停止計時。",
+                    "pause": "計時暫停。", "resume": "計時繼續。",
                     "timer": "我查一下剩餘時間。"}[a]
         if k == "music":
             await submit(intent["action"], channel_id, target="music",

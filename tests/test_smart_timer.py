@@ -124,4 +124,33 @@ assert st.todo_done(1, a) == 1 and st.todo_done(1, a) == 0
 assert st.todo_delete(1, b) == 1
 assert st.todo_list(1) == []
 
+# pause / resume (PAUSED state): remaining kept, nothing fires while paused
+def roundtrip(action, **kw):
+    st.submit(action, 123, **kw)
+    hop_command()
+    while hop_event():
+        pass
+    return drain()
+
+
+roundtrip("study", seconds=600)
+ev = roundtrip("pause")
+assert ev[0]["kind"] == "paused" and "計時已暫停，剩 " in ev[0]["text"], ev
+with st.database() as db:
+    job = db.execute("SELECT * FROM timer_jobs WHERE id = 'focus'").fetchone()
+assert job["due"] == st.PAUSED_DUE and 595 <= job["paused_left"] <= 600
+assert "已經是暫停" in roundtrip("pause")[0]["text"]
+assert "暫停中" in roundtrip("timer")[0]["text"]
+with st.database() as db:
+    st.fire_due_jobs(db, time.time() + 3600)      # an hour later: still paused
+    assert db.execute("SELECT 1 FROM timer_jobs WHERE id = 'focus'").fetchone()
+ev = roundtrip("resume")
+assert ev[0]["kind"] == "resumed" and "專注計時繼續" in ev[0]["text"], ev
+with st.database() as db:
+    job = db.execute("SELECT * FROM timer_jobs WHERE id = 'focus'").fetchone()
+assert job["paused_left"] is None and 590 < job["due"] - time.time() <= 600
+assert "沒有暫停中" in roundtrip("resume")[0]["text"]
+roundtrip("stop")
+assert "沒有計時器可以暫停" in roundtrip("pause")[0]["text"]
+
 print("PASS test_smart_timer")

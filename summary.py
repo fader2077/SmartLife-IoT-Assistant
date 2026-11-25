@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 
 import smart_timer as st
 
-TIMER_ACTIONS = ("study", "break", "stop", "sleep")
+TIMER_ACTIONS = ("study", "break", "stop", "sleep", "pause", "resume")
 
 
 def day_bounds(day=None):
@@ -31,9 +31,14 @@ def focus_minutes(cmds, now):
     -> (sessions, minutes actually spent in study)."""
     total, n = 0.0, 0
     for i, (t, action, seconds) in enumerate(cmds):
-        if action != "study":
+        if action == "resume":
+            # ponytail: assumes the resumed timer was a study one and ends at
+            # the next timer command (or now), capped at the 3 h timer max
+            seconds = 3 * 3600
+        elif action != "study":
             continue
-        n += 1
+        else:
+            n += 1
         end = t + seconds
         if i + 1 < len(cmds):
             end = min(end, cmds[i + 1][0])
