@@ -117,6 +117,59 @@ def text(day=None):
     return fmt(collect(day))
 
 
+def collect_week(end=None, now=None):
+    """7 daily collect() results, oldest first, ending on `end` (today)."""
+    end = end or datetime.now()
+    return [collect(end - timedelta(days=k), now) for k in range(6, -1, -1)]
+
+
+def fmt_week(days):
+    first, last = days[0]["date"], days[-1]["date"]
+    n = sum(d["focus"][0] for d in days)
+    m = sum(d["focus"][1] for d in days)
+    lines = [f"🗓️ 週總結 {first}–{last}",
+             (f"📚 專注 {n} 次，共 " + (f"{m / 60:.1f} 小時" if m >= 60 else
+                                       f"{m:.0f} 分鐘")) if n else "📚 這週沒有專注計時"]
+    hours = [sum(s for _, s in d["apps"]) / 3600 for d in days]
+    if any(hours):
+        best = max(range(7), key=lambda k: hours[k])
+        apps = {}
+        for d in days:
+            for a, s in d["apps"]:
+                apps[a] = apps.get(a, 0) + s
+        top = "、".join(f"{a.removesuffix('.exe')} {s / 3600:.1f} 小時" for a, s in
+                       sorted(apps.items(), key=lambda x: -x[1])[:3])
+        lines.append(f"🖥️ 電腦 {sum(hours):.1f} 小時（平均每天 {sum(hours) / 7:.1f}，"
+                     f"最多 {days[best]['date']} {hours[best]:.1f} 小時）；最常用：{top}")
+    scored = [d["posture"] for d in days if d["posture"]]
+    if scored:
+        k = sum(c for _, c in scored)
+        avg = sum(a * c for a, c in scored) / k
+        lines.append(f"🧍 姿勢平均 {avg:.0f} 分（{len(scored)} 天有監測）")
+    w = {}
+    for d in days:
+        for key, (lo, hi) in d["weather"].items():
+            a, b = w.get(key, (lo, hi))
+            w[key] = (min(a, lo), max(b, hi))
+    if "co2" in w or "temperature" in w:
+        parts = []
+        if "temperature" in w:
+            parts.append(f"溫度 {w['temperature'][0]:.1f}–{w['temperature'][1]:.1f}°C")
+        if "co2" in w:
+            parts.append(f"CO₂ {w['co2'][0]:.0f}–{w['co2'][1]:.0f} ppm")
+        lines.append("🌡️ M2 站點一週 " + "、".join(parts) + "（M2 實際位置未確認）")
+    done = sum(d["done_today"] for d in days)
+    lines.append(f"✅ 這週完成 {done} 項待辦；目前還有 {len(days[-1]['todos'])} 項")
+    inc = sum(d["incidents"] for d in days)
+    if inc:
+        lines.append(f"⚠️ 這週有 {inc} 次資料過期告警")
+    return "\n".join(lines)
+
+
+def week_text(end=None):
+    return fmt_week(collect_week(end))
+
+
 def due(now_dt, at, last_day):
     """True once per day at/after at ("HH:MM"); last_day = 'YYYY-MM-DD' sent."""
     h, m = map(int, at.split(":"))

@@ -66,4 +66,14 @@ assert "今天完成 1 項待辦；還有 1 項：期末報告" in t and "告警
 empty = summary.fmt(summary.collect(datetime(2026, 1, 1)))
 assert "今天沒有專注計時" in empty and "使用電腦" not in empty
 
+# weekly: 7 days ending on the given day, sums and week-wide min/max
+wk = summary.collect_week(datetime(2026, 11, 26, 12), now=t0 + 86000)
+assert len(wk) == 7 and wk[0]["date"] == "11/20" and wk[-1]["date"] == "11/26"
+w = summary.fmt_week(wk)
+assert w.startswith("🗓️ 週總結 11/20–11/26"), w
+assert "專注 1 次，共 20 分鐘" in w and "電腦 2.5 小時" in w and "最多 11/26 2.5 小時" in w
+assert "Code 2.0 小時" in w and "姿勢平均 85 分（1 天有監測）" in w
+assert "CO₂ 410–999 ppm" in w and "這週完成 1 項待辦；目前還有 1 項" in w
+assert "這週沒有專注計時" in summary.fmt_week(summary.collect_week(datetime(2026, 1, 10)))
+
 print("test_summary: PASS")

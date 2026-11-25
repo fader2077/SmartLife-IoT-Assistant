@@ -203,3 +203,7 @@
 ## 2026-11-26 — daily database backup
 
 - New `dbbackup.py` (SQLite online backup, integrity check, keep 7). PCAgent runs it once a day and alerts only on failure; `/backup_status` via IoTtalk.
+
+## 2026-11-26 — weekly summary
+
+- `summary.collect_week` / `fmt_week` / `week_text`; PCAgent sends it with the Sunday daily summary; `/weekly_summary` and the `weekly` Dashboard action on demand.

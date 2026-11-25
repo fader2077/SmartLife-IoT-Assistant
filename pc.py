@@ -573,6 +573,8 @@ def run(stop):
                                                    summary.last_sent()):
                 events.append(("pc_summary", summary.text()))
                 summary.mark_sent(datetime.now().strftime("%Y-%m-%d"))
+                if datetime.now().weekday() == 6:          # Sunday: weekly too
+                    events.append(("pc_weekly", summary.week_text()))
             with st.database() as db:
                 log_usage(db, s, SAMPLE)
             rows = None
@@ -609,6 +611,8 @@ def execute(action, value):
         return "🌙 螢幕已關閉（動一下滑鼠即可喚醒）。"
     if action == "backup_status":
         return dbbackup.status()
+    if action == "weekly":
+        return summary.week_text()
     if action == "summary":
         return summary.text()
     if action == "disk":
@@ -691,6 +695,11 @@ def register_pc(bot):
                       description="smartlife.db 每日備份狀態（保留 7 天）與還原方式")
     async def backup_status(i: discord.Interaction):
         await send(i, "backup_status")
+
+    @bot.tree.command(name="weekly_summary",
+                      description="近 7 天總結（每週日 22:00 也會自動送出）")
+    async def weekly_summary(i: discord.Interaction):
+        await send(i, "weekly")
 
     @bot.tree.command(name="pc_disk",
                       description="C 槽被什麼佔滿：資源回收筒、下載、快取（只列出，不刪除）")

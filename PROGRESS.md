@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 03:13
+最後更新：2026-11-26 03:29
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -17,10 +17,17 @@
 - [x] （02:35 完成）網路與 IoTtalk 伺服器連線品質：定期量 class.iottalk.tw 回應時間；分辨「本機斷網」和「IoTtalk 伺服器故障」，告警寫清楚是哪一種。
 - [x] （03:01 完成）長時間吃滿 CPU 的程式提醒（例如卡住的程式持續 5 分鐘 > 80%），附 /pc_close 建議。
 - [x] （03:13 完成）smartlife.db 每日自動備份（SQLite backup API，保留 7 份，存 backup\db\），/backup_status；資料庫損毀時可還原。
-- [ ] 每週總結：週日 22:00 送一週版（專注總時數、每日電腦使用、姿勢趨勢、M2 一週高低、完成待辦數）。
+- [x] （03:29 完成）每週總結：週日 22:00 送一週版（專注總時數、每日電腦使用、姿勢趨勢、M2 一週高低、完成待辦數）。
 - [ ] 行事曆提醒：讀本機 .ics 或 .env 的 ICS 網址（Google 日曆私密網址），活動開始前 10 分鐘經 IoTtalk 提醒；網址不寫進程式或 GitHub。
 
-## 2026-11-26 03:13 資料庫每日備份（最新）
+## 2026-11-26 03:29 每週總結（最新）
+
+- `summary.collect_week` / `fmt_week`：近 7 天的專注次數與時間、電腦總時數／每日平均／最多的一天、最常用 3 個程式、姿勢平均（依筆數加權）、M2 一週高低、完成待辦數、資料過期告警次數。
+- 每週日 22:00 跟每日總結一起經 IoTtalk 送出；`/weekly_summary` 與 Dashboard 指令可隨時查。
+- 測試：test_summary（7 天範圍、加總、跨日最小最大、空白週）PASS。真實 E2E：Dashboard → IoTtalk → PCAgent → Discord 週總結 PASS。週日自動送出 NOT_RUN（今天週四，邏輯與每日總結共用同一路徑）。
+- 備註：Dashboard 程序要重啟才會吃到新的指令白名單（第一次送出回 400，重啟後 PASS）。
+
+## 2026-11-26 03:13 資料庫每日備份
 
 - 新增 `dbbackup.py`：用 SQLite backup API 線上備份 smartlife.db（裝置持續寫入時也安全）到 `backup\db\smartlife-YYYYMMDD.db`，先寫暫存檔再改名，備份完跑 `PRAGMA integrity_check`，保留最新 7 份（`DB_BACKUP_KEEP`）。backup\ 已在 .gitignore。
 - PCAgent 每天第一次心跳時自動備份（記在 kv 表，重啟不重做）；成功不打擾，失敗或完整性檢查不過才經 IoTtalk 告警。
