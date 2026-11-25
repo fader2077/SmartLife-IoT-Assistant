@@ -551,6 +551,7 @@ def publish(events, s, beat, idle_rows=None):
                     idle_apps=[[n, round(m / 2**20), round(i)]
                                for n, m, i in idle_rows or []],
                     week=week_usage(),
+                    today=summary.today_card(),
                     agenda=calendar_ics.agenda_items(calendar_ics.load())
                     if os.getenv("CALENDAR_ICS") else None)
 

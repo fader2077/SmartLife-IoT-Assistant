@@ -213,6 +213,11 @@
 
   <section class="mod">
     <h2><span class="idx">PC</span>這台電腦<span class="note">PCAgent 經 IoTtalk 回報</span></h2>
+    <div id="today" style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px">
+      <span id="tscore" class="tag" style="font-size:20px">今日 --</span>
+      <span id="tstats" class="muted"></span>
+    </div>
+    <div id="ttip" class="muted" style="font-size:12px;margin-bottom:8px"></div>
     <div id="pcstat" class="bubble">--</div>
     <div id="pcuse" class="muted" style="margin-top:8px"></div>
     <div class="muted" style="margin-top:8px;font-size:12px">很久沒用、可以關閉的程式（依記憶體排序）</div>
@@ -326,6 +331,10 @@ async function refresh() {
     $('pose_trend').querySelector('polyline').setAttribute('points',
       tr.map(([t, v]) => `${(200 - (s.now - t) / 3).toFixed(1)},${(40 - v * 0.4).toFixed(1)}`).join(' '));
     $('pose').textContent = poseEv ? `${poseEv.text}（${ago(Math.round(s.now - poseEv.time))}）` : '尚無資料';
+    const td = s.today;
+    $('tscore').textContent = td && td.score != null ? `今日專注分數 ${td.score}` : '今日專注分數 --';
+    $('tstats').textContent = td ? `專注 ${td.focus_min} 分｜分心 ${td.distract_min} 分｜離開 ${td.away} 次` : '';
+    $('ttip').textContent = td ? td.tip : '';
     const p = s.pc;
     $('pcstat').textContent = p ? `${p.locked ? '已鎖定' : p.idle >= 300 ? '閒置' : '使用中'}｜${(p.app || '無').replace(/\.exe$/i, '')}｜CPU ${Math.round(p.cpu)}%｜記憶體 ${Math.round(p.mem)}%` + (p.battery == null ? '' : `｜電池 ${p.battery}%${p.plugged ? '（充電）' : ''}`) : 'PCAgent 未回報（檢查 DA 與 IoTtalk 綁定）';
     $('pcuse').textContent = s.pc_usage || '';

@@ -253,3 +253,7 @@
 ## 2026-11-26 — daily focus score
 
 - `summary.score()` (focus vs `SUMMARY_FOCUS_GOAL`, distraction, posture; rescaled without posture) with a tip for the weakest part; daily line and weekly average. `collect()` adds `away` (PCAgent away events).
+
+## 2026-11-26 — Dashboard "today" card
+
+- `summary.today_card()` in the PCAgent heartbeat; `/api/state.today`; Dashboard shows score, focus / distraction minutes, away count and the tip.

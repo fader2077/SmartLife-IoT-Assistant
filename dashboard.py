@@ -135,6 +135,7 @@ def state():
                         now - pc["created"] < 150 else [],
         "pc_week": json.loads(pc["body"]).get("week", []) if pc else [],
         "pomodoro": pomodoro(),
+        "today": json.loads(pc["body"]).get("today") if pc else None,
         # None = no calendar configured; [] = nothing today/tomorrow
         "agenda": json.loads(pc["body"]).get("agenda") if pc else None,
         "pc_usage": pc_mod.usage_today(),

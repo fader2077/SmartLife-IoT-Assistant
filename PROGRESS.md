@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 06:05
+最後更新：2026-11-26 06:18
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -28,10 +28,15 @@
 - [x] （05:53 完成）桌寵顯示計時暫停與番茄鐘第幾輪（從 /api/state）。
 - [x] （06:05 完成）每日專注分數：專注分鐘、分心分鐘、離開次數、姿勢平均 → 0–100 分與一句建議，附在每日總結。
 - [x] （05:31 完成）**IoTtalk 每天 05:00 重置後自動重新綁定**：已抓到 classgui 的 API（connection_with_p_id_p_pwd → reload_data 取得各方塊 do_id → get_device_list → bind_device → restart_project）。watchdog 偵測到全部裝置 ping 失敗時，用 .env 的專案密碼自動綁回；Bulb 網頁仍需重新整理。
-- [ ] Dashboard「今日」卡片：專注分數、專注分鐘、分心分鐘、離開次數（來自 PCAgent 心跳，經 IoTtalk）。
+- [x] （06:18 完成）Dashboard「今日」卡片：專注分數、專注分鐘、分心分鐘、離開次數（來自 PCAgent 心跳，經 IoTtalk）。
 - [ ] 夜間開發總結整理成一份給使用者看的「今天起床先看這裡」清單（需要使用者動手的項目集中列出）。
 
-## 2026-11-26 06:05 每日專注分數（最新）
+## 2026-11-26 06:18 Dashboard 今日卡片（最新）
+
+- `summary.today_card()`（分數、專注分鐘、分心分鐘、離開次數、建議）放進 PCAgent 每 60 秒的心跳（經 IoTtalk），`/api/state.today`；Dashboard「這台電腦」卡片最上方顯示「今日專注分數 34｜專注 2 分｜分心 0 分｜離開 1 次」與建議。
+- 測試：test_summary（today_card）、test_dashboard（新欄位）PASS。真實：重啟後心跳經 IoTtalk 帶到 Dashboard，瀏覽器重新整理顯示正確、console 無錯誤 PASS。
+
+## 2026-11-26 06:05 每日專注分數
 
 - `summary.score()`：0–100 分＝專注時間（目標 `SUMMARY_FOCUS_GOAL` 120 分鐘，佔 50）＋分心網站（30 分鐘以上得 0，佔 25）＋姿勢平均（佔 25；當天沒有姿勢資料時其餘兩項按比例換算）。附一句針對最弱項的建議，90 分以上給鼓勵；也列出讀書中離開次數（PCAgent pc_away）。每日總結加「🎯 專注分數」，每週總結加平均與最高分。
 - 公式刻意簡單、透明，不是醫學或心理評估。

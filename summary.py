@@ -137,6 +137,17 @@ def score(d):
     return total, tip
 
 
+def today_card(d=None):
+    """Small dict for the Dashboard: score, focus / distraction minutes,
+    away count, tip."""
+    d = d or collect()
+    sc = score(d)
+    return {"score": sc[0] if sc else None, "tip": sc[1] if sc else "",
+            "focus_min": round(d["focus"][1]),
+            "distract_min": round(sum(s for _, s in d.get("distract", [])) / 60),
+            "away": d.get("away", 0)}
+
+
 def fmt(d):
     lines = [f"📊 {d['date']} 每日總結"]
     n, m = d["focus"]

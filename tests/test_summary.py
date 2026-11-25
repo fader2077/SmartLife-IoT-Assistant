@@ -103,4 +103,8 @@ assert "姿勢分數偏低" in summary.score(bad_pose)[1]
 assert summary.score(dict(base, focus=(0, 0.0), apps=[])) is None
 assert "🎯 專注分數 70/100" in summary.fmt(dict(c, **{k: dis[k] for k in ("focus", "apps", "distract", "posture", "away")}))
 
+card = summary.today_card(dis)
+assert card == {"score": 70, "tip": card["tip"], "focus_min": 120, "distract_min": 30, "away": 2}, card
+assert summary.today_card(dict(base, focus=(0, 0.0), apps=[]))["score"] is None
+
 print("test_summary: PASS")
