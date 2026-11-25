@@ -35,6 +35,7 @@ jobs:
           python tests/test_health.py
           python tests/test_rebind.py
           python tests/test_pet.py
+          python tests/test_logs.py
           python tests/test_autostart.py
           python tests/test_split_host.py
 

@@ -10,6 +10,7 @@ Run: py dashboard.py
 
 import json
 import time
+import logging
 
 from flask import Flask, jsonify, request, send_from_directory, abort
 
@@ -22,6 +23,9 @@ app = Flask(__name__, static_folder=None)   # /static served from web/static
 WEB = st.BASE / "web"
 
 from assistant import validate as valid   # one whitelist for web, voice, LLM
+
+# the page polls /api/state every 2 s: keep request lines out of the log
+logging.getLogger("werkzeug").setLevel(logging.WARNING)
 
 
 def read_json(name):

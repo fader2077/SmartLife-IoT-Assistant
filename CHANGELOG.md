@@ -257,3 +257,7 @@
 ## 2026-11-26 — Dashboard "today" card
 
 - `summary.today_card()` in the PCAgent heartbeat; `/api/state.today`; Dashboard shows score, focus / distraction minutes, away count and the tip.
+
+## 2026-11-26 — log rotation
+
+- `start_all.rotate` / `rotate_all` (LOG_MAX_MB, keep 2; locked files skipped) before each service start and at supervisor start. Dashboard silences werkzeug request logging.

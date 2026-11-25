@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 06:29
+最後更新：2026-11-26 06:44
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -50,9 +50,15 @@
 - [x] （05:31 完成）**IoTtalk 每天 05:00 重置後自動重新綁定**：已抓到 classgui 的 API（connection_with_p_id_p_pwd → reload_data 取得各方塊 do_id → get_device_list → bind_device → restart_project）。watchdog 偵測到全部裝置 ping 失敗時，用 .env 的專案密碼自動綁回；Bulb 網頁仍需重新整理。
 - [x] （06:18 完成）Dashboard「今日」卡片：專注分數、專注分鐘、分心分鐘、離開次數（來自 PCAgent 心跳，經 IoTtalk）。
 - [x] （06:29 完成）夜間開發總結整理成一份給使用者看的「今天起床先看這裡」清單（需要使用者動手的項目集中列出）。
-- [ ] 日誌輪替：logs\ 已 28 MB（weatherreceiver.log 14 MB、dashboard.log 5 MB）。start_all 啟動服務時，超過 5 MB 的日誌改名為 .1（保留 2 份）；Dashboard 關掉每 2 秒一筆的 HTTP 存取紀錄（只留警告）。
+- [x] （06:44 完成）日誌輪替：logs\ 已 28 MB（weatherreceiver.log 14 MB、dashboard.log 5 MB）。start_all 啟動服務時，超過 5 MB 的日誌改名為 .1（保留 2 份）；Dashboard 關掉每 2 秒一筆的 HTTP 存取紀錄（只留警告）。
 
-## 2026-11-26 06:18 Dashboard 今日卡片（最新）
+## 2026-11-26 06:44 日誌輪替（最新）
+
+- start_all.py：每個服務啟動前，若 `logs\<服務>.log` 超過 `LOG_MAX_MB`（5 MB）就改名為 .1（舊的 .1 變 .2，保留 2 份，更舊的刪掉）；監控啟動時也把所有沒被佔用的大日誌輪替一次。被執行中程式佔用的檔案（Windows 無法改名）跳過，等該服務下次啟動再輪替。
+- Dashboard 關掉 werkzeug 的每次請求紀錄（網頁每 2 秒輪詢一次，原本一天約 4 萬行），只留警告與錯誤。
+- 測試：tests\test_logs.py PASS（加入 CI；小檔不動、輪替順序、只留 2 份、不存在的檔案）。真實：重啟監控後輪替了舊的 weatherreceiver314833008_v2.out.log；重啟 Dashboard、WeatherReceiver 後 dashboard.log（5.4 MB）、weatherreceiver.log（14 MB）都變成 .1；新的 dashboard.log 10 秒內沒有新增任何 /api/state 行，網頁照常回應 200。之後每個服務的日誌最多約 15 MB。
+
+## 2026-11-26 06:18 Dashboard 今日卡片
 
 - `summary.today_card()`（分數、專注分鐘、分心分鐘、離開次數、建議）放進 PCAgent 每 60 秒的心跳（經 IoTtalk），`/api/state.today`；Dashboard「這台電腦」卡片最上方顯示「今日專注分數 34｜專注 2 分｜分心 0 分｜離開 1 次」與建議。
 - 測試：test_summary（today_card）、test_dashboard（新欄位）PASS。真實：重啟後心跳經 IoTtalk 帶到 Dashboard，瀏覽器重新整理顯示正確、console 無錯誤 PASS。

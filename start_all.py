@@ -71,10 +71,36 @@ def running(name, snap=None):
     return snap.get((str((ROOT / folder).resolve()).lower(), script), [])
 
 
+LOG_MAX = int(os.getenv("LOG_MAX_MB", 5)) * 2**20
+LOG_KEEP = 2
+
+
+def rotate(log, max_bytes=LOG_MAX, keep=LOG_KEEP):
+    """name.log -> name.log.1 -> ... -> name.log.<keep> when over max_bytes.
+    A file still open by a running process cannot be renamed on Windows:
+    skipped, it is rotated on that service's next start. -> rotated?"""
+    try:
+        if not log.exists() or log.stat().st_size <= max_bytes:
+            return False
+        for k in range(keep, 0, -1):
+            src = log if k == 1 else log.with_name(f"{log.name}.{k - 1}")
+            if src.exists():
+                os.replace(src, log.with_name(f"{log.name}.{k}"))
+        return True
+    except OSError:
+        return False
+
+
+def rotate_all():
+    LOGS.mkdir(exist_ok=True)
+    return [p.name for p in sorted(LOGS.glob("*.log")) if rotate(p)]
+
+
 def start(name):
     folder, exe, script, _ = SERVICES[name]
     LOGS.mkdir(exist_ok=True)
     log = LOGS / f"{name}.log"
+    rotate(log)
     out = open(log, "a", encoding="utf-8")
     out.write(f"\n===== start {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n")
     out.flush()
@@ -205,6 +231,9 @@ def main(argv):
         if other_supervisors():
             print("已經有 start_all.py 監控在執行，這次不再啟動。")
             return
+        done = rotate_all()
+        if done:
+            print("[logs] rotated:", ", ".join(done), flush=True)
         supervise(names)
 
 
