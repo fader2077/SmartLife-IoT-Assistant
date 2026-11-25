@@ -1,8 +1,28 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 06:18
+最後更新：2026-11-26 06:29
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
+
+## 起床先看這裡（2026-11-26 06:29 整理）
+
+目前狀態（06:29 `/health`）：全部正常，15/15 服務執行中，IoTtalk 正常，M2 即時，所有裝置都已綁定。
+
+需要你動手（依重要性）：
+1. **C 槽 92%，剩約 71 GB，凌晨還在變少**：04:18 有其他程式下載 Qwen2.5-7B 到 Hugging Face 快取（不是 SmartLife）。最快的空間：清空資源回收筒（49 GB）、`pip cache purge`（39 GB）。詳情 `/pc_disk`。
+2. **IoTtalk 伺服器每天 05:00 重置**（11/25、11/26 都發生）：已做自動重新綁定，明天 05:00 後看 Discord 有沒有「🔗 已自動重新綁定…」。**Bulb 仍要手動**：重新整理 Bulb 網頁，到 IoTtalk GUI 點一下 Bulb 方塊。目前是 9163.Bulb。
+3. 行事曆（選用）：Google 日曆「iCal 格式的私密網址」貼到 `.env` 的 `CALENDAR_ICS=`，然後 `py start_all.py stop`、`py start_all.py`。
+4. 開機自動啟動（選用）：`py tools\autostart.py install`（移除：`remove`）。
+5. 我半夜的測試：Discord #iottalk 多了約 91 則測試訊息；另外 23:00 後 Dashboard 測試讓喇叭念了 16 次回覆（已修好，23–7 點安靜）。
+
+可以順手驗收（需要你本人，約 1–2 分鐘一項）：
+- `/pc_screen_off`（動滑鼠就亮）、`/pc_lock`
+- 讀書時看 YouTube 1 分鐘 → 分心提醒；離開座位 5 分鐘 → 計時自動暫停，回來自動繼續
+- 連續用電腦 50 分鐘 → 休息提醒
+- 晚上 22:00 → 每日總結自動送出（週日加週總結）
+- `/health`、`/daily_summary`、`/pomodoro` 隨時可試
+
+今晚新增的指令一覽：`/pc` `/pc_usage` `/pc_cleanup` `/pc_close` `/pc_disk` `/pc_lock` `/pc_screen_off` `/pc_guard` `/daily_summary` `/weekly_summary` `/calendar` `/backup_status` `/health` `/iottalk_status` `/pause` `/resume` `/pomodoro`
 
 ## 夜間自動開發 backlog（2026-11-26 00:30 起，到 08:00 為止）
 
@@ -29,7 +49,7 @@
 - [x] （06:05 完成）每日專注分數：專注分鐘、分心分鐘、離開次數、姿勢平均 → 0–100 分與一句建議，附在每日總結。
 - [x] （05:31 完成）**IoTtalk 每天 05:00 重置後自動重新綁定**：已抓到 classgui 的 API（connection_with_p_id_p_pwd → reload_data 取得各方塊 do_id → get_device_list → bind_device → restart_project）。watchdog 偵測到全部裝置 ping 失敗時，用 .env 的專案密碼自動綁回；Bulb 網頁仍需重新整理。
 - [x] （06:18 完成）Dashboard「今日」卡片：專注分數、專注分鐘、分心分鐘、離開次數（來自 PCAgent 心跳，經 IoTtalk）。
-- [ ] 夜間開發總結整理成一份給使用者看的「今天起床先看這裡」清單（需要使用者動手的項目集中列出）。
+- [x] （06:29 完成）夜間開發總結整理成一份給使用者看的「今天起床先看這裡」清單（需要使用者動手的項目集中列出）。
 
 ## 2026-11-26 06:18 Dashboard 今日卡片（最新）
 
