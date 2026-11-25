@@ -21,6 +21,9 @@
 - [x] （03:41 完成，等使用者填 .env）行事曆提醒：讀本機 .ics 或 .env 的 ICS 網址（Google 日曆私密網址），活動開始前 10 分鐘經 IoTtalk 提醒；網址不寫進程式或 GitHub。
 - [x] （03:58 完成）SmartTimer 暫停／繼續（AGENTS.md 10.3 規格的 PAUSED 狀態，目前缺）：/pause、/resume，依 due_at 持久化剩餘時間；選配：PCAgent 偵測離開電腦時自動暫停、回來自動繼續（`PC_AUTO_PAUSE`）。
 - [x] （04:10 完成）Dashboard 今明行程卡片（PCAgent 心跳帶 agenda）＋每日總結附上明天行程。
+- [ ] /health 一鍵總體檢：14 個服務狀態（supervisor）、IoTtalk 伺服器與各裝置 ping 往返、M2 新鮮度、磁碟、最近備份、目前告警 → 一則訊息（Demo 用）。
+- [ ] 番茄鐘循環 /pomodoro rounds：讀書 → 休息 → 讀書… 自動接續 N 輪（第 4 輪後長休息），可 /stop 中斷；沿用 SmartTimer 與情境。
+- [ ] 開機自動啟動：tools\autostart.py install／remove（使用者「啟動」資料夾捷徑，不需系統管理員），登入後自動執行 start_all.py。預設不安裝，由使用者決定。
 
 ## 2026-11-26 04:10 Dashboard 行程卡片＋總結附明天行程（最新）
 
