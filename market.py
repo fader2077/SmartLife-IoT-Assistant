@@ -1,4 +1,5 @@
-"""MarketWatch: Binance prices as an IoTtalk device (query, record, alert).
+"""MarketWatch: Binance crypto and stock prices as an IoTtalk device
+(query, whole-market ranking, record, alert).
 
   Discord /crypto* or Dashboard -> smart_timer.submit(target="market")
       -> TimerBridge IDF TimerCommand-I -> IoTtalk Join
@@ -8,7 +9,9 @@
   MarketWatch IDF MarketEvent-I -> IoTtalk Join -> TimerBridge ODF
       TimerNotify-O -> Bot -> Discord / Dashboard / Windows toast
 
-Binance public market data only (no account, no key, no trading).
+Binance public market data and the public Yahoo Finance chart endpoint
+(Taiwan stocks: code + .TW / .TWO; Chinese names from TWSE MIS); no account,
+no key, no trading. Stocks are stored as "S:<symbol>" next to crypto pairs.
 Prices are for information, not investment advice.
 """
 
@@ -26,7 +29,10 @@ SAMPLE = int(os.getenv("MARKET_SAMPLE", 60))
 MOVE_PCT = float(os.getenv("MARKET_MOVE_PCT", 3))         # 1 h move worth a notice
 MOVE_COOLDOWN = 3600
 KEEP_DAYS = 30
-ACTIONS = {"price", "watch", "unwatch", "alert", "alerts", "alert_delete", "history"}
+ACTIONS = {"price", "watch", "unwatch", "alert", "alerts", "alert_delete", "history",
+           "all", "stock", "stock_history", "stock_watch", "stock_unwatch"}
+STOCK_ALIAS = {"TSMC": "2330", "台積電": "2330", "鴻海": "2317", "聯發科": "2454",
+               "台達電": "2308", "富邦金": "2881", "國泰金": "2882"}
 NOTE = "（僅供參考，非投資建議）"
 
 
@@ -34,6 +40,53 @@ def norm(sym):
     s = "".join(c for c in str(sym or "").upper() if c.isalnum())[:20]
     quotes = ("USDT", "USDC", "BTC", "ETH", "BNB", "FDUSD", "TWD")
     return s if any(s.endswith(q) and len(s) > len(q) for q in quotes) else s + "USDT"
+
+
+def norm_stock(v):
+    v = str(v or "2330").strip()
+    v = STOCK_ALIAS.get(v.upper(), STOCK_ALIAS.get(v, v)).upper()
+    if v[:4].isdigit() and len(v) <= 6 and "." not in v:
+        return v + ".TW"                                 # Taiwan listed (OTC: fallback)
+    return "".join(c for c in v if c.isalnum() or c in ".-^")[:12]
+
+
+def yahoo(sym, rng="1d", interval="5m"):
+    import requests
+    r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}",
+                     params={"range": rng, "interval": interval},
+                     headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+    res = (r.json().get("chart") or {}).get("result")
+    if not res:
+        if sym.endswith(".TW"):                         # maybe an OTC (TPEx) stock
+            return yahoo(sym[:-3] + ".TWO", rng, interval)
+        raise ValueError(f"找不到股票 {sym}")
+    return res[0]
+
+
+def tw_name(sym):
+    """Chinese short name from TWSE MIS, or ""."""
+    if not sym.endswith((".TW", ".TWO")):
+        return ""
+    import requests
+    code, ex = sym.split(".")
+    try:
+        j = requests.get("https://mis.twse.com.tw/stock/api/getStockInfo.jsp",
+                         params={"ex_ch": f"{'tse' if ex == 'TW' else 'otc'}_{code}.tw",
+                                 "json": 1}, timeout=8).json()
+        return j["msgArray"][0].get("n", "")
+    except Exception:
+        return ""
+
+
+def stock_quote(sym):
+    res = yahoo(sym)
+    m = res["meta"]
+    prev = m.get("chartPreviousClose") or m.get("previousClose") or m["regularMarketPrice"]
+    return {"symbol": m["symbol"], "price": float(m["regularMarketPrice"]),
+            "change": (m["regularMarketPrice"] - prev) / prev * 100,
+            "high": m.get("regularMarketDayHigh"), "low": m.get("regularMarketDayLow"),
+            "volume": m.get("regularMarketVolume") or 0, "currency": m.get("currency", ""),
+            "time": datetime.fromtimestamp(m.get("regularMarketTime", time.time())).strftime("%m/%d %H:%M")}
 
 
 def get(path, **params):
@@ -57,6 +110,12 @@ def watchlist():
     v = summary.kv_get("market_watch")
     return json.loads(v) if v else [s for s in os.getenv(
         "MARKET_WATCH", "BTCUSDT,ETHUSDT").split(",") if s]
+
+
+def stock_watchlist():
+    v = summary.kv_get("stock_watch")
+    return json.loads(v) if v else [s for s in os.getenv(
+        "STOCK_WATCH", "2330.TW").split(",") if s]
 
 
 def fmt_price(p):
@@ -88,6 +147,63 @@ def price(value):
             f"成交額 {float(t['quoteVolume']) / 1e6:,.0f}M）{NOTE}"), None
 
 
+def all_market(value=None, top=15):
+    """Whole Binance USDT market: top by 24h turnover, biggest gainers / losers."""
+    stable = {"USDC", "USD1", "U", "RLUSD", "FDUSD", "TUSD", "DAI", "USDE", "PYUSD",
+              "USDP", "EUR", "XUSD", "BFUSD"}
+    rows = [t for t in get("ticker/24hr") if t["symbol"].endswith("USDT")
+            and not t["symbol"].endswith(("UPUSDT", "DOWNUSDT"))
+            and t["symbol"].removesuffix("USDT") not in stable
+            and float(t["quoteVolume"]) > 0]
+    by_vol = sorted(rows, key=lambda t: -float(t["quoteVolume"]))
+    liquid = [t for t in rows if float(t["quoteVolume"]) >= 5e6]
+    ch = lambda t: float(t["priceChangePercent"])
+    up = sorted(liquid, key=ch, reverse=True)[:5]
+    down = sorted(liquid, key=ch)[:5]
+    line = lambda t: (f"{t['symbol'].removesuffix('USDT')} {fmt_price(float(t['lastPrice']))}"
+                      f"（{ch(t):+.2f}%）")
+    return (f"🌐 幣安 USDT 市場共 {len(rows)} 個交易對（不含穩定幣）\n"
+            f"成交額前 {top}：" + "、".join(line(t) for t in by_vol[:top]) + "\n"
+            "漲幅前 5：" + "、".join(line(t) for t in up) + "\n"
+            "跌幅前 5：" + "、".join(line(t) for t in down) + f"\n（成交額 500 萬 USDT 以上才列入漲跌排行）{NOTE}"), None
+
+
+def stock(value):
+    sym = norm_stock(value)
+    q = stock_quote(sym)
+    name = tw_name(q["symbol"])
+    unit, vol = ("張", q["volume"] / 1000) if q["symbol"].endswith((".TW", ".TWO")) else ("股", q["volume"])
+    return (f"📊 {name + ' ' if name else ''}{q['symbol']} {fmt_price(q['price'])} {q['currency']}"
+            f"（{'▲' if q['change'] >= 0 else '▼'}{abs(q['change']):.2f}%，"
+            f"高 {fmt_price(q['high'] or q['price'])}、低 {fmt_price(q['low'] or q['price'])}，"
+            f"量 {vol:,.0f} {unit}，{q['time']}）{NOTE}"), None
+
+
+def stock_history(value):
+    sym, _, days = str(value or "2330:30").partition(":")
+    sym, days = norm_stock(sym), max(1, min(365, int(days or 30)))
+    rng, iv = (("1d", "5m") if days == 1 else ("5d", "30m") if days <= 5 else
+               ("1mo", "1d") if days <= 31 else ("6mo", "1d") if days <= 183 else ("1y", "1d"))
+    res = yahoo(sym, rng, iv)
+    pts = [(t, c) for t, c in zip(res["timestamp"], res["indicators"]["quote"][0]["close"])
+           if c is not None]
+    ps = [p for _, p in pts]
+    sym = res["meta"]["symbol"]
+    label = f"{tw_name(sym) or sym}"
+    return (f"📈 {label} {sym} 近 {days} 天：{fmt_price(ps[0])} → {fmt_price(ps[-1])}"
+            f"（{(ps[-1] - ps[0]) / ps[0] * 100:+.2f}%），最高 {fmt_price(max(ps))}、"
+            f"最低 {fmt_price(min(ps))}。{NOTE}"), [chart(sym, pts, f"{days} 天")]
+
+
+def stock_watch(value, add=True):
+    sym = norm_stock(value)
+    if add:
+        sym = stock_quote(sym)["symbol"]                 # must exist (.TW or .TWO)
+    w = [s for s in stock_watchlist() if s != sym] + ([sym] if add else [])
+    summary.kv_set("stock_watch", json.dumps(w[:10]))
+    return "👀 股票追蹤：" + ("、".join(w[:10]) or "（空）") + f"，每 {SAMPLE} 秒記錄一次。", None
+
+
 def watch(value, add=True):
     sym = norm(value)
     if add:
@@ -98,18 +214,30 @@ def watch(value, add=True):
 
 
 def alert(value, channel):
-    sym, op, p = (str(value).split(":") + ["", "", ""])[:3]
-    sym, p = norm(sym), float(p)
+    parts = str(value).split(":")
+    is_stock = parts[0] == "stock"
+    sym, op, p = ((parts[1:] if is_stock else parts) + ["", "", ""])[:3]
+    try:
+        p = float(p)
+    except ValueError:
+        p = 0
     if op not in ("above", "below") or p <= 0:
         return "格式：/crypto_alert symbol:BTC when:above price:70000", None
-    now_p = float(get("ticker/price", symbol=sym)["price"])
+    if is_stock:
+        q = stock_quote(norm_stock(sym))
+        sym, now_p = "S:" + q["symbol"], q["price"]
+    else:
+        sym = norm(sym)
+        now_p = float(get("ticker/price", symbol=sym)["price"])
     with st.database() as db:
         db_init(db)
         cur = db.execute("INSERT INTO market_alerts (symbol, op, price, channel, created) "
                          "VALUES (?, ?, ?, ?, ?)", (sym, op, p, channel, time.time()))
-    if sym not in watchlist():
+    if not is_stock and sym not in watchlist():
         watch(sym)
-    return (f"🔔 警示 #{cur.lastrowid}：{sym} {'漲破' if op == 'above' else '跌破'} "
+    if is_stock and sym[2:] not in stock_watchlist():
+        stock_watch(sym[2:])
+    return (f"🔔 警示 #{cur.lastrowid}：{sym.removeprefix('S:')} {'漲破' if op == 'above' else '跌破'} "
             f"{fmt_price(p)} 時通知（目前 {fmt_price(now_p)}）。"), None
 
 
@@ -120,7 +248,7 @@ def alerts(value=None):
     if not rows:
         return "🔔 目前沒有價格警示。", None
     return "🔔 價格警示：" + "；".join(
-        f"#{r['id']} {r['symbol']} {'≥' if r['op'] == 'above' else '≤'} {fmt_price(r['price'])}"
+        f"#{r['id']} {r['symbol'].removeprefix('S:')} {'≥' if r['op'] == 'above' else '≤'} {fmt_price(r['price'])}"
         for r in rows), None
 
 
@@ -148,7 +276,8 @@ def chart(sym, pts, hours):
     colour = (22, 150, 90) if ps[-1] >= ps[0] else (210, 60, 60)
     d.line(xy, fill=colour, width=3, joint="curve")
     f = funhub.font(22)
-    d.text((pad, 14), f"{sym}  {hours} 小時", font=f, fill=(40, 40, 40))
+    span_txt = hours if isinstance(hours, str) else f"{hours} 小時"
+    d.text((pad, 14), f"{sym}  {span_txt}", font=f, fill=(40, 40, 40))
     d.text((W - pad, 14), f"{fmt_price(ps[-1])}", font=f, fill=colour, anchor="ra")
     small = funhub.font(16, False)
     d.text((8, pad - 10), fmt_price(hi), font=small, fill=(120, 120, 120))
@@ -188,6 +317,16 @@ def execute(action, value, channel=""):
         return alert_delete(value)
     if action == "history":
         return history(value)
+    if action == "all":
+        return all_market(value)
+    if action == "stock":
+        return stock(value)
+    if action == "stock_history":
+        return stock_history(value)
+    if action == "stock_watch":
+        return stock_watch(value)
+    if action == "stock_unwatch":
+        return stock_watch(value, add=False)
     return f"不支援的行情指令：{action}", None
 
 
@@ -219,10 +358,20 @@ def step(now=None):
         db_init(db)
         pending = db.execute("SELECT * FROM market_alerts WHERE fired IS NULL").fetchall()
     syms = list(dict.fromkeys(syms + [a["symbol"] for a in pending]))
-    if not syms:
+    stocks = list(dict.fromkeys(["S:" + s for s in stock_watchlist()] +
+                                [s for s in syms if s.startswith("S:")]))
+    syms = [s for s in syms if not s.startswith("S:")]
+    prices = {}
+    if syms:
+        data = get("ticker/price", symbols=json.dumps(syms, separators=(",", ":")))
+        prices = {d["symbol"]: float(d["price"]) for d in data}
+    for s in stocks:
+        try:
+            prices[s] = stock_quote(s[2:])["price"]
+        except Exception as e:                            # one bad stock never blocks the rest
+            print("[Market Stock]", s, repr(e), flush=True)
+    if not prices:
         return [], {}
-    data = get("ticker/price", symbols=json.dumps(syms, separators=(",", ":")))
-    prices = {d["symbol"]: float(d["price"]) for d in data}
     out = []
     with st.database() as db:
         db.executemany("INSERT INTO market_prices VALUES (?, ?, ?)",
@@ -232,7 +381,7 @@ def step(now=None):
             p = prices.get(a["symbol"])
             if p is not None and crossed(a, p):
                 db.execute("UPDATE market_alerts SET fired = ? WHERE id = ?", (now, a["id"]))
-                out.append(("market_alert", f"🚨 {a['symbol']} {'漲破' if a['op'] == 'above' else '跌破'} "
+                out.append(("market_alert", f"🚨 {a['symbol'].removeprefix('S:')} {'漲破' if a['op'] == 'above' else '跌破'} "
                             f"{fmt_price(a['price'])}，現在 {fmt_price(p)}（警示 #{a['id']}）。{NOTE}",
                             a["channel"]))
         for s, p in prices.items():
@@ -241,7 +390,7 @@ def step(now=None):
             ch = big_move(r["price"] if r else None, p)
             if ch is not None and now - _last_move.get(s, 0) >= MOVE_COOLDOWN:
                 _last_move[s] = now
-                out.append(("market_move", f"{'🚀' if ch > 0 else '📉'} {s} 一小時內"
+                out.append(("market_move", f"{'🚀' if ch > 0 else '📉'} {s.removeprefix('S:')} 一小時內"
                             f"{'上漲' if ch > 0 else '下跌'} {abs(ch):.1f}%，現在 {fmt_price(p)}。{NOTE}", ""))
     return out, prices
 
@@ -295,6 +444,28 @@ def register_market(bot):
     @bot.tree.command(name="crypto", description="幣安即時價格與 24 小時漲跌（例：BTC、ETH、SOL）")
     async def crypto(i: discord.Interaction, symbol: str = "BTC"):
         await send(i, "price", symbol[:20])
+
+    @bot.tree.command(name="crypto_all", description="幣安全市場：成交額前 15、漲幅與跌幅前 5")
+    async def crypto_all(i: discord.Interaction):
+        await send(i, "all")
+
+    @bot.tree.command(name="stock", description="股價（預設台積電 2330；台股代號、TSMC、AAPL 皆可）")
+    async def stock_cmd(i: discord.Interaction, symbol: str = "2330"):
+        await send(i, "stock", symbol[:12])
+
+    @bot.tree.command(name="stock_history", description="股價走勢圖（1–365 天，預設台積電 30 天）")
+    async def stock_history_cmd(i: discord.Interaction, symbol: str = "2330", days: int = 30):
+        await send(i, "stock_history", f"{symbol[:12]}:{max(1, min(365, days))}")
+
+    @bot.tree.command(name="stock_watch", description="加入／移除股票追蹤（每分鐘記錄、大漲大跌提醒）")
+    async def stock_watch_cmd(i: discord.Interaction, symbol: str = "2330",
+                              mode: Literal["add", "remove"] = "add"):
+        await send(i, "stock_watch" if mode == "add" else "stock_unwatch", symbol[:12])
+
+    @bot.tree.command(name="stock_alert", description="股價警示：漲破／跌破時通知一次（預設台積電）")
+    async def stock_alert_cmd(i: discord.Interaction, when: Literal["above", "below"],
+                              price: float, symbol: str = "2330"):
+        await send(i, "alert", f"stock:{symbol[:12]}:{when}:{price}")
 
     @bot.tree.command(name="crypto_history", description="價格走勢圖（1–168 小時）")
     async def crypto_history(i: discord.Interaction, symbol: str = "BTC", hours: int = 24):

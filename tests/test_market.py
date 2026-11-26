@@ -74,4 +74,48 @@ assert v({"intent": "market", "action": "alert", "value": "BTC:above:70000"})
 assert v({"intent": "market", "action": "alert", "value": "BTC:above:-1"}) is None
 assert v({"intent": "market", "action": "history", "value": "ETH:24"})
 assert v({"intent": "market", "action": "price", "value": "rm -rf"}) is None
+# stocks (Yahoo / TWSE mocked): default TSMC, OTC fallback, stock alerts
+def fake_yahoo(sym, rng="1d", interval="5m"):
+    if sym == "2330.TW":
+        return {"meta": {"symbol": "2330.TW", "regularMarketPrice": STOCK["p"], "chartPreviousClose": 2150,
+                         "regularMarketDayHigh": 2170, "regularMarketDayLow": 2120,
+                         "regularMarketVolume": 44368303, "currency": "TWD", "regularMarketTime": 0},
+                "timestamp": [1, 2, 3], "indicators": {"quote": [{"close": [2000, None, 2145]}]}}
+    raise ValueError(f"找不到股票 {sym}")
+
+
+STOCK = {"p": 2145.0}
+m.yahoo, m.tw_name = fake_yahoo, lambda s: "台積電"
+assert m.norm_stock("") == "2330.TW" and m.norm_stock("tsmc") == "2330.TW"
+assert m.norm_stock("台積電") == "2330.TW" and m.norm_stock("aapl") == "AAPL"
+t = m.stock("")[0]
+assert "台積電 2330.TW 2,145.00 TWD" in t and "▼0.23%" in t and "44,368 張" in t, t
+text, files = m.stock_history("2330:30")
+assert "2,000.00 → 2,145.00" in text and Path(files[0]).is_file()
+assert "2330.TW" in m.stock_watch("2330")[0]
+assert "#" in m.alert("stock:2330:above:2200", "42")[0]
+ev, prices = m.step(now=20000)
+assert prices["S:2330.TW"] == 2145.0 and not [e for e in ev if e[0] == "market_alert"]
+STOCK["p"] = 2210.0
+ev, _ = m.step(now=20060)
+assert any(k == "market_alert" and "2330.TW 漲破 2,200.00" in t for k, t, _ in ev), ev
+
+# whole market: stablecoins out, ranking by turnover
+def fake_all(path, **p):
+    if path == "ticker/24hr" and not p:
+        mk = lambda s, last, ch, qv: {"symbol": s, "lastPrice": str(last),
+                                      "priceChangePercent": str(ch), "quoteVolume": str(qv)}
+        return [mk("BTCUSDT", 60000, 2, 9e9), mk("USDCUSDT", 1, 0, 9e10),
+                mk("PEPEUSDT", 0.0000035, 30, 6e6), mk("ETHBTC", 0.03, 1, 1e9),
+                mk("DOGEUSDT", 0.2, -8, 2e8)]
+    return fake_get(path, **p)
+
+
+m.get = fake_all
+t = m.all_market()[0]
+assert "共 3 個交易對" in t and "USDC" not in t and "ETHBTC" not in t
+assert t.index("BTC") < t.index("DOGE") and "漲幅前 5：PEPE" in t, t
+assert v({"intent": "market", "action": "alert", "value": "stock:2330:below:2000"})
+assert v({"intent": "market", "action": "stock", "value": ""})
+assert v({"intent": "market", "action": "stock_history", "value": "2330:30"})
 print("test_market: PASS")

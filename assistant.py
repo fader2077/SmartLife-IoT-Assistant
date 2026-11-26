@@ -74,7 +74,10 @@ def validate(intent):
         mk = {"price": r"[A-Za-z0-9]{0,20}", "history": r"[A-Za-z0-9]{1,20}:\d{1,3}",
               "watch": r"[A-Za-z0-9]{1,20}", "unwatch": r"[A-Za-z0-9]{1,20}",
               "alerts": r"", "alert_delete": r"\d{1,6}",
-              "alert": r"[A-Za-z0-9]{1,20}:(above|below):\d+(\.\d+)?"}
+              "alert": r"(stock:[A-Za-z0-9.\-]{1,12}|[A-Za-z0-9]{1,20}):(above|below):\d+(\.\d+)?",
+              "all": r"", "stock": r"[A-Za-z0-9.\-]{0,12}",
+              "stock_history": r"[A-Za-z0-9.\-]{1,12}:\d{1,3}",
+              "stock_watch": r"[A-Za-z0-9.\-]{1,12}", "stock_unwatch": r"[A-Za-z0-9.\-]{1,12}"}
         if k == "market" and intent.get("action") in mk and re.fullmatch(
                 mk[intent["action"]], str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"],
