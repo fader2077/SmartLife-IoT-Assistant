@@ -19,8 +19,9 @@ Actions (value in brackets):
   book     [tra|hsr]           official booking page (no automated booking:
                                CAPTCHA, ID and payment, and the sites forbid bots)
 
-Keys (free, the user's own, in .env, never logged): CWA_API_KEY,
-TDX_CLIENT_ID, TDX_CLIENT_SECRET. Read-only public data; nothing is bought.
+Keys (free, the user's own, never logged): .env CWA_API_KEY / TDX_CLIENT_ID /
+TDX_CLIENT_SECRET, else the git-ignored files openweatherapi.txt (CWA),
+"Client Id.txt" and "Client Secret.txt" (TDX). Read-only public data.
 """
 import os
 import re
@@ -69,6 +70,22 @@ BOOK = {"tra": "https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query",
         "hsr": "https://irs.thsrc.com.tw/IMINT/"}
 
 
+KEY_FILES = {"CWA_API_KEY": "openweatherapi.txt", "TDX_CLIENT_ID": "Client Id.txt",
+             "TDX_CLIENT_SECRET": "Client Secret.txt"}
+
+
+def secret(name):
+    """.env value, else the first line of its txt file in the project folder."""
+    v = os.getenv(name)
+    if v:
+        return v.strip()
+    f = st.BASE / KEY_FILES[name]
+    try:
+        return f.read_text("utf-8-sig").splitlines()[0].strip()
+    except (OSError, IndexError):
+        return ""
+
+
 def get(url, **kw):
     import requests
     r = requests.get(url, headers=kw.pop("headers", UA), timeout=12, **kw)
@@ -103,7 +120,7 @@ def lower_keys(o):
 # ---------- weather ----------
 
 def cwa_key():
-    return os.getenv("CWA_API_KEY", "")
+    return secret("CWA_API_KEY")
 
 
 def weather(value):
@@ -132,6 +149,15 @@ def county_36h(county):
 
 
 def township(county, district):
+    v = township_values(county, district)
+    if not v:
+        return f"{county}沒有「{district}」。"
+    return (f"🌤️ {county}{v['name']}：{v['wx']}，{v['temp']}°C（體感 {v['feel']}°C），"
+            f"降雨機率 {v['pop']}%")
+
+
+def township_values(county, district):
+    """-> {name, wx, temp, pop, feel} (strings as CWA sends them) or None."""
     ds = COUNTIES[county][0]
     # whole county (~30 townships), then match: "前鎮" -> 前鎮區, "竹北" -> 竹北市
     d = lower_keys(get(CWA + ds, params={"Authorization": cwa_key()}).json())
@@ -141,8 +167,7 @@ def township(county, district):
     loc = next((x for x in locs if x.get("locationname") == district), None) or \
         next((x for x in locs if str(x.get("locationname", "")).startswith(district)), None)
     if not loc:
-        return f"{county}沒有「{district}」。"
-    district = loc["locationname"]
+        return None
     el = {e["elementname"]: e["time"] for e in loc["weatherelement"]}
 
     def first(*names):
@@ -154,11 +179,82 @@ def township(county, district):
                     return next(iter(vals[0].values()))
                 return t.get("value")
         return "--"
-    wx = first("天氣現象", "Wx")
-    temp = first("溫度", "T")
-    pop = first("3小時降雨機率", "PoP6h", "12小時降雨機率", "PoP12h")
-    feel = first("體感溫度", "AT")
-    return f"🌤️ {county}{district}：{wx}，{temp}°C（體感 {feel}°C），降雨機率 {pop}%"
+    return {"name": loc["locationname"], "wx": first("天氣現象", "Wx"), "temp": first("溫度", "T"),
+            "pop": first("3小時降雨機率", "PoP6h", "12小時降雨機率", "PoP12h"),
+            "feel": first("體感溫度", "AT")}
+
+
+# ---------- numeric IDFs (RainProb-I int, OutdoorTemp-I float) ----------
+HOME_DEFAULT = "臺北市中正區"
+_home = {"t": 0.0, "v": None}
+
+
+def home():
+    """(rain %, outdoor °C) for INFO_HOME (a township), refreshed every 10 min;
+    None without a CWA key or on failure (the IDFs then send nothing)."""
+    if time.time() - _home["t"] < 600:
+        return _home["v"]
+    _home["t"] = time.time()
+    county, district = split_place(os.getenv("INFO_HOME") or HOME_DEFAULT)
+    try:
+        v = township_values(county, district) if cwa_key() and county and district else None
+        _home["v"] = (int(float(v["pop"])), float(v["temp"])) if v else None
+    except Exception as e:                       # keep the DA alive; retry in 10 min
+        print("[InfoHub home]", type(e).__name__, flush=True)
+        _home["v"] = None
+    return _home["v"]
+
+
+DERIVED = st.DATA / "outdoor_state.json"
+ALERT_GAP = 3 * 3600                 # one rain notice per 3 h at most
+
+
+def receive_derived(name, value):
+    """WeatherReceiver ODF got a value computed by an IoTtalk function:
+    rainprob / rainalert (Join 30 IDF function), tempdiff (Join 31 join
+    function). Stored for the Dashboard; a RainAlert also goes to Discord."""
+    import json
+    import math
+    try:
+        v = float(value)
+    except ValueError:
+        return
+    if not math.isfinite(v):
+        return
+    try:
+        state = json.loads(DERIVED.read_text("utf-8"))
+    except (OSError, ValueError):
+        state = {}
+    now = time.time()
+    if name.startswith("temp"):
+        state["temp_diff"] = {"value": round(v, 1), "timestamp": now}
+    else:
+        alert = name.startswith("rainalert")
+        last = state.get("rain", {}).get("alerted", 0)
+        state["rain"] = {"value": int(v), "alert": alert, "timestamp": now, "place": home_place(),
+                         "alerted": now if alert and now - last > ALERT_GAP else last}
+        if alert and now - last > ALERT_GAP:
+            with st.database() as db:
+                r = db.execute("SELECT channel FROM timer_commands WHERE channel != '' "
+                               "ORDER BY created DESC LIMIT 1").fetchone()
+                ch = os.getenv("SMARTLIFE_CHANNEL_ID") or (r["channel"] if r else "")
+                if ch:
+                    st.notify_direct(db, ch, f"☔ IoTtalk Join 30 判定：{home_place()} 未來 3 小時"
+                                             f"降雨機率 {int(v)}%，出門帶傘。", "info", kind="rain_alert")
+    tmp = DERIVED.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False), "utf-8")
+    for i in range(10):                  # Windows: replace fails while being read
+        try:
+            os.replace(tmp, DERIVED)
+            break
+        except PermissionError:
+            time.sleep(0.05 * (i + 1))
+    print("[Derived]", name, v, flush=True)
+
+
+def home_place():
+    county, district = split_place(os.getenv("INFO_HOME") or HOME_DEFAULT)
+    return f"{county or ''}{district}"
 
 
 def open_meteo(county):
@@ -181,7 +277,7 @@ def quake(_value=None):
     info = q["earthquakeinfo"]
     mag = info["earthquakemagnitude"]["magnitudevalue"]
     where = info["epicenter"]["location"]
-    return (f"🌏 {info['origintime'][5:16]} 規模 {mag}，深度 {info['focaldepth']} 公里，"
+    return (f"🌏 {info['origintime'][5:16].replace('T', ' ')} 規模 {mag}，深度 {info['focaldepth']} 公里，"
             f"{where}。{q.get('reportcontent', '')}"), None
 
 
@@ -220,7 +316,7 @@ _stations = {}
 
 
 def tdx_ready():
-    return bool(os.getenv("TDX_CLIENT_ID") and os.getenv("TDX_CLIENT_SECRET"))
+    return bool(secret("TDX_CLIENT_ID") and secret("TDX_CLIENT_SECRET"))
 
 
 def tdx(path, **params):
@@ -228,13 +324,20 @@ def tdx(path, **params):
     if time.time() > _tok["exp"]:
         r = requests.post("https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token",
                           data={"grant_type": "client_credentials",
-                                "client_id": os.getenv("TDX_CLIENT_ID"),
-                                "client_secret": os.getenv("TDX_CLIENT_SECRET")}, timeout=12)
+                                "client_id": secret("TDX_CLIENT_ID"),
+                                "client_secret": secret("TDX_CLIENT_SECRET")}, timeout=12)
         r.raise_for_status()
         j = r.json()
         _tok.update(v=j["access_token"], exp=time.time() + j.get("expires_in", 3600) - 60)
-    return get(TDX + path, params={"$format": "JSON", **params},
-               headers={**UA, "Authorization": "Bearer " + _tok["v"]}).json()
+    import requests
+    for wait in (1.5, 3, 0):              # free tier: a few calls per second -> 429
+        try:
+            return get(TDX + path, params={"$format": "JSON", **params},
+                       headers={**UA, "Authorization": "Bearer " + _tok["v"]}).json()
+        except requests.HTTPError as e:
+            if e.response is None or e.response.status_code != 429 or not wait:
+                raise
+            time.sleep(wait)
 
 
 def station_id(kind, name):
@@ -303,12 +406,17 @@ def bus(value):
     if not rows:
         return f"{county} 沒有路線 {route} 的即時資料。", None
     status = {1: "尚未發車", 2: "交管不停", 3: "末班已過", 4: "今日停駛"}
-    out = {0: [], 1: []}
-    for r in sorted(rows, key=lambda r: r.get("StopSequence", 0)):
+    # per direction: stops with a bus coming soonest first (one line per stop name)
+    out = {}
+    for r in sorted(rows, key=lambda r: (r.get("EstimateTime") is None, r.get("EstimateTime") or 0,
+                                         r.get("StopSequence", 0))):
         sec = r.get("EstimateTime")
-        when = f"{sec // 60} 分" if sec is not None else status.get(r.get("StopStatus"), "--")
-        out.setdefault(r.get("Direction", 0), []).append(f"{r['StopName']['Zh_tw']} {when}")
-    soon = [f"{'去程' if k == 0 else '返程'}：" + "、".join(v[:6]) for k, v in out.items() if v]
+        when = ("進站中" if sec < 60 else f"{sec // 60} 分") if sec is not None else \
+            status.get(r.get("StopStatus"), "--")
+        stops = out.setdefault(r.get("Direction", 0), {})
+        stops.setdefault(r["StopName"]["Zh_tw"], when)
+    soon = [f"{'去程' if k == 0 else '返程'}：" + "、".join(f"{n} {w}" for n, w in list(v.items())[:6])
+            for k, v in sorted(out.items())]
     return f"🚌 {county} {route} 預估到站：\n" + "\n".join(soon), None
 
 

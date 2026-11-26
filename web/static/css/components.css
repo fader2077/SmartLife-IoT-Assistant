@@ -105,3 +105,5 @@ a.btn { display: inline-flex; align-items: center; font: 500 .87rem var(--sans);
         border: 1px solid var(--hair); border-radius: var(--r); padding: .45rem .8rem; }
 a.btn:hover { border-color: var(--signal); color: var(--signal); }
 .infotext { min-height: 8rem; font-size: 1rem; line-height: 1.7; }
+.derived { display: grid; gap: .3rem; font-size: .93rem; }
+.derived .warn { color: var(--signal); font-weight: 500; }

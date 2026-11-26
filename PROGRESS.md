@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-27 04:20
+最後更新：2026-11-27 05:25
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -10,7 +10,7 @@
 
 需要你動手（依重要性）：
 1. **C 槽 92%，剩約 71 GB，凌晨還在變少**：04:18 有其他程式下載 Qwen2.5-7B 到 Hugging Face 快取（不是 SmartLife）。最快的空間：清空資源回收筒（49 GB）、`pip cache purge`（39 GB）。詳情 `/pc_disk`。
-2. **IoTtalk 伺服器每天 05:00 重置**（11/25、11/26 都發生）：已做自動重新綁定，明天 05:00 後看 Discord 有沒有「🔗 已自動重新綁定…」。**Bulb 仍要手動**：重新整理 Bulb 網頁，到 IoTtalk GUI 點一下 Bulb 方塊。目前是 9163.Bulb。
+2. **IoTtalk 伺服器每天 05:00 重置**（11/25、11/26 都發生）：已做自動重新綁定，明天 05:00 後看 Discord 有沒有「🔗 已自動重新綁定…」。**Bulb 仍要手動**：重新整理 Bulb 網頁，到 IoTtalk GUI 點一下 Bulb 方塊。目前是 b9bb.Bulb（2026-11-27 05:12）。
 3. 行事曆（選用）：Google 日曆「iCal 格式的私密網址」貼到 `.env` 的 `CALENDAR_ICS=`，然後 `py start_all.py stop`、`py start_all.py`。
 4. 開機自動啟動（選用）：`py tools\autostart.py install`（移除：`remove`）。
 5. 我半夜的測試：Discord #iottalk 多了約 91 則測試訊息；另外 23:00 後 Dashboard 測試讓喇叭念了 16 次回覆（已修好，23–7 點安靜）。
@@ -36,7 +36,16 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-27 04:20 InfoHub：天氣、匯率、新聞、臺鐵／高鐵／公車（最新）
+## 2026-11-27 05:25 IoTtalk 端運算：數值 IDF、IDF 函式、多輸入 Join 函式（最新）
+
+- InfoHub 新增 `RainProb-I`（int）與 `OutdoorTemp-I`（float），地點 `.env` 的 `INFO_HOME`（預設臺北市中正區）。
+- Join 30（IDF 函式）：降雨機率 ≥60% 判定 RainAlert → WeatherReceiver → Discord 提醒（每 3 小時最多一次）。
+- Join 31（多輸入 Join 函式）：M2 溫度 − 氣象署溫度。實測 +5.6°C（24.59 − 19.0）。Join 5/6/7 未變。
+- 金鑰：讀 openweatherapi.txt（CWA）、Client Id.txt／Client Secret.txt（TDX），這些檔已加入 .gitignore。真金鑰實測：鄉鎮天氣、地震、臺鐵、高鐵、公車都正常。
+- 05:00 IoTtalk 重置後專案被停止、綁定全掉：已重綁、Bulb 改為 b9bb.Bulb、專案已開啟；rebind 之後會自動開啟停止的專案。
+- 測試：離線 24/24 PASS。
+
+## 2026-11-27 04:20 InfoHub：天氣、匯率、新聞、臺鐵／高鐵／公車
 
 - 新 IoTtalk 裝置 InfoHub（DM 322，DF 799/800，Join 28/29），已綁定，真實 E2E 通過（1–2.6 秒來回）。
 - Discord `/info`（第 100 個指令，已達上限）；Dashboard 新分頁「資訊」。

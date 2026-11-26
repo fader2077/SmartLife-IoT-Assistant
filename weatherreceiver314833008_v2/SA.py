@@ -42,6 +42,14 @@ def message_o_314833008_v2(data):
     name, value = msg.split(":", 1)
     name = name.strip().lower()
 
+    # values computed by IoTtalk Join functions (Join 30 / 31, InfoHub)
+    if name.startswith(("rainprob", "rainalert", "tempdiff")):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        import info
+        info.receive_derived(name, value.strip())
+        return
+
     if name.startswith("co2"):
         key = "co2"
     elif name.startswith("humidity"):

@@ -23,7 +23,20 @@ export function init() {
   wxHistory(); setInterval(wxHistory, 60000);
 }
 
+// values computed inside IoTtalk (Join functions), stale after 5 min
+function derived(d, now) {
+  const fresh = x => x && now - x.timestamp < 300;
+  const r = d && d.rain, t = d && d.temp_diff, out = [];
+  out.push(fresh(r) ? `<span class="${r.alert ? 'warn' : ''}">☔ ${esc(r.place)} 降雨 <b class="num">${r.value}%</b>` +
+    `${r.alert ? '（≥60%：Join 30 判定要帶傘）' : '（&lt;60%）'}</span>` : '<span class="muted">☔ 降雨機率：等待 InfoHub（每分鐘）</span>');
+  out.push(fresh(t) ? `<span>🌡️ M2 − 氣象署 溫差 <b class="num">${t.value > 0 ? '+' : ''}${t.value}°C</b>（Join 31）</span>`
+    : '<span class="muted">🌡️ 溫差：等待 M2 與 InfoHub 都有新值</span>');
+  return out.join('');
+}
+
 export function render(s) {
+  const fx = derived(s.derived, s.now);
+  if ($('iotfx').dataset.v !== fx) { $('iotfx').dataset.v = fx; $('iotfx').innerHTML = fx; }
   const b = s.bulb, c = b.color || [255, 255, 255], lv = b.brightness ?? 1;
   const rgb = `rgb(${c.map(v => Math.round(v * lv)).join(',')})`;
   $('bulb').style.background = rgb;

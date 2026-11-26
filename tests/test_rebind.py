@@ -46,6 +46,12 @@ class Fake:
     def restart(self):
         self.restarted += 1
 
+    stopped = False
+
+    def ensure_on(self):
+        was, self.stopped = self.stopped, False
+        return was
+
 
 f = Fake()
 b, sk = rb.rebind(client=f)
@@ -53,6 +59,10 @@ assert b == ["m2hw7314833008"] and f.bound == [("5863", "m2hw7314833008", 77)] a
 assert sorted(sk) == ["Bulb", "GPS"]
 t = rb.text(b, sk)
 assert "已自動重新綁定 1 個" in t and "Bulb 請重新整理" in t
+assert "專案原本是停止" not in t
+f3 = Fake(); f3.stopped = True
+b3, sk3 = rb.rebind(client=f3)
+assert f3.stopped is False and "已重新開啟" in rb.text(b3, sk3)
 f2 = Fake()
 assert rb.rebind(dry_run=True, client=f2)[0] == ["m2hw7314833008"] and f2.bound == [] and f2.restarted == 0
 assert "沒有需要重新綁定" in rb.text([], ["GPS"]) and "Bulb" not in rb.text([], ["GPS"])

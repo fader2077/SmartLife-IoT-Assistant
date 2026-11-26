@@ -269,6 +269,7 @@ def state():
         "market_text": json.loads(mtext["body"])["text"] if mtext else None,
         "market_image": Path(json.loads(mpic["body"])["files"][0]).name if mpic else None,
         "info_text": json.loads(itext["body"])["text"] if itext else None,
+        "derived": read_json("outdoor_state.json"),     # IoTtalk Join 30 / 31 results
         "events": events,
         "last_seen": last_seen,
         "location": fix,

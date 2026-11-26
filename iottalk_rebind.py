@@ -90,6 +90,16 @@ class Client:
     def restart(self):
         self.post("/restart_project", {"p_id": P_ID})
 
+    def ensure_on(self):
+        """Turn the project on if it is stopped. -> True if it was stopped.
+        classgui's status is inverted: "Exec" = stopped (the GUI then shows the
+        "turn on" key), "Stop" = running. Seen 2026-11-27 after the 05:00 reset:
+        bindings back but nothing flowed until the project was turned on."""
+        if self.post("/get_project_status", {"p_id": P_ID}).text.strip() == "Exec":
+            self.post("/turn_on_project", {"p_id": P_ID})
+            return True
+        return False
+
 
 def rebind(dry_run=False, client=None):
     """-> (bound [names], skipped [shown names]); raises on login failure."""
@@ -112,6 +122,8 @@ def rebind(dry_run=False, client=None):
         bound.append(pick[0])
     if bound and not dry_run:
         c.restart()
+    global reopened
+    reopened = not dry_run and c.ensure_on()
     return bound, skipped
 
 
@@ -138,12 +150,17 @@ def bind_bulb(name, client=None):
     raise RuntimeError("專案裡沒有 Bulb 方塊（Color-O、Luminance-O）")
 
 
+reopened = False                 # last rebind() found the project stopped
+
+
 def text(bound, skipped):
     names = sorted(set(bound))
     skipped = sorted(set(skipped))
     bulb = any("bulb" in s.lower() for s in skipped)
     tail = (f"未處理：{'、'.join(skipped)}" +
             ("（Bulb 請重新整理網頁後在 GUI 綁定）" if bulb else "") + "。") if skipped else ""
+    if reopened:
+        tail += "IoTtalk 專案原本是停止狀態，已重新開啟。"
     if not names:
         return "🔗 IoTtalk 綁定檢查：沒有需要重新綁定的裝置。" + tail
     return (f"🔗 已自動重新綁定 {len(names)} 個 IoTtalk 裝置（{len(bound)} 個方塊）："

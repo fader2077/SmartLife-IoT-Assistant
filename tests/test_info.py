@@ -102,6 +102,7 @@ assert "官方" in info.execute("book", "hsr")[0]
 
 # no keys: clear messages, never a crash
 os.environ.pop("TDX_CLIENT_ID")
+info.KEY_FILES = {k: "no-such-key-file.txt" for k in info.KEY_FILES}   # ignore real key files
 assert "TDX_CLIENT_ID" in info.execute("bus", "台北市 307")[0]
 info.get = lambda *a, **k: (_ for _ in ()).throw(TimeoutError())
 assert info.execute("news", "")[0] == "資訊查詢失敗（news）：TimeoutError"
@@ -111,4 +112,26 @@ assert assistant.validate({"intent": "info", "action": "weather", "value": "臺�
 assert assistant.validate({"intent": "info", "action": "train", "value": "臺北 新竹 18:00"})
 assert assistant.validate({"intent": "info", "action": "weather", "value": "<img src=x>"}) is None
 assert assistant.validate({"intent": "info", "action": "shell", "value": ""}) is None
+# values computed by IoTtalk Join 30 / 31 arriving at WeatherReceiver
+import json
+import tempfile
+import smart_timer as st
+tmp = Path(tempfile.mkdtemp())
+st.DB = tmp / "t.db"
+st.init_db()
+info.DERIVED = tmp / "outdoor_state.json"
+os.environ["SMARTLIFE_CHANNEL_ID"] = "123"
+info.receive_derived("rainprob_314833008", "20")
+info.receive_derived("tempdiff_314833008", "5.6")
+d = json.loads(info.DERIVED.read_text("utf-8"))
+assert d["rain"]["value"] == 20 and d["rain"]["alert"] is False and d["temp_diff"]["value"] == 5.6
+info.receive_derived("rainalert_314833008", "75")
+info.receive_derived("rainalert_314833008", "80")          # within 3 h: no second notice
+with st.database() as db:
+    notes = [json.loads(r["body"]) for r in db.execute("SELECT body FROM timer_events WHERE source = 'info'")]
+assert len(notes) == 1 and "降雨機率 75%" in notes[0]["text"] and notes[0]["channel"] == "123", notes
+d = json.loads(info.DERIVED.read_text("utf-8"))
+assert d["rain"]["alert"] is True and d["rain"]["value"] == 80
+info.receive_derived("tempdiff_314833008", "nan")           # ignored
+assert json.loads(info.DERIVED.read_text("utf-8"))["temp_diff"]["value"] == 5.6
 print("PASS test_info")

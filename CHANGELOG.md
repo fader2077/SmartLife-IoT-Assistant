@@ -352,3 +352,15 @@
 - CWA JSON has shipped in camelCase and PascalCase: keys are lower-cased before parsing; districts match by prefix (前鎮 -> 前鎮區, 竹北 -> 竹北市).
 - Discord `/info kind query` (command 100 of Discord's 100: new features must now go into existing commands). Dashboard tab 資訊 (cards/info.js; reply text escaped, only https links made clickable). Whitelist entry in `assistant.validate`.
 - Real E2E through IoTtalk: rate 2.0 s, news 2.5 s, weather 2.6 s, train / book 1.0 s. `tests/test_info.py` covers both CWA formats, TDX train / HSR / bus parsing, missing keys, network failure and the whitelist.
+
+## 2026-11-27 — logic inside IoTtalk: typed IDFs, IDF function, multi-input Join function
+
+- InfoHub DM now has 3 IDFs: `InfoResult-I` (string), `RainProb-I_314833008` (int 0–100, df_id 801), `OutdoorTemp-I_314833008` (float, df_id 802). Values come from CWA for `INFO_HOME` (default 臺北市中正區), one sample a minute.
+- Join 30: RainProb-I -> WeatherReceiver `message-o-314833008-v2`, IDF function `rainalert_314833008` (fn 998): >= 60 % sends `RainAlert_314833008: N`, else `RainProb_314833008: N`.
+- Join 31: M2 `Temperature_314833008` + `OutdoorTemp-I` -> `message-o-314833008-v2`, join function `tempdiff_314833008` (fn 999): `TempDiff_314833008: M2 - CWA`. Joins 5/6/7 unchanged (checked: IDF function 979, ODF x1).
+- WeatherReceiver SA: rainprob / rainalert / tempdiff go to `info.receive_derived` (outdoor_state.json, git-ignored); a RainAlert posts one Discord notice per 3 h via `smart_timer.notify_direct`. Dashboard M2 card shows both values.
+- The DM could not be edited while in the project: the InfoHub object was removed and re-added (new object ids), Joins 28/29 recreated with the same names.
+- Keys: `info.secret()` reads .env, else `openweatherapi.txt` (CWA), `Client Id.txt` / `Client Secret.txt` (TDX). Those files and `tdcpass.txt`, `eduac.txt` were not git-ignored; added to .gitignore (never committed, checked).
+- TDX free tier returns 429 on bursts: retry after 1.5 s and 3 s. Bus stops sorted by soonest arrival.
+- Incident 05:00–05:15: after IoTtalk's daily reset the project was left stopped (classgui status "Exec" means stopped) and every binding was gone; 9163.Bulb expired. Rebound all, Bulb is now b9bb.Bulb, turned the project on. `iottalk_rebind.rebind()` now also turns a stopped project on (`Client.ensure_on`) and says so in its Discord text.
+- Real data: Join 30 sent `RainProb_314833008: 20`; Join 31 sent `TempDiff_314833008: 5.6` (M2 24.59 - CWA 19.0, confirms argument order). Rain alert path tested offline only (cannot force >= 60 %). Live with keys: township weather, quake, TRA, THSR, bus (臺北 / 臺中 / 高雄).

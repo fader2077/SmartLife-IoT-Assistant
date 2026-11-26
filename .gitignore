@@ -30,3 +30,10 @@ pet_pos.json
 pc_test/
 closed_snapshots/
 fun_out/
+
+# InfoHub keys and account notes (never commit)
+Client Id.txt
+Client Secret.txt
+tdcpass.txt
+eduac.txt
+outdoor_state.json
