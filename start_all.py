@@ -41,6 +41,7 @@ SERVICES = {
     "pcagent":         ("pcagent314833008", "py", "DAI.py", True),
     "funhub":          ("funhub314833008", "py", "DAI.py", True),
     "market":          ("marketwatch314833008", "py", "DAI.py", True),
+    "scene":           ("scenecontroller314833008", "py", "DAI.py", True),
     "posemonitor":     ("posemonitor314833008", VENV("pose"), "DAI.py", True),
     # closing the pet from its menu is a choice, not a crash
     "pet":             (".", "py", "desktop_pet.py", False),

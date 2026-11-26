@@ -92,6 +92,9 @@ class SmartLifeBot(commands.Bot):
         print(f"已註冊 {len(synced)} 個指令")
 
 
+import discord_log
+discord_log.install()      # every channel post is also kept in SQLite for the Dashboard
+
 bot = SmartLifeBot(
     command_prefix="!",
     intents=discord.Intents.default()
@@ -289,10 +292,12 @@ register_music(bot)
 from pc import register_pc
 from funhub import register_fun
 from market import register_market
+from scene import register_scene
 
 register_pc(bot)
 register_fun(bot)
 register_market(bot)
+register_scene(bot)
 
 # ===== Phase 5: PoseMonitor commands (pose.py; inference runs in its DA) =====
 

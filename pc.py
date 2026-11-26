@@ -721,6 +721,12 @@ def execute(action, value):
                 if n else f"找不到 {name} 的視窗。")
     if action == "net":
         return net_report()
+    if action == "life":
+        import life
+        return life.report()
+    if action == "defender":
+        import life
+        return life.defender()[0]
     if action in desktop.ACTIONS:
         return desktop.execute(action, value)
     if action in pctools.ACTIONS:
@@ -737,12 +743,15 @@ def receive_command(data):
         cmd = st.claim_command(db, data, "pc")
         if not cmd:
             return
+    files = None
     try:
         text = execute(cmd["action"], cmd.get("value"))
+        if isinstance(text, tuple):                   # (text, [image paths])
+            text, files = text
     except Exception as e:
         text = f"電腦指令執行失敗：{e!r}"
     with st.database() as db:
-        st.emit(db, cmd["id"], text, ack=True, source="pc")
+        st.emit(db, cmd["id"], text, ack=True, source="pc", files=files)
     print("[PC Command]", cmd["action"], "->", text, flush=True)
 
 
@@ -848,6 +857,10 @@ def register_pc(bot):
                       description="開機自動啟動的程式清單（只列出）")
     async def pc_startup(i: discord.Interaction):
         await send(i, "startup")
+
+    @bot.tree.command(name="life", description="生活紀錄：今天與近 7 天電腦時間的分類（開發、文書、溝通、娛樂…）")
+    async def life_cmd(i: discord.Interaction):
+        await send(i, "life")
 
     @bot.tree.command(name="pc_media",
                       description="背景播放控制（預設 Spotify）：狀態、播放、暫停、上一首、下一首")

@@ -19,6 +19,8 @@ import smart_timer as st
 import gps
 import watchdog
 import pc as pc_mod
+import life
+import discord_log
 
 app = Flask(__name__, static_folder=None)   # /static served from web/static
 WEB = st.BASE / "web"
@@ -127,6 +129,14 @@ def state():
             "SELECT body FROM timer_events WHERE source = 'pc' AND "
             "json_extract(body, '$.text') LIKE '🎵%' ORDER BY rowid DESC LIMIT 1").fetchone()
         funs = fun_state(db)
+        stext = db.execute(
+            "SELECT body FROM timer_events WHERE source = 'scene' AND "
+            "json_extract(body, '$.text') != '' AND received = 1 "
+            "ORDER BY rowid DESC LIMIT 1").fetchone()
+        lpic = db.execute(
+            "SELECT body FROM timer_events WHERE source = 'pc' AND "
+            "json_extract(body, '$.files') IS NOT NULL AND received = 1 "
+            "ORDER BY rowid DESC LIMIT 1").fetchone()
         mk = db.execute(
             "SELECT body FROM timer_events WHERE source = 'market' AND "
             "json_extract(body, '$.kind') = 'market_stats' AND received = 1 "
@@ -149,6 +159,11 @@ def state():
         avatar = "waiting"
     elif "speak" in voice_busy:
         avatar = "waving"
+    elif pc and now - pc["created"] < 150 and \
+            json.loads(pc["body"])["stats"].get("cpu", 0) >= 85:
+        avatar = "hot"                         # SmartPet: CPU busy -> sweating
+    elif last.get("kind") == "pc_break":
+        avatar = "tired"                       # long continuous use -> rest
     elif "失敗" in last.get("text", "") or last.get("kind") == "stale":
         avatar = "failed"
     elif last.get("kind") in ("study_done", "break_done", "sleep",
@@ -190,6 +205,10 @@ def state():
         "pc_usage": pc_mod.usage_today(),
         "media": json.loads(media["body"])["text"] if media else None,
         **funs,
+        "scene_text": json.loads(stext["body"])["text"] if stext else None,
+        "life_today": life.by_category(time.strftime("%Y-%m-%d")),
+        "life_image": Path(json.loads(lpic["body"])["files"][0]).name if lpic else None,
+        "discord_log": discord_log.recent(25),
         "market": {k: json.loads(mk["body"]).get(k) for k in ("prices", "time")} if mk else None,
         "market_text": json.loads(mtext["body"])["text"] if mtext else None,
         "market_image": Path(json.loads(mpic["body"])["files"][0]).name if mpic else None,

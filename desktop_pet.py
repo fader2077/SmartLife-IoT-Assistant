@@ -31,7 +31,8 @@ KEY = "#ff00fe"                   # window colour made transparent
 INK, PANEL, SIGNAL = "#191919", "#f5f4f0", "#e96a26"
 FONT = ("Microsoft JhengHei", 10)
 CELL_W, CELL_H = 192, 208         # web/static/pet.webp: 8 x 11 cells
-STATES = {"idle": (0, 7), "waving": (3, 4), "waiting": (6, 6),
+STATES = {"hot": (6, 6), "tired": (5, 8),
+          "idle": (0, 7), "waving": (3, 4), "waiting": (6, 6),
           "jumping": (4, 5), "review": (8, 6), "failed": (5, 8)}
 BUBBLE_SECONDS = 8
 

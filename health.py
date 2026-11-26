@@ -43,7 +43,7 @@ def m2_age(now):
 
 
 def report(now=None, svc=None, sup=None, alerts=None, net=None, m2=None,
-           disk=None, backup=None):
+           disk=None, backup=None, defender=None):
     """Pure formatter; every argument can be injected for tests."""
     now = now or time.time()
     svc = services() if svc is None else svc
@@ -67,6 +67,14 @@ def report(now=None, svc=None, sup=None, alerts=None, net=None, m2=None,
                                   else f"⚠️ {m2 / 60:.0f} 分鐘沒更新"))
     lines.append(f"・磁碟 C: 已用 {disk:.0f}%" + ("（偏滿，見 /pc_disk）" if disk >= 90 else ""))
     lines.append("・" + backup.split("還原：")[0].rstrip("，。") + "。")
+    if defender is None:
+        try:
+            import life
+            defender = life.defender()[0]
+        except Exception:
+            defender = "🛡️ Defender：無法讀取狀態"
+    if defender:
+        lines.append("・" + defender.split("（只讀")[0])
     if alerts:
         lines.append("・目前告警：" + "；".join(a[:40] for a in alerts))
     return "\n".join(lines)

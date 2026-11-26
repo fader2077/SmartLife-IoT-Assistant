@@ -78,6 +78,12 @@ def validate(intent):
               "all": r"", "stock": r"[A-Za-z0-9.\-]{0,12}",
               "stock_history": r"[A-Za-z0-9.\-]{1,12}:\d{1,3}",
               "stock_watch": r"[A-Za-z0-9.\-]{1,12}", "stock_unwatch": r"[A-Za-z0-9.\-]{1,12}"}
+        sc = {"scene": r"(study|lab|meeting|game|rest|sleep)(:dry)?",
+              "workspace": r"(coding|research|test)(:dry)?", "scenes": r""}
+        if k == "scene" and intent.get("action") in sc and re.fullmatch(
+                sc[intent["action"]], str(intent.get("value", ""))):
+            return {"intent": k, "action": intent["action"],
+                    "value": str(intent.get("value", ""))}
         if k == "market" and intent.get("action") in mk and re.fullmatch(
                 mk[intent["action"]], str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"],
@@ -86,7 +92,7 @@ def validate(intent):
                 fun[intent["action"]], str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"],
                     "value": str(intent.get("value", ""))}
-        if k == "pc" and intent.get("action") in ("limit", "startup", "net"):
+        if k == "pc" and intent.get("action") in ("limit", "startup", "net", "life", "defender"):
             return {"intent": k, "action": intent["action"]}
         val = str(intent.get("value", "status"))
         if k == "pc" and (
@@ -426,6 +432,10 @@ def register_assistant(bot, state, save_state, rgb):
                                             target="pose",
                                             value=intent["minutes"])
                     reply = f"姿態提醒暫停 {intent['minutes']} 分鐘命令已送出。"
+                elif intent["intent"] == "scene":
+                    await asyncio.to_thread(st.submit, intent["action"], cid,
+                                            target="scene", value=intent["value"])
+                    reply = "情境指令已送出，等待 SceneController 回應。"
                 elif intent["intent"] == "market":
                     await asyncio.to_thread(st.submit, intent["action"], cid,
                                             target="market", value=intent["value"])

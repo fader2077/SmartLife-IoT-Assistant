@@ -27,7 +27,7 @@ TEST_MEDIA = "smartlife-test-audio"
 LAUNCH = json.loads(os.getenv("PC_LAUNCH", "{}")) or {
     "spotify": "spotify:", "notepad": "notepad.exe", "calculator": "calc.exe",
     "explorer": "explorer.exe", "vscode": "vscode:", "edge": "microsoft-edge:",
-    "taskmgr": "taskmgr.exe"}
+    "taskmgr": "taskmgr.exe", "terminal": "wt.exe"}
 STATUS = {0: "已關閉", 1: "已開啟", 2: "切換中", 3: "已停止", 4: "播放中", 5: "已暫停"}
 
 
