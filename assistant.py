@@ -67,8 +67,17 @@ def validate(intent):
                                                   "calendar", "health",
                                                   "morning"):
             return {"intent": k, "action": intent["action"]}
-        if k == "pc" and intent.get("action") in ("limit", "startup"):
+        if k == "pc" and intent.get("action") in ("limit", "startup", "net"):
             return {"intent": k, "action": intent["action"]}
+        val = str(intent.get("value", "status"))
+        if k == "pc" and (
+                intent.get("action") == "media" and re.fullmatch(
+                    r"(status|play|pause|toggle|next|previous)(:[a-z0-9]{1,20})?", val)
+                or intent.get("action") == "volume" and re.fullmatch(
+                    r"status|mute|unmute|100|[1-9]?[0-9]", val)
+                or intent.get("action") in ("notify", "open", "ls", "cd")
+                and 0 < len(val) <= 200):
+            return {"intent": k, "action": intent["action"], "value": val}
         safe = {"clean": ("pip", "temp", "recycle", "test", "test:confirm"),
                 "focus": ("on", "off", "test"),
                 "downloads": ("", "test", "test:confirm")}
@@ -339,7 +348,8 @@ def register_assistant(bot, state, save_state, rgb):
             await bot.fetch_channel(channel_id)
         await channel.send(f"🗣️ 「{text}」\n🤖 {reply}",
                            allowed_mentions=discord.AllowedMentions.none())
-        if speak:
+        import scenes
+        if speak and scenes.VOICE:
             await asyncio.to_thread(st.submit, "speak", channel_id,
                                     target="voice", value=reply)
         return intent, reply
@@ -412,7 +422,8 @@ def register_assistant(bot, state, save_state, rgb):
                 await ch.send(f"🖥️ Dashboard：{reply}",
                               allowed_mentions=discord.AllowedMentions.none())
                 import scenes                  # spoken echo respects QUIET_HOURS
-                await scenes.say(cid, reply)
+                if scenes.VOICE:               # the Dashboard already shows it
+                    await scenes.say(cid, reply)
             except Exception as e:
                 print("[Dashboard Request Error]", repr(e))
 
@@ -426,6 +437,25 @@ def register_assistant(bot, state, save_state, rgb):
                                 target="voice", **extra)
         await i.response.send_message(
             "已送出命令至 IoTtalk，等待 VoiceAssistant 回應…", ephemeral=True)
+
+    @bot.tree.command(name="ask",
+                      description="文字指令（規則優先，LLM 只做選配的解析）")
+    async def ask(i: discord.Interaction, text: str):
+        await i.response.send_message("處理中…", ephemeral=True)
+        await handle(text[:100], i.channel_id, str(i.user.id), speak=False)
+
+    @bot.tree.command(name="forecast", description="今天／明天天氣預報（Open-Meteo）")
+    async def forecast_cmd(i: discord.Interaction,
+                           day: Literal["today", "tomorrow"] = "tomorrow"):
+        import forecast
+        await i.response.defer(ephemeral=True)
+        text = await asyncio.to_thread(forecast.summary,
+                                       0 if day == "today" else 1)
+        await i.followup.send("🌦️ " + text, ephemeral=True)
+
+    import scenes
+    if not scenes.VOICE:               # SmartLife Desktop: voice retired
+        return
 
     @bot.tree.command(name="voice_listen",
                       description="讓電腦麥克風聆聽一句語音指令（秒）")
@@ -443,15 +473,6 @@ def register_assistant(bot, state, save_state, rgb):
     async def voice_text(i: discord.Interaction, text: str):
         await i.response.send_message("處理中…", ephemeral=True)
         await handle(text[:100], i.channel_id, str(i.user.id))
-
-    @bot.tree.command(name="forecast", description="今天／明天天氣預報（Open-Meteo，依手機約略位置）")
-    async def forecast_cmd(i: discord.Interaction,
-                           day: Literal["today", "tomorrow"] = "tomorrow"):
-        import forecast
-        await i.response.defer(ephemeral=True)
-        text = await asyncio.to_thread(forecast.summary,
-                                       0 if day == "today" else 1)
-        await i.followup.send("🌦️ " + text, ephemeral=True)
 
     @bot.tree.command(name="voice_say", description="用喇叭唸出一段文字（TTS 測試）")
     async def voice_say(i: discord.Interaction, text: str):

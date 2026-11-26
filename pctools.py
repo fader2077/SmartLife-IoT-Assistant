@@ -33,7 +33,7 @@ from pathlib import Path
 import smart_timer as st
 import summary
 
-ACTIONS = {"clean", "limit", "focus", "downloads", "startup"}
+ACTIONS = {"clean", "limit", "focus", "downloads", "startup", "ls", "cd"}
 LIMIT_MIN = int(os.getenv("PC_DISTRACT_LIMIT", 30))          # per keyword, 0 = off
 LIMIT_ACTION = os.getenv("PC_LIMIT_ACTION", "notify")        # notify | close_tab
 FOCUS_HIDE = [w.strip().lower() for w in os.getenv(
@@ -183,6 +183,11 @@ def close_tab(word):
     app, title = _foreground()
     if app.lower() not in BROWSERS or word.lower() not in title.lower():
         return False
+    try:
+        import desktop
+        desktop.snapshot(ctypes.windll.user32.GetForegroundWindow(), "tab_" + word)
+    except Exception as e:                        # never blocks the close
+        print("[PC Snapshot]", repr(e), flush=True)
     k = ctypes.windll.user32.keybd_event
     k(0x11, 0, 0, 0)                              # Ctrl down
     k(0x57, 0, 0, 0)                              # W down
@@ -323,9 +328,9 @@ def to_recycle_bin(paths):
 
 def downloads(value):
     where, _, confirm = str(value or "").partition(":")
-    if where not in ("", "test"):
+    if where not in ("", "test", "here"):
         where, confirm = "", where
-    path = test_dir() if where == "test" else Path.home() / "Downloads"
+    path = {"test": test_dir(), "here": cwd()}.get(where, Path.home() / "Downloads")
     info = downloads_scan(path)
     extra = sum(b * len(d) for _, d, b in info["dups"])
     if confirm == "confirm":
@@ -335,7 +340,7 @@ def downloads(value):
         return (f"🗂️ 已把 {len(moved) - len(left)} 個重複檔移到資源回收筒"
                 f"（{size(extra)}，可從回收筒還原）"
                 + ("。" if ok and not left else f"；{len(left)} 個失敗。"))
-    text = f"🗂️ {'測試資料夾' if where == 'test' else '下載資料夾'}："
+    text = "🗂️ " + {"test": "測試資料夾", "here": str(path)}.get(where, "下載資料夾") + "："
     if info["dups"]:
         text += f"重複檔 {sum(len(d) for _, d, _ in info['dups'])} 個，共 {size(extra)}（" + \
             "、".join(f"{Path(k).name[:30]} ×{len(d) + 1}"
@@ -347,6 +352,48 @@ def downloads(value):
             f"{n[:30]} {size(b)}" for n, b, _ in info["old"][:5])
     return text + ("。這次沒有移動任何檔案；要把重複檔（保留最舊一份）移到資源回收筒，"
                    "請用 /pc_downloads confirm:True。" if info["dups"] else "。")
+
+
+# ---------- ls / cd (read-only browsing for /pc_downloads here) ----------
+
+def cwd():
+    p = Path(summary.kv_get("pc_cwd") or Path.home())
+    return p if p.is_dir() else Path.home()
+
+
+def resolve(base, arg):
+    arg = os.path.expandvars(os.path.expanduser(str(arg or "").strip().strip('"')))
+    return Path(os.path.normpath(base / arg)) if arg else base
+
+
+def cd(value):
+    p = resolve(cwd(), value)
+    if not p.is_dir():
+        return f"📁 找不到資料夾：{p}"
+    summary.kv_set("pc_cwd", str(p))
+    return f"📁 目前資料夾：{p}\n" + ls("")
+
+
+def ls(value, limit=30):
+    p = resolve(cwd(), value)
+    if not p.is_dir():
+        return f"📁 找不到資料夾：{p}"
+    rows = []
+    try:
+        for e in p.iterdir():
+            try:
+                rows.append((not e.is_dir(), e.name.lower(), e.name,
+                             e.is_dir(), 0 if e.is_dir() else e.stat().st_size))
+            except OSError:
+                pass
+    except OSError as e:
+        return f"📁 無法讀取 {p}：{e.strerror}"
+    rows.sort()
+    shown = [("📁 " + n) if d else f"📄 {n}（{size(b)}）"
+             for _, _, n, d, b in rows[:limit]]
+    return (f"📂 {p}（{sum(r[3] for r in rows)} 個資料夾、"
+            f"{sum(not r[3] for r in rows)} 個檔案，只讀）\n" + "\n".join(shown)
+            + (f"\n…還有 {len(rows) - limit} 項" if len(rows) > limit else ""))
 
 
 # ---------- startup apps ----------
@@ -399,4 +446,8 @@ def execute(action, value):
         return downloads(value)
     if action == "startup":
         return startup()
+    if action == "ls":
+        return ls(value)
+    if action == "cd":
+        return cd(value)
     return f"不支援的電腦指令：{action}"

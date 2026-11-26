@@ -1,8 +1,8 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 11:35
+最後更新：2026-11-26 12:08
 
-目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
+目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
 ## 起床先看這裡（2026-11-26 06:29 整理）
 
@@ -24,7 +24,42 @@
 
 今晚新增的指令一覽：`/pc` `/pc_usage` `/pc_cleanup` `/pc_close` `/pc_disk` `/pc_lock` `/pc_screen_off` `/pc_guard` `/daily_summary` `/weekly_summary` `/calendar` `/backup_status` `/health` `/iottalk_status` `/pause` `/resume` `/pomodoro`
 
-## 2026-11-26 11:35 電腦工具：清理、分心上限、讀書工作區、下載整理、開機啟動（最新）
+## SmartLife Desktop 階段表（2026-11-26 起）
+
+- [x] 範圍調整：AGENTS.md 第 0 節、README.md；GPS／語音／TTS 服務停用（程式保留，`SMARTLIFE_GPS=1`／`SMARTLIFE_VOICE=1` 可回顧）。
+- [x] 1. SmartTimer：計時、暫停、番茄鐘、待辦、提醒、喝水、鬧鐘、睡前（2026-11-23 起真實 E2E PASS）。
+- [x] 2. MusicPlayer：本機播放（11-23 PASS）、系統音量 `/pc_volume`、Spotify 背景控制 `/pc_media`（12:08）。
+- [x] 3. PC Monitor：CPU／RAM／磁碟／程序（11-25）、網路速度與連線最多的程式 `/pc_net`（12:08）。
+- [ ] 4. Desktop Automation：通知、允許清單開程式、清理、下載整理、`/pc_ls` `/pc_cd` 已完成；**下一步**：讀書開始自動進入專注模式（最小化聊天視窗）、休息自動還原。
+- [ ] 5. Dashboard：新指令（媒體、音量、專注、清理預覽、網路）加到 Dashboard 按鈕。
+- [ ] 6. FunHub：新 IoTtalk 裝置（FunRequest-O／FunResult-I）＋塔羅、星座官方連結、梗圖、學習扭蛋。
+- [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
+
+## 2026-11-26 12:08 Desktop Controller：Spotify 背景控制、音量、通知、開程式、關閉前截圖、網路、資料夾瀏覽（最新）
+
+- `desktop.py`（PCAgent 經 IoTtalk 執行）：
+  - `/pc_media action app`：Windows 媒體工作階段（winrt GlobalSystemMediaTransportControls）控制背景播放，預設 Spotify；不用 Spotify Web API、不模擬按鍵。
+  - `/pc_volume`：系統主音量（pycaw）。
+  - Windows 通知：取代已停用的 TTS。情境提醒（`scenes.say`）改送 `notify` 給 PCAgent，經 IoTtalk 顯示 Windows 通知；安靜時段 23–7 不跳。
+  - `/pc_open`：只開 `PC_LAUNCH` 允許清單（spotify、notepad、calculator、explorer、vscode、edge、taskmgr）。
+  - 關閉前截圖：`/pc_close` 與分心上限關分頁前，用 PrintWindow 擷取該視窗存到 `closed_snapshots\`（保留 50 張、不上傳、已加入 .gitignore）。
+- `pc.py`：網路速度（每 5 秒取樣）放進 `/pc` 與 Dashboard 心跳；`/pc_net` 列出連線最多的程式。
+- `pctools.py`：`/pc_ls`、`/pc_cd`（只讀，目前資料夾存在 kv `pc_cwd`）；`/pc_downloads here:True` 改掃目前資料夾。
+- 停用服務：triplogger、phonegps、voiceassistant、qwen（Qwen TTS 原本常駐約 400 MB 記憶體）；watchdog 不再 ping voice；`/voice_*` 指令不註冊，改用 `/ask` 文字指令。
+- 新套件（Python 3.13 相容，已安裝並釘版本、只在 Windows 安裝）：pycaw 20260927、comtypes 1.5.0、winrt-runtime 4.2.1、winrt-Windows.Media.Control、winrt-Windows.Foundation。
+
+測試：
+- 離線：test_pctools（含 desktop 選擇邏輯、白名單、ls/cd）、test_pc、test_assistant、test_dashboard（情境改為 pc notify）、test_watchdog、test_smart_timer、test_health、test_summary PASS。
+- 真實 E2E（Dashboard → IoTtalk → PCAgent → Discord，1–3 秒）PASS：
+  - 媒體：自建測試播放器（Windows MediaPlayer，標題 smartlife-test-audio，音量 5%）status → pause → play → pause 皆正確；Spotify 未開時回報找不到工作階段。**沒有動使用者的 Spotify 或 Edge**。
+  - 音量 100 → 99 → 100（還原）。
+  - `/pc_net`、`/pc`（含網路）、`/pc_open calculator`（開啟後由測試程式截圖並關閉）。
+  - 通知：PCAgent 經 IoTtalk 收到 notify 並執行（`[PC Command] notify ->`，靜默 ack）；PowerShell toast 回傳成功。
+  - `/pc_cd pc_test` → `/pc_cd ..` → `/pc_ls pc_test`。
+  - 截圖：測試分頁、小算盤關閉前截圖內容正確（PrintWindow 可擷取 Edge 與 UWP 視窗）。
+- NOT_RUN：真實 Spotify（電腦上 Spotify 沒在執行）；真人分心超過上限時的自動關分頁。
+
+## 2026-11-26 11:35 電腦工具：清理、分心上限、讀書工作區、下載整理、開機啟動
 
 新模組 `pctools.py`（PCAgent 透過 IoTtalk 執行，`pc.execute` 轉交）。原則：會改變電腦的動作一律先預覽，要 confirm 才做；Dashboard／語音／LLM 只能預覽或動測試資料夾 `pc_test/`，真正刪除只能用 Discord 斜線指令加 `confirm:True`。
 

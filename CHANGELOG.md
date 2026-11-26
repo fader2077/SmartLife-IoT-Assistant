@@ -279,3 +279,11 @@
 - `pctools.py`: `/pc_clean` (pip / Temp / Recycle Bin, preview unless confirm), `/pc_limit` (daily distraction limit, optional Ctrl+W on the foreground tab), `/pc_focus` (minimize chat / game windows, restore only those), `/pc_downloads` (duplicates by SHA-256 to the Recycle Bin on confirm), `/pc_startup` (read-only).
 - Real deletes are Discord slash commands only; Dashboard / voice / LLM intents may preview or touch the `pc_test/` sandbox.
 
+## 2026-11-26 — SmartLife Desktop scope
+
+- Project re-scoped to SmartLife Desktop (AGENTS.md section 0, README.md). Phone GPS, trip log, voice assistant, STT and TTS are retired: services removed from `start_all.SERVICES` (opt-in `SMARTLIFE_GPS=1` / `SMARTLIFE_VOICE=1`), code kept as history; watchdog no longer pings voice.
+- `scenes.say()` now sends a Windows toast through IoTtalk (`pc notify`) instead of TTS.
+- `desktop.py`: background media control via Windows GlobalSystemMediaTransportControls (Spotify by default), system volume (pycaw), toast, allowlisted launcher, PrintWindow snapshot before closing windows (`closed_snapshots/`).
+- `pc.py`: network rate and `/pc_net`; `pctools.py`: read-only `/pc_ls`, `/pc_cd`.
+- `/ask` replaces `/voice_text` for text commands; the LLM stays optional.
+

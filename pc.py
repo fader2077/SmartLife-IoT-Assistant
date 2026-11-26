@@ -40,6 +40,7 @@ import summary
 import dbbackup
 import calendar_ics
 import pctools
+import desktop
 
 SAMPLE = 5                                    # seconds between samples
 AWAY = int(os.getenv("PC_AWAY", 300))         # idle seconds = away
@@ -111,7 +112,47 @@ def foreground():
     return name, buf.value
 
 
+_net = {}
+
+
+def net_rate():
+    """(upload, download) bytes/s since the previous call; (0, 0) at first."""
+    c, now = psutil.net_io_counters(), time.monotonic()
+    prev = _net.get("last")
+    _net["last"] = (now, c.bytes_sent, c.bytes_recv)
+    if not prev or now <= prev[0]:
+        return 0.0, 0.0
+    dt = now - prev[0]
+    return (c.bytes_sent - prev[1]) / dt, (c.bytes_recv - prev[2]) / dt
+
+
+def connections_by_app(limit=5):
+    """[(exe, established TCP connections)] biggest first."""
+    count = {}
+    for c in psutil.net_connections("tcp"):
+        if c.status == psutil.CONN_ESTABLISHED and c.pid:
+            try:
+                n = psutil.Process(c.pid).name()
+            except psutil.Error:
+                continue
+            count[n] = count.get(n, 0) + 1
+    return sorted(count.items(), key=lambda x: -x[1])[:limit]
+
+
+def rate(b):
+    return f"{b / 2**20:.1f} MB/s" if b >= 2**20 else f"{b / 1024:.0f} KB/s"
+
+
+def net_report():
+    up, down = _net.get("rate", (0, 0))
+    top = connections_by_app()
+    return (f"🌐 網路：下載 {rate(down)}、上傳 {rate(up)}（最近 {SAMPLE} 秒）。"
+            + ("連線最多：" + "、".join(f"{n.removesuffix('.exe')} {k}"
+                                       for n, k in top) + "。" if top else ""))
+
+
 def sample():
+    _net["rate"] = up_down = net_rate()
     app, title = foreground()
     bat = psutil.sensors_battery()
     return {
@@ -124,6 +165,7 @@ def sample():
         "mem": psutil.virtual_memory().percent,
         "disk": psutil.disk_usage(os.getenv("SystemDrive", "C:") + "\\").percent,
         "battery": round(bat.percent) if bat else None,
+        "net_up": up_down[0], "net_down": up_down[1],
         "plugged": bat.power_plugged if bat else None,
     }
 
@@ -174,8 +216,14 @@ def last_used():
 def close_app(name):
     """Polite close: WM_CLOSE to the app's windows (it may ask to save)."""
     hits = [h for h, n in _windows() if n.lower() == name.lower()]
+    snaps = []
     for h in hits:
+        try:
+            snaps.append(desktop.snapshot(h, name))
+        except Exception as e:                  # a snapshot never blocks closing
+            print("[PC Snapshot]", repr(e), flush=True)
         ctypes.windll.user32.PostMessageW(ctypes.c_void_p(h), 0x0010, 0, 0)
+    close_app.snaps = [p for p in snaps if p]
     return len(hits)
 
 
@@ -457,7 +505,8 @@ class Agent:
         state = ("已鎖定" if s["locked"] else
                  f"閒置 {s['idle'] / 60:.0f} 分鐘" if s["idle"] >= AWAY else "使用中")
         return (f"💻 電腦{state}；前景程式 {s['app'] or '無'}；CPU {s['cpu']:.0f}%、"
-                f"記憶體 {s['mem']:.0f}%、磁碟 {s['disk']:.0f}%{bat}；"
+                f"記憶體 {s['mem']:.0f}%、磁碟 {s['disk']:.0f}%{bat}、"
+                f"網路 ↓{rate(s.get('net_down', 0))} ↑{rate(s.get('net_up', 0))}；"
                 f"專注防分心 {'開' if self.guard else '關'}。")
 
 
@@ -548,8 +597,9 @@ def publish(events, s, beat, idle_rows=None):
             st.emit(db, rid, text, source="pc", kind=kind)
         if beat:
             st.emit(db, rid, "", source="pc", kind="pc_stats",
-                    stats={k: s[k] for k in ("idle", "app", "locked", "cpu",
-                                             "mem", "disk", "battery", "plugged")},
+                    stats={k: s.get(k) for k in ("idle", "app", "locked", "cpu",
+                                                 "mem", "disk", "battery", "plugged",
+                                                 "net_up", "net_down")},
                     idle_apps=[[n, round(m / 2**20), round(i)]
                                for n, m, i in idle_rows or []],
                     week=week_usage(),
@@ -664,8 +714,15 @@ def execute(action, value):
             return (f"{name} 不在「很久沒用」或「持續吃滿 CPU」清單裡，為了安全不關閉。"
                     "先用 /pc_cleanup 查看清單。")
         n = close_app(name)
+        snaps = getattr(close_app, "snaps", [])
         return (f"已請 {name} 關閉 {n} 個視窗（有未存檔內容時程式會先詢問）。"
+                + (f"關閉前截圖 {len(snaps)} 張存在本機 closed_snapshots\\（不上傳）。"
+                   if snaps else "")
                 if n else f"找不到 {name} 的視窗。")
+    if action == "net":
+        return net_report()
+    if action in desktop.ACTIONS:
+        return desktop.execute(action, value)
     if action in pctools.ACTIONS:
         return pctools.execute(action, value)
     if action == "guard":
@@ -782,13 +839,43 @@ def register_pc(bot):
 
     @bot.tree.command(name="pc_downloads",
                       description="下載資料夾的重複檔與舊安裝檔；confirm:True 把重複檔移到資源回收筒")
-    async def pc_downloads(i: discord.Interaction, confirm: bool = False):
-        await send(i, "downloads", value="confirm" if confirm else "")
+    async def pc_downloads(i: discord.Interaction, confirm: bool = False,
+                           here: bool = False):
+        await send(i, "downloads", value=("here" if here else "") +
+                   (":confirm" if confirm else ""))
 
     @bot.tree.command(name="pc_startup",
                       description="開機自動啟動的程式清單（只列出）")
     async def pc_startup(i: discord.Interaction):
         await send(i, "startup")
+
+    @bot.tree.command(name="pc_media",
+                      description="背景播放控制（預設 Spotify）：狀態、播放、暫停、上一首、下一首")
+    async def pc_media(i: discord.Interaction,
+                       action: Literal["status", "play", "pause", "toggle",
+                                       "next", "previous"] = "status",
+                       app: str = "spotify"):
+        await send(i, "media", value=f"{action}:{app.lower()[:20]}")
+
+    @bot.tree.command(name="pc_volume", description="系統音量：查詢、設定 0–100、靜音")
+    async def pc_volume(i: discord.Interaction, level: str = "status"):
+        await send(i, "volume", value=level[:8])
+
+    @bot.tree.command(name="pc_open", description="開啟允許清單內的程式（spotify、notepad、calculator…）")
+    async def pc_open(i: discord.Interaction, app: str):
+        await send(i, "open", value=app[:20])
+
+    @bot.tree.command(name="pc_net", description="網路速度與連線最多的程式")
+    async def pc_net(i: discord.Interaction):
+        await send(i, "net")
+
+    @bot.tree.command(name="pc_ls", description="列出目前資料夾（只讀；用 /pc_cd 切換）")
+    async def pc_ls(i: discord.Interaction, path: str = ""):
+        await send(i, "ls", value=path[:200])
+
+    @bot.tree.command(name="pc_cd", description="切換 /pc_ls、/pc_downloads 使用的資料夾（..、子資料夾或完整路徑）")
+    async def pc_cd(i: discord.Interaction, path: str):
+        await send(i, "cd", value=path[:200])
 
     @bot.tree.command(name="pc_guard", description="專注時偵測分心程式（YouTube、遊戲等）並提醒")
     async def pc_guard(i: discord.Interaction, mode: Literal["on", "off"] = "on"):

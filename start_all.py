@@ -38,15 +38,20 @@ SERVICES = {
     "timerbridge":     ("timerbridge314833008", "py", "DAI.py", True),
     "smarttimer":      ("smarttimer314833008", "py", "DAI.py", True),
     "musicplayer":     ("musicplayer314833008", "py", "DAI.py", True),
-    "triplogger":      ("triplogger314833008", "py", "DAI.py", True),
-    "phonegps":        ("phonegps314833008", "py", "DAI.py", True),
     "pcagent":         ("pcagent314833008", "py", "DAI.py", True),
     "posemonitor":     ("posemonitor314833008", VENV("pose"), "DAI.py", True),
-    "voiceassistant":  ("voiceassistant314833008", VENV("voice"), "DAI.py", True),
-    "qwen":            (".", VENV("qwen"), "qwen_tts_server.py", True),
     # closing the pet from its menu is a choice, not a crash
     "pet":             (".", "py", "desktop_pet.py", False),
 }
+# SmartLife Desktop (2026-11-26): phone GPS, trip log, voice assistant and
+# Qwen TTS are retired. Their folders and code stay as history; set
+# SMARTLIFE_VOICE=1 / SMARTLIFE_GPS=1 to run them again.
+if os.getenv("SMARTLIFE_GPS") == "1":
+    SERVICES["triplogger"] = ("triplogger314833008", "py", "DAI.py", True)
+    SERVICES["phonegps"] = ("phonegps314833008", "py", "DAI.py", True)
+if os.getenv("SMARTLIFE_VOICE") == "1":
+    SERVICES["voiceassistant"] = ("voiceassistant314833008", VENV("voice"), "DAI.py", True)
+    SERVICES["qwen"] = (".", VENV("qwen"), "qwen_tts_server.py", True)
 
 
 def snapshot():

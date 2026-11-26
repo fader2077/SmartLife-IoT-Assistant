@@ -29,7 +29,8 @@ CMD_STALE = int(os.getenv("WATCHDOG_CMD_STALE", 60))
 # (2026-11-25: only M2 noticed, 18 h later). 0 = off.
 PING_EVERY = int(os.getenv("WATCHDOG_PING_EVERY", 600))
 PING_TARGETS = os.getenv("WATCHDOG_PING_TARGETS",
-                         "timer,music,pose,voice,pc").split(",")
+                         "timer,music,pose,pc" + (",voice" if os.getenv("SMARTLIFE_VOICE") == "1"
+                         else "")).split(",")
 NAMES = {"timer": "SmartTimer", "music": "MusicPlayer", "pose": "PoseMonitor",
          "voice": "VoiceAssistant", "gps": "TripLogger",
          "pc": "PCAgent"}

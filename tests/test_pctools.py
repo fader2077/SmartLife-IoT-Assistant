@@ -85,3 +85,22 @@ assert v({"intent": "pc", "action": "downloads", "value": "confirm"}) is None
 assert v({"intent": "pc", "action": "focus", "value": "on"})
 assert v({"intent": "pc", "action": "startup"}) and v({"intent": "pc", "action": "limit"})
 print("test_pctools: PASS")
+
+# desktop controller: pure parts only (Windows APIs are tested live)
+import desktop
+ss = [("MSEdge", "some video"), ("Spotify.exe", "Song"), ("python.exe", "smartlife-test-audio")]
+assert desktop.pick(ss, "spotify") == 1
+assert desktop.pick(ss, "test") == 2
+assert desktop.pick(ss[:2], "test") is None              # never falls back to a real app
+assert "允許清單" in desktop.launch("cmd.exe /c del")
+assert "媒體指令" in desktop.media("rm:spotify")
+assert v({"intent": "pc", "action": "media", "value": "next:spotify"})
+assert v({"intent": "pc", "action": "media", "value": "next;spotify"}) is None
+assert v({"intent": "pc", "action": "volume", "value": "101"}) is None
+assert v({"intent": "pc", "action": "volume", "value": "35"})["value"] == "35"
+# ls / cd stay inside real folders and never fail on bad input
+import pctools as t2
+assert "找不到資料夾" in t2.cd("no/such/folder")
+t2.cd(str(tmp))
+assert t2.cwd() == tmp and str(tmp) in t2.ls("")
+print("test_pctools desktop: PASS")

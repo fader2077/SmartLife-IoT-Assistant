@@ -32,6 +32,7 @@ BREAK_TRACK = os.getenv("BREAK_TRACK", "Waltz_Op69")
 SLEEP_SCREEN_DELAY = os.getenv("SLEEP_SCREEN_DELAY", "30")
 AUTO_PAUSE = os.getenv("PC_AUTO_PAUSE", "1") == "1"   # away -> pause timer
 QUIET_HOURS = os.getenv("QUIET_HOURS", "23-7")         # "" = always speak
+VOICE = os.getenv("SMARTLIFE_VOICE") == "1"   # retired TTS; default: Windows toast
 
 
 def submit(action, channel, **kw):
@@ -48,9 +49,13 @@ def quiet(hour=None):
 
 
 async def say(channel, text):
+    """Spoken (retired) or Windows toast through IoTtalk -> PCAgent."""
     if quiet():
         return                     # text still reaches Discord via the event
-    await submit("speak", channel, target="voice", value=text)
+    if VOICE:
+        await submit("speak", channel, target="voice", value=text)
+    else:
+        await submit("notify", channel, target="pc", value=text)
 
 
 # ---------- pomodoro (state in SQLite kv so it survives a bot restart) ----------

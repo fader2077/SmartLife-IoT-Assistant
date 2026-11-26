@@ -53,7 +53,7 @@ with st.database() as db:
     got = [(json.loads(b)["target"], json.loads(b)["action"]) for (b,) in
            db.execute("SELECT body FROM timer_commands ORDER BY rowid")]
 assert got == [("timer", "study"), ("music", "play"), ("pose", "start"),
-               ("voice", "speak")], got
+               ("pc", "notify")], got
 
 # study_done in study mode -> break music + speech; stale event ignored
 import time
@@ -64,7 +64,7 @@ asyncio.run(scenes.on_event({"kind": "sleep", "timestamp": 0},
 with st.database() as db:
     tail = [(json.loads(b)["target"], json.loads(b)["action"]) for (b,) in
             db.execute("SELECT body FROM timer_commands ORDER BY rowid")][4:]
-assert tail == [("music", "play"), ("voice", "speak")], tail
+assert tail == [("music", "play"), ("pc", "notify")], tail
 # fresh sleep event -> stop music + pose, screen off after the delay, speech
 asyncio.run(scenes.on_event({"kind": "sleep", "timestamp": time.time()},
                             {"channel": "42"}))
@@ -72,7 +72,7 @@ with st.database() as db:
     tail = [json.loads(b) for (b,) in
             db.execute("SELECT body FROM timer_commands ORDER BY rowid")][6:]
 assert [(b["target"], b["action"]) for b in tail] == [
-    ("music", "stop"), ("pose", "stop"), ("pc", "screen_off"), ("voice", "speak")], tail
+    ("music", "stop"), ("pose", "stop"), ("pc", "screen_off"), ("pc", "notify")], tail
 assert tail[2]["value"] == int(scenes.SLEEP_SCREEN_DELAY)
 # PCAgent away during study -> pause, back -> resume; no speech
 asyncio.run(scenes.on_event({"kind": "pc_away", "timestamp": time.time()}, {"channel": "42"}))

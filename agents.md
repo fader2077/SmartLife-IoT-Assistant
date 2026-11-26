@@ -1,11 +1,49 @@
 # AGENTS.md — SmartLife IoT Assistant
 
-最後更新：2026-11-21
+最後更新：2026-11-26（範圍調整為 SmartLife Desktop，見第 0 節）
+
+## 0. 2026-11-26 範圍調整：SmartLife Desktop（優先於下方舊規劃）
+
+正式名稱改為 **SmartLife Desktop：基於 IoTtalk 的 Windows 智慧電腦管理與自動化系統**。本節與下方舊內容衝突時，以本節為準；舊內容保留作為歷史紀錄。
+
+### 0.1 強制需求
+
+1. 所有使用與操作情境以 Windows 電腦為核心。
+2. **已取消**（不再開發，程式與資料夾保留為歷史，預設不啟動）：手機 GPS、手機定位網頁、行程紀錄、Geofence、STT、TTS、麥克風、語音助理、喚醒詞、多角色語音。重新啟用需設定 `SMARTLIFE_GPS=1`／`SMARTLIFE_VOICE=1`，僅供回顧。
+3. 不使用任何 TTS／STT 雲端 API。LLM 只作為選配的文字指令解析（`/ask`），不得成為主要功能依賴；規則解析優先。
+4. 保留 IoTtalk、Discord Bot、Bulb、M2、DiscordBridge、WeatherReceiver 與所有已成功的 Join，不得重建或破壞。
+5. SmartTimer、待辦、提醒、鬧鐘維持優先。
+6. MusicPlayer：Windows 本機音樂播放與音量管理；Spotify 使用官方歌單連結，背景播放控制只透過 Windows 媒體工作階段（GlobalSystemMediaTransportControls，與系統音量面板相同的 OS 介面），不使用 Spotify Web API、不模擬按鍵、不轉錄或轉播音訊。
+7. PC Monitor：psutil 監控 CPU、RAM、磁碟、網路、程序。
+8. Desktop Controller：專注模式、休息模式、Windows 通知、音量管理、允許清單內的程式啟動。**關閉程式、刪除、清空、關機等破壞性操作必須明確授權**：預設只預覽；真正執行只能由 Discord 斜線指令加 `confirm:True`，Dashboard／LLM 只能預覽或操作測試沙盒 `pc_test/`。關閉視窗前先在本機 `closed_snapshots/` 存截圖（不上傳）。
+9. Webcam 姿態監測保留為選配電腦功能；禁止錄音，禁止未經授權上傳影像。
+10. Web Dashboard 是電腦端主要管理中心，Discord 是第二操作介面。
+11. 所有新功能都要有實際 IoTtalk IDF、ODF、Join 與端到端驗收，不可只用本機函式模擬接線。
+12. 使用 Browser MCP 完成 IoTtalk GUI 操作與驗證；每次操作都要確認結果。
+13. 保留 Python 3.13 環境；新增套件先確認相容性。不得重複執行同一 UUID 的 DA。
+14. 測試時只操作自己建立或複製的模擬檔案、測試視窗、測試音訊；不動使用者的原始檔案與視窗。
+15. 不用使用者的帳號密碼註冊第三方服務，除非該功能確實需要且無免金鑰替代。
+
+### 0.2 開發順序
+
+1. SmartTimer（計時、待辦、提醒、鬧鐘）
+2. MusicPlayer（本機播放、系統音量、Spotify 背景控制）
+3. PC Monitor（CPU、RAM、磁碟、網路、程序）
+4. Desktop Automation（專注／休息模式、通知、允許清單啟動、清理）
+5. Dashboard（電腦端主控台）
+6. FunHub（娛樂與遊戲化：塔羅、星座官方連結、梗圖、學習扭蛋；新 IoTtalk 裝置）
+7. 選配：Webcam 姿態
+
+### 0.3 IoTtalk 資料流（電腦端）
+
+- 命令：Discord／Dashboard → SmartLife Engine → TimerBridge IDF `TimerCommand-I` → Join → 各裝置 ODF（`PCControl-O`、`MusicControl-O`…）。
+- 事件：裝置 IDF（`PCStatus-I`…）→ Join → TimerBridge ODF `TimerNotify-O` → Discord／Dashboard／Windows 通知。
+- PC Monitor 與 Desktop Controller 目前共用 PCAgent 裝置（DM `PCAgent_314833008`，Join 19、20），不另建重複裝置（規則：版本管理用 Git，不靠新增裝置）。
 
 ## 1. 專案基本資訊
 
-- 專案名稱：SmartLife IoT Assistant
-- 中文名稱：基於 IoTtalk 的多模態智慧生活、學習與環境管理系統
+- 專案名稱：SmartLife Desktop（原 SmartLife IoT Assistant）
+- 中文名稱：基於 IoTtalk 的 Windows 智慧電腦管理與自動化系統
 - 課程：物聯網應用設計與實作
 - 學校：國立陽明交通大學
 - 學號：314833008
@@ -707,7 +745,7 @@ IDF：Posture-I_314833008，JSON string。
 - [ ] 停止功能後釋放攝影機。
 - [ ] 不儲存或上傳原始影像。
 
-## 13. Phase 6 — GPS 與行程紀錄
+## 13. Phase 6 — GPS 與行程紀錄（2026-11-26 已取消，以下僅保留歷史）
 
 ### 技術方案優先順序
 
@@ -784,7 +822,7 @@ Discord：
 - [ ] Demo 模擬座標與真實座標明確區分。
 - [ ] 可停止追蹤及刪除紀錄。
 
-## 14. Phase 7 — 多角色 AI 語音助理
+## 14. Phase 7 — 多角色 AI 語音助理（2026-11-26 已取消，以下僅保留歷史）
 
 ### 架構
 
@@ -1142,7 +1180,7 @@ Agent 不得等到整個專案完成才寫紀錄。
 
 新 Session 可以依據 PROGRESS.md 直接繼續，無須取得上一個 Session 的完整聊天紀錄。
 
-## 22. 目前下一個具體工作
+## 22. 目前下一個具體工作（舊；現況見第 0.2 節與 PROGRESS.md）
 
 優先執行：
 
@@ -1220,6 +1258,10 @@ https://agents.md/
 所有可能隨時間變更的 API、套件版本及授權限制，應在實作前重新查核官方文件。
 
 ## 24. 專案最終完成條件
+
+2026-11-26 起改為：Discord／Dashboard 經 IoTtalk 控制電腦與 Bulb；M2 即時環境；SmartTimer、待辦、提醒、鬧鐘持續運作；本機音樂與系統音量、Spotify 官方連結與背景播放控制；PC Monitor；Desktop Controller（含授權機制）；Dashboard 主控台；FunHub；選配 Webcam；完整測試紀錄與期末文件。以下為舊條件，GPS 與語音兩項已取消。
+
+### 舊條件
 
 - Discord 可遠端控制 IoTtalk。
 - M2 可提供即時環境數據。
