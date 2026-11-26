@@ -306,3 +306,8 @@
 
 - New IoTtalk device MarketWatch_314833008 (MarketRequest-O / MarketEvent-I, Joins 24 and 25) and `market.py`: Binance public price lookup, history chart, per-minute price log, above/below alerts (fire once) and 1 h big-move notices; Dashboard card. No account, no key, no trading.
 
+## 2026-11-26 — stocks, full test, video, report
+
+- MarketWatch stocks via the public Yahoo Finance chart endpoint (default TSMC 2330, .TW/.TWO/US), whole-Binance ranking `/crypto_all`.
+- `tools/full_e2e.py` (real IoTtalk end-to-end, delivery flags checked), `tools/make_desktop_report.py` (docx report with screenshots); `tools/record_demo.py` covers MarketWatch, takes card screenshots, blurs folder / startup listings.
+

@@ -23,7 +23,7 @@ MUSIC_ALIASES = {"月光": "Moonlight", "貝多芬": "Beethoven", "蕭邦": "Cho
 
 SIMPLE = {"light_on", "light_off", "weather", "sleep", "snapshot", "posture",
           "pose_start", "pose_stop", "todo_list"}
-MUSIC = {"play", "pause", "resume", "stop", "next", "previous", "volume"}
+MUSIC = {"play", "pause", "resume", "stop", "next", "previous", "volume", "status"}
 
 
 def validate(intent):
@@ -325,7 +325,8 @@ def register_assistant(bot, state, save_state, rgb):
             return {"play": "好的，播放音樂。", "pause": "音樂暫停。",
                     "resume": "繼續播放。", "stop": "音樂停止。",
                     "next": "下一首。", "previous": "上一首。",
-                    "volume": f"音量調到 {intent.get('value')}。"
+                    "volume": f"音量調到 {intent.get('value')}。",
+                    "status": "查詢播放器狀態。"
                     }[intent["action"]]
         if k == "todo_add":
             tid = await asyncio.to_thread(st.todo_add, owner, intent["title"])

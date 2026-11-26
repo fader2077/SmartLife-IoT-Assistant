@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 14:04
+最後更新：2026-11-26 14:39
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -36,7 +36,21 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-26 14:04 MarketWatch：幣安行情查詢、紀錄、警示（最新）
+## 2026-11-26 14:39 股市、幣安全市場、全功能測試、錄影、報告（最新）
+
+- MarketWatch 加股市：`/stock`（預設台積電 2330；台股上市 .TW、上櫃自動改 .TWO、美股代號；中文名稱取自 TWSE MIS）、`/stock_history`（1–365 天走勢圖）、`/stock_watch`（每分鐘記錄）、`/stock_alert`（漲破／跌破）。資料：Yahoo Finance chart 公開端點，免金鑰。
+- 幣安全市場：`/crypto_all`（USDT 交易對，排除穩定幣與槓桿代幣；成交額前 15、漲跌幅前 5，成交額 500 萬 USDT 以上才列入漲跌排行）；`/crypto symbol` 任何幣，預設 BTC。
+- Dashboard 行情卡：全市場排行、股價／30 天走勢／追蹤股票、警示可選幣或股。
+- MusicPlayer 狀態加入 Dashboard 白名單（`music status`）。
+- 全功能測試：
+  - 離線 19/19 PASS（`evidence/desktop_e2e/offline.md`）。
+  - 真實端到端 `tools/full_e2e.py`：33/33 PASS（`evidence/desktop_e2e/results.md`），涵蓋 Bulb、M2、SmartTimer、MusicPlayer、PC Monitor、Desktop、FunHub、MarketWatch；每項都檢查 IoTtalk received 與 Discord notified。第一次 29/33 是測試程式等待太短（事件其實都已送達）和 music status 未在白名單，修正後全過。
+- 錄影：`docs/SmartLife_Desktop_Demo.mp4`（4 分 25 秒、7.5 MB，中文字幕），新增行情段落；事件紀錄中的資料夾清單與開機程式清單自動模糊；卡片截圖前隱藏字幕。
+- 截圖：`evidence/desktop_shots/`（IoTtalk Project、Dashboard 各卡片、塔羅／梗圖／扭蛋／走勢圖）。
+- 報告：`docs/SmartLife_Desktop_功能測試報告.docx`（20 頁：摘要、架構與 IoTtalk 接線表、7 個模組功能介紹＋截圖、離線與端到端測試表、安全與隱私、限制），由 `tools/make_desktop_report.py` 產生；資料夾與開機程式清單在報告中省略。
+- 需使用者另外錄：Discord 指令畫面、實體 Bulb 網頁變色、Spotify 聲音、Windows 通知彈出、選配 Webcam。
+
+## 2026-11-26 14:04 MarketWatch：幣安行情查詢、紀錄、警示
 
 來源：組員提到之前天候作業改做「幣安 API＋查詢、紀錄、警示，前端 LINE Bot」，程式碼沒留。依使用者選擇整合進 SmartLife，前端用 Discord 與 Dashboard（不用 LINE）。
 
