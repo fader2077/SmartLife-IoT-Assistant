@@ -298,3 +298,7 @@
 - Dashboard: Desktop Controller and FunHub cards (latest FunHub image via `/fun_out/<name>.png`), network rate; GPS map card and Leaflet removed.
 - FunHub `/quiz`, `/quiz_answer` (Open Trivia DB, one question and one answer per day).
 
+## 2026-11-26 — demo video
+
+- `tools/record_demo.py` records `docs/SmartLife_Desktop_Demo.mp4` in a separate headless Edge (Playwright, docs venv): only the IoTtalk project page and the local Dashboard are on screen; captions are drawn in the page; the project password is typed under a full-page cover and the run aborts if login fails.
+

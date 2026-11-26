@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 12:41
+最後更新：2026-11-26 12:56
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -35,7 +35,16 @@
 - [x] 6. FunHub（12:26）：新 IoTtalk 裝置＋塔羅、星座官方連結、幸運色→Bulb、梗圖、學習扭蛋、貓咪。下一步：每日問答（Open Trivia DB）、Dashboard 卡片。
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 
-## 2026-11-26 12:41 Dashboard 第 5 階段＋每日問答＋真實 Spotify（最新）
+## 2026-11-26 12:56 Demo 錄影（最新）
+
+- `docs/SmartLife_Desktop_Demo.mp4`（3 分鐘、1440×900、5 MB），由 `tools/record_demo.py` 產生：Playwright 開一個獨立的 headless Edge，只顯示 IoTtalk Project 頁與本機 Dashboard，字幕畫在頁面內。所以不會錄到瀏覽器分頁、書籤、Windows 通知、Discord、LINE 等其他視窗。
+- 專案密碼：程式從 pass.txt 讀取，輸入時整頁遮蔽，輸入框是密碼型；登入失敗就中止並丟棄影片（第一次因為選專案後沒等對話框就緒而失敗，已檢查失敗畫面沒有顯示密碼，影片已刪除重錄）。
+- 內容（全部是真實操作，經 IoTtalk）：IoTtalk Project 全部 Join（標出 pcagent、funhub、Join 22/23）→ Dashboard 總覽 → Bulb 換藍色 → M2 → SmartTimer 休息（Bulb 變綠）、暫停、停止 → PC Monitor、網路、系統體檢 → Spotify 正在播放、下一首 → 清理預覽 → 三張塔羅 → 幸運色 → Bulb → 梗圖 → 模擬讀書完成發券（字幕標明「模擬」）→ 單抽 → 每日問答 → 燈光還原白色。
+- 畫面中仍會出現的個人資訊：Dashboard 的電腦使用時間（各程式分鐘數）、很久沒用的程式清單、待辦「完成期末報告」、Spotify 歌名。沒有帳號、密碼、檔名、聊天內容或位置。
+- 重錄：`.venv-docs\Scripts\python.exe tools\record_demo.py`（每次會讓 Spotify 跳下一首、用掉 1 張模擬抽卡券）。
+- 需要使用者另外錄（Agent 不能或不該錄）：Discord 斜線指令與回覆、實體 Bulb 網頁變色、Spotify 實際聲音、Windows 通知彈出、Webcam 姿態（選配）。
+
+## 2026-11-26 12:41 Dashboard 第 5 階段＋每日問答＋真實 Spotify
 
 - 真實 Spotify PASS（使用者正在播放）：`media status` → Billie Eilish - lovely；`media next` → Hidden Citizens - Raise Your Flag；再查狀態一致。路徑 Dashboard → IoTtalk → PCAgent → Windows 媒體工作階段。
 - Dashboard（`web/dashboard.html`、`dashboard.py`）：
