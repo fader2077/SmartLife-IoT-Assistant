@@ -6,10 +6,17 @@ never appear. Captions are drawn inside the page. The project password is read
 from pass.txt in code and typed while the page is covered; it is never shown
 or printed.
 
+Final video (1920x900): left = Dashboard; right top = the REAL IoTtalk Bulb
+web page (only the bulb square of the user's Chrome tab, captured with
+ffmpeg gdigrab; pass its screen region with --bulb x,y,w,h and keep that tab
+in front); right bottom = the Dashboard's Discord message log (every message
+the bot really posted to #iottalk).
+
 Run (docs venv has Playwright):
-    .venv-docs\\Scripts\\python.exe tools\\record_demo.py
+    .venv-docs\\Scripts\\python.exe tools\\record_demo.py --bulb 2730,218,300,300
 Output: docs\\SmartLife_Desktop_Demo.mp4
 """
+import argparse
 import shutil
 import subprocess
 import sys
@@ -86,6 +93,11 @@ def press(page, name, wait=4, nth=0):
     page.wait_for_timeout(wait * 1000)
 
 
+def tab(page, name, seconds=1.2):
+    page.click(f"#tab-{name}")
+    page.wait_for_timeout(int(seconds * 1000))
+
+
 def show(page, selector, seconds=3):
     page.locator(selector).first.evaluate(MARK_JS)
     page.wait_for_timeout(seconds * 1000)
@@ -124,12 +136,13 @@ def iottalk(page):
 
 
 def dashboard(page):
-    page.goto(DASH)
+    page.goto(DASH + "#overview")
     page.evaluate(PRIVACY_JS)
     page.wait_for_timeout(3000)
-    cap(page, "Web Dashboard：電腦端主控台，每個按鈕都經 IoTtalk 送到裝置", 5)
+    cap(page, "Web Dashboard 總覽：右上是 IoTtalk Bulb 網頁實況，右下是 bot 實際貼到 Discord 的訊息", 6)
     cap(page, "")
     page.screenshot(path=str(SHOTS / "01_dashboard_top.png"))
+    tab(page, "life")
 
     cap(page, "Bulb：選顏色 → DiscordBridge → IoTtalk → Bulb")
     page.locator("#swatches button[title=blue]").evaluate(MARK_JS)
@@ -156,26 +169,42 @@ def dashboard(page):
     show(page, "#music", 2)
     shot(page, "本機音樂", "05_music")
 
+    cap(page, "SmartScene：一個按鈕同時控制計時、Bulb、音量、視窗、音樂與通知（先預覽）")
+    page.check("#scenedry")
+    press(page, "讀書", 5)
+    show(page, "#scenetext", 4)
+    page.uncheck("#scenedry")
+    cap(page, "執行「休息模式」：SceneController → IoTtalk → SmartTimer 休息、Bulb 變綠、通知")
+    press(page, "休息", 6)
+    show(page, "#scenetext", 4)
+    shot(page, "生活情境", "05b_scene")
+
+    tab(page, "pc")
     cap(page, "PC Monitor：CPU、記憶體、網路、很久沒用的程式、近 7 天使用時數")
     show(page, "#pcstat", 3)
     press(page, "網路", 5)
-    show(page, "#events li", 3)
+    page.wait_for_timeout(4000)
     press(page, "系統體檢", 6)
-    show(page, "#events li", 4)
+    page.wait_for_timeout(4000)
     shot(page, "這台電腦", "06_pc")
+    cap(page, "LifeAnalytics：電腦時間依開發、瀏覽器、溝通、娛樂分類")
+    press(page, "近 7 天分類圖", 6)
+    show(page, "#lifeimg", 4)
+    shot(page, "生活紀錄", "06b_life")
 
     cap(page, "桌面控制：背景的 Spotify 由 Windows 媒體工作階段控制（不用 Spotify API）")
     press(page, "正在播放", 4)
     show(page, "#media", 2)
     cap(page, "按下一首：Spotify 換歌，結果經 IoTtalk 回報")
-    press(page, "下一首", 5, nth=1)
+    press(page, "Spotify 下一首", 5)
     show(page, "#media", 3)
     shot(page, "桌面控制", "07_desktop")
 
     cap(page, "清理只預覽、不刪除；真正刪除只能在 Discord 加 confirm")
     press(page, "pip 快取", 5)
-    show(page, "#events li", 4)
+    page.wait_for_timeout(4000)
 
+    tab(page, "fun")
     cap(page, "FunHub：三張塔羅牌（自繪牌卡，娛樂用途）")
     press(page, "三張牌", 5)
     show(page, "#funimg", 4)
@@ -204,6 +233,7 @@ def dashboard(page):
     press(page, "今日題目", 5)
     show(page, "#quiz", 4)
     shot(page, "FunHub", "08_funhub")
+    tab(page, "market")
 
     cap(page, "MarketWatch：幣安即時價格（預設 BTC，可輸入任何幣）")
     press(page, "查價", 5)
@@ -219,26 +249,87 @@ def dashboard(page):
     show(page, "#mtext", 4)
     press(page, "30 天走勢", 6)
     show(page, "#mimg", 4)
-    shot(page, "行情", "09_market")
+    shot(page, "幣安", "09_market")
     cap(page, "價格警示：漲破／跌破時經 IoTtalk 通知 Discord 並跳 Windows 通知")
     press(page, "列出警示", 5)
     show(page, "#mtext", 3)
 
-    cap(page, "還原燈光：白色")
-    page.locator("#swatches button[title=white]").click()
-    page.wait_for_timeout(3000)
-    cap(page, "")
-    shot(page, "裝置近期活動", "10_devices")
+    tab(page, "logs")
+    cap(page, "紀錄：Discord 訊息紀錄（bot 實際貼出）與 IoTtalk 裝置事件", 6)
+    shot(page, "Discord 訊息紀錄", "11_discord")
     shot(page, "系統事件紀錄", "11_events")
+    tab(page, "overview")
+    shot(page, "IoTtalk 資料流", "10_devices")
+    tab(page, "life")
+    cap(page, "還原燈光：白色，停止計時")
+    page.locator("#swatches button[title=white]").click()
+    press(page, "停止", 3)
+    cap(page, "")
+
+
+SIDE_CSS = """header, nav, #alerts, #offline, main > section:not(#logs), #logs > section:not(:first-child)
+  { display: none !important; }
+main [role=tabpanel] { margin: 0 !important; display: block !important; }
+.mod { padding: 14px 16px !important; } .scroll { max-height: 560px !important; }
+ul.plain li { font-size: 13px !important; }"""
+
+
+def bulb_front(title_start):
+    """Bring the Chrome window showing the Bulb tab to the front (and keep it there)."""
+    import ctypes
+    u = ctypes.windll.user32
+    found = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def cb(h, _):
+        n = u.GetWindowTextLengthW(h)
+        buf = ctypes.create_unicode_buffer(n + 1)
+        u.GetWindowTextW(h, buf, n + 1)
+        if buf.value.startswith(title_start) and u.IsWindowVisible(h):
+            found.append(h)
+        return True
+    u.EnumWindows(cb, 0)
+    for h in found:
+        if u.IsIconic(ctypes.c_void_p(h)):            # only un-minimize; keep it maximized
+            u.ShowWindow(ctypes.c_void_p(h), 9)
+        u.SetWindowPos(ctypes.c_void_p(h), ctypes.c_void_p(-1), 0, 0, 0, 0, 0x3)   # TOPMOST
+    return found
+
+
+def bulb_release(handles):
+    import ctypes
+    for h in handles:                                  # back to a normal window
+        ctypes.windll.user32.SetWindowPos(ctypes.c_void_p(h), ctypes.c_void_p(-2), 0, 0, 0, 0, 0x3)
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--bulb", help="x,y,w,h of the bulb on screen (real IoTtalk Bulb page)")
+    ap.add_argument("--bulb-title", default="9163.Bulb")
+    args = ap.parse_args()
     tmp = Path(tempfile.mkdtemp())
+    ff = shutil.which("ffmpeg") or "ffmpeg"
+    grab, handles = None, []
+    if args.bulb:
+        handles = bulb_front(args.bulb_title)
+        x, y, w, h = args.bulb.split(",")
+        grab = subprocess.Popen([ff, "-y", "-loglevel", "error", "-f", "gdigrab", "-framerate", "15",
+                                 "-offset_x", x, "-offset_y", y, "-video_size", f"{w}x{h}",
+                                 "-draw_mouse", "0", "-i", "desktop", "-c:v", "libx264",
+                                 "-preset", "ultrafast", str(tmp / "bulb.mp4")],
+                                stdin=subprocess.PIPE)
     with sync_playwright() as p:
         b = p.chromium.launch(channel="msedge")
         ctx = b.new_context(viewport={"width": W, "height": H},
                             record_video_dir=str(tmp), record_video_size={"width": W, "height": H},
                             locale="zh-TW")
+        side_ctx = b.new_context(viewport={"width": 480, "height": 600},
+                                 record_video_dir=str(tmp / "side"),
+                                 record_video_size={"width": 480, "height": 600}, locale="zh-TW")
+        side = side_ctx.new_page()
+        side.goto(DASH + "#logs")
+        side.add_style_tag(content=SIDE_CSS)
+        side.evaluate(PRIVACY_JS)
         page = ctx.new_page()
         card(page, "SmartLife Desktop", ["基於 IoTtalk 的 Windows 智慧電腦管理與自動化系統",
                                          "Discord／Dashboard → IoTtalk → 電腦、Bulb、計時器、FunHub、行情"], 5)
@@ -247,13 +338,37 @@ def main():
         card(page, "Demo 結束", ["所有操作都經過 IoTtalk IDF → Join → ODF",
                                  "Discord 指令、真實 Bulb 網頁等畫面另外錄製"], 4)
         video = page.video.path()
+        side_video = side.video.path()
         ctx.close()
+        side_ctx.close()
         b.close()
+    if grab:
+        grab.communicate(b"q", timeout=30)
+        bulb_release(handles)
     OUT.parent.mkdir(exist_ok=True)
-    subprocess.run([shutil.which("ffmpeg") or "ffmpeg", "-y", "-loglevel", "error", "-i", str(video),
+    font = "C\\:/Windows/Fonts/msjhbd.ttc"
+    label = lambda t, y: (f"drawtext=fontfile='{font}':text='{t}':fontcolor=white:fontsize=20:"
+                          f"x=(w-text_w)/2:y={y}")
+    inputs = ["-i", str(video), "-i", str(side_video)]
+    if grab:
+        inputs += ["-i", str(tmp / "bulb.mp4")]
+        top = (f"[2:v]scale=240:240,pad=480:300:120:44:color=black,"
+               f"{label('IoTtalk Bulb 網頁（即時實況）', 12)}[bulb]")
+    else:
+        top = f"color=c=black:s=480x300:d=1,{label('（未擷取 Bulb 網頁）', 140)}[bulb]"
+    graph = (f"{top};[1:v]scale=480:600,setsar=1[side];[bulb][side]vstack[col];"
+             f"[0:v]setsar=1[main];[main][col]hstack=shortest=0[v]")
+    subprocess.run([ff, "-y", "-loglevel", "error", *inputs, "-filter_complex", graph, "-map", "[v]",
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-movflags", "+faststart",
-                    str(OUT)], check=True)
+                    "-t", str(probe(video)), str(OUT)], check=True)
     print("saved", OUT)
+
+
+def probe(path):
+    out = subprocess.run([shutil.which("ffprobe") or "ffprobe", "-v", "error", "-show_entries",
+                          "format=duration", "-of", "csv=p=0", str(path)],
+                         capture_output=True, text=True).stdout.strip()
+    return float(out or 0) or 600
 
 
 if __name__ == "__main__":

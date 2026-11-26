@@ -40,6 +40,8 @@
 - 事件：裝置 IDF（`PCStatus-I`…）→ Join → TimerBridge ODF `TimerNotify-O` → Discord／Dashboard／Windows 通知。
 - FunHub（2026-11-26 建立）：DF `FunRequest-O_314833008`（ODF string，df_id 794）、`FunResult-I_314833008`（IDF string，df_id 793），DM `FunHub_314833008`（dm_id 319），Device `funhub314833008`；Join 22 TimerCommand-I → FunRequest-O、Join 23 FunResult-I → TimerNotify-O（sample、x1）。
 - MarketWatch（2026-11-26 建立）：DF `MarketEvent-I_314833008`（IDF string，df_id 795）、`MarketRequest-O_314833008`（ODF string，df_id 796），DM `MarketWatch_314833008`（dm_id 320），Device `marketwatch314833008`；Join 24 TimerCommand-I → MarketRequest-O、Join 25 MarketEvent-I → TimerNotify-O。幣安公開行情（免帳號、免金鑰、不交易），僅供參考。
+- SceneController（2026-11-26 建立）：DF `SceneResult-I_314833008`（IDF string，df_id 797）、`SceneCommand-O_314833008`（ODF string，df_id 798），DM `SceneController_314833008`（dm_id 321），Device `scenecontroller314833008`；Join 26 TimerCommand-I → SceneCommand-O、Join 27 SceneResult-I → TimerNotify-O。
+- Discord 斜線指令已到 99 個（上限 100）：新增功能要合併到既有指令。
 - PC Monitor 與 Desktop Controller 目前共用 PCAgent 裝置（DM `PCAgent_314833008`，Join 19、20），不另建重複裝置（規則：版本管理用 Git，不靠新增裝置）。
 
 ## 1. 專案基本資訊

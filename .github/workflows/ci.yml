@@ -32,6 +32,8 @@ jobs:
           python tests/test_pctools.py
           python tests/test_funhub.py
           python tests/test_market.py
+          python tests/test_scene.py
+          python tests/test_discord_log.py
           python tests/test_summary.py
           python tests/test_dbbackup.py
           python tests/test_calendar.py

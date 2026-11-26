@@ -97,6 +97,11 @@ MODULES = [
      ["讀書／休息計時（Bulb 藍／綠）、暫停／繼續、番茄鐘循環、睡前模式；離開座位自動暫停。",
       "計時到期由 SmartTimer IDF 經 IoTtalk 回報 → Discord 與 Windows 通知；讀書完成另發 1 張 FunHub 抽卡券。"],
      "/study /break /pause /resume /stop /pomodoro /todo_* /remind /water /alarm /sleep"),
+    ("SmartScene：生活情境與工作區（新 IoTtalk 裝置 SceneController）", "05b_scene.png", 8,
+     ["讀書、實驗、會議、遊戲、休息、睡前六種情境：一個指令同時控制 SmartTimer（經 IoTtalk）、Bulb 顏色（結果事件經 IoTtalk）、系統音量、縮小或還原聊天視窗、Spotify、允許清單程式與 Windows 通知（經 IoTtalk 給 PCAgent）。",
+      "可先預覽（列出步驟不執行）；每一步回報 ✓／✗，單一步驟失敗不影響其他步驟。",
+      "工作區 coding／research：開啟允許清單程式並把視窗排成左右版面，只開啟與排列，不關閉任何視窗。"],
+     "/scene name preview /workspace name preview"),
     ("MusicPlayer 與 Spotify 背景控制", "05_music.png", 7,
      ["本機音樂播放、音量、上一首／下一首，狀態經 MusicStatus-I 回報。",
       "Spotify：透過 Windows 媒體工作階段（與系統音量面板相同的 OS 介面）控制背景播放，不用 Spotify Web API、不模擬按鍵；另有官方歌單連結。",
@@ -106,6 +111,10 @@ MODULES = [
      ["CPU、記憶體、磁碟、網路速度與連線最多的程式；今日／7 天使用時間、專注分數。",
       "很久沒用且佔記憶體的程式（可正常關閉，關閉前先在本機截圖）；CPU 長時間吃滿、記憶體／磁碟偏滿提醒；系統體檢。"],
      "/pc /pc_usage /pc_net /pc_cleanup /pc_disk /health"),
+    ("LifeAnalytics：電腦生活紀錄", "06b_life.png", 8,
+     ["把每天各程式的使用時間分成開發、瀏覽器、溝通、文書、娛樂、其他，今天的比例與近 7 天堆疊長條圖（本機繪製）。",
+      "只記錄程式名稱，不記錄視窗標題或網址。/health 另外讀取 Windows Defender 狀態（Get-MpComputerStatus，只讀，不改設定）。"],
+     "/life /health"),
     ("Desktop Controller：桌面控制", "07_desktop.png", 8,
      ["專注模式（最小化 Discord、LINE、Steam 等，不關閉）、分心網站每日上限、Windows 通知、允許清單開程式。",
       "清理 pip／Temp／資源回收筒、下載資料夾重複檔：預設只預覽；真正執行只能在 Discord 加 confirm:True。",
@@ -130,6 +139,7 @@ DEVICES = [
     ("MusicPlayer", "MusicStatus-I", "MusicControl-O", "12、13"),
     ("PoseMonitor（選配）", "Posture-I", "PoseControl-O", "14、15"),
     ("PCAgent", "PCStatus-I", "PCControl-O", "19、20"),
+    ("SceneController（新）", "SceneResult-I", "SceneCommand-O", "26、27"),
     ("FunHub（新）", "FunResult-I", "FunRequest-O", "22、23"),
     ("MarketWatch（新）", "MarketEvent-I", "MarketRequest-O", "24、25"),
 ]
@@ -144,7 +154,8 @@ def private(t):
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     extra = {"tarot3": latest("*_tarot3_*.png"), "meme": latest("*_meme_*.png"),
-             "gacha": latest("*_gacha_*.png"), "chart": latest("*_crypto_*.png")}
+             "gacha": latest("*_gacha_*.png"), "chart": latest("*_crypto_*.png"),
+             "life": latest("*_life_*.png")}
     e2e = json.loads((E2E / "results.json").read_text("utf-8"))
     offline = [l.strip("|").split("|") for l in (E2E / "offline.md").read_text("utf-8").splitlines()[2:]]
 
@@ -185,11 +196,23 @@ def main():
             for key, cap in (("tarot3", "三張塔羅（自繪）"), ("meme", "梗圖產生器"), ("gacha", "學習扭蛋結果")):
                 image(doc, extra[key], 8 if key == "tarot3" else 6, f"圖 {k}　{cap}")
                 k += 1
+        if title.startswith("LifeAnalytics"):
+            image(doc, extra["life"], 12, f"圖 {k}　近 7 天分類長條圖")
+            k += 1
         if title.startswith("MarketWatch"):
             image(doc, extra["chart"], 12, f"圖 {k}　走勢圖（本機 Pillow 繪製，經 IoTtalk 回覆時附檔）")
             k += 1
-    image(doc, SHOTS / "10_devices.png", 8, f"圖 {k}　裝置近期活動（超過門檻自動告警）")
-    image(doc, SHOTS / "11_events.png", 16, f"圖 {k + 1}　系統事件紀錄（每則都是經 IoTtalk 回來的裝置回覆）")
+    doc.add_heading("Dashboard 重構與 Discord 訊息紀錄", 2)
+    bullets(doc, [
+        "依區域分成 6 個分頁：總覽、生活、電腦、娛樂、行情、紀錄；CSS／JS 拆成 web/static/dashboard.css、dashboard.js，每張卡片一個 render 函式，單一卡片出錯不影響其他卡片。",
+        "設計理念：Braun 儀器面板，只有一個訊號色（橘）用在電源點、主要按鈕、告警與目前分頁；IBM Plex＋Noto Sans TC，不用漸層。",
+        "可及性：ARIA tablist（方向鍵、Home／End 切換分頁）、所有按鈕有可讀名稱、載入中／空狀態／連線中斷提示；手機寬度無水平捲動。",
+        "安全：所有裝置與 Discord 文字經跳脫後才放進頁面；資料夾清單與開機程式清單在畫面上自動模糊。",
+        "Discord 訊息紀錄：bot 每一則實際貼到頻道的訊息（含附圖檔名）存進 SQLite，在「紀錄」分頁與總覽顯示，不必打開 Discord App 就能看到並錄到 Discord 端的結果。",
+    ])
+    image(doc, SHOTS / "10_devices.png", 8, f"圖 {k}　總覽分頁的 IoTtalk 資料流與裝置最近回報")
+    image(doc, SHOTS / "11_discord.png", 12, f"圖 {k + 1}　Discord 訊息紀錄（bot 實際貼出的內容）")
+    image(doc, SHOTS / "11_events.png", 12, f"圖 {k + 2}　系統事件紀錄（經 IoTtalk 回來的裝置回覆）")
 
     doc.add_heading("4. 測試結果", 1)
     doc.add_heading("4.1 離線測試（CI 同一套，IoTtalk 模擬、外部 API 模擬）", 2)
@@ -212,7 +235,7 @@ def main():
     bullets(doc, [
         "破壞性操作（刪除、清空、關閉程式）預設只預覽，真正執行只能由 Discord 斜線指令加 confirm:True；Dashboard／LLM 只能預覽或操作測試沙盒。",
         "所有 Dashboard／LLM 指令都經白名單與正規表示式檢查；開程式只限允許清單。",
-        "錄影用獨立的 headless Edge，只顯示 IoTtalk 與 Dashboard；專案密碼輸入時整頁遮蔽且為密碼欄位；事件紀錄中的資料夾與開機程式清單自動模糊。",
+        "錄影用獨立的 headless Edge，只顯示 IoTtalk 與 Dashboard；專案密碼輸入時整頁遮蔽且為密碼欄位；事件紀錄中的資料夾與開機程式清單自動模糊；Bulb 只擷取燈泡那一塊螢幕區域。",
         "Token、密碼不寫入程式、報告、影片或 Git；外部服務（幣安、Yahoo、TWSE、TheCatAPI、Open Trivia DB）皆免帳號金鑰。",
         "行情、塔羅、星座、運勢皆標示僅供參考或娛樂。",
     ])
@@ -222,7 +245,8 @@ def main():
         "IoTtalk class 伺服器每天約 05:00 重置：其他裝置自動重新綁定；Bulb 網頁每次重新整理會換名稱，需手動綁定。",
         "NOT_RUN：一小時大漲大跌提醒（需行情真的大動）、真人分心超過上限的自動關分頁、讀書計時真的結束自動發券（路徑已分段驗證）、/pc_lock 與 /pc_screen_off 實機。",
         "需使用者本人另外錄製：Discord 斜線指令畫面、實體 Bulb 網頁變色、Spotify 聲音、Windows 通知彈出、選配 Webcam 姿態。",
-        "Demo 影片：docs/SmartLife_Desktop_Demo.mp4（約 4 分鐘，中文字幕）。",
+        "Demo 影片：docs/SmartLife_Desktop_Demo.mp4（約 5 分鐘，1920×900，中文字幕）：左邊 Dashboard 操作，右上是使用者 Chrome 中真實 IoTtalk Bulb 網頁的即時畫面（只擷取燈泡區域），右下是 bot 實際貼到 Discord 的訊息紀錄。",
+        "Discord 斜線指令目前 99 個，接近 Discord 的 100 個上限；之後新增功能要合併指令。",
     ])
     doc.save(OUT)
     print("saved", OUT)

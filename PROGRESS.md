@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 14:39
+最後更新：2026-11-26 15:33
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -36,7 +36,20 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-26 14:39 股市、幣安全市場、全功能測試、錄影、報告（最新）
+## 2026-11-26 15:33 SmartScene、LifeAnalytics、Discord 紀錄、Dashboard 重構、含真實 Bulb 的錄影（最新）
+
+- 參考文章（codelove.tw「前端開發必裝 Skill 清單」）：內容是 Claude Code 前端 Skills。採用的重點：先定設計理念、不用 Inter／Roboto 與紫色漸層、所有外來文字跳脫（XSS）、長函式拆分、每張卡片要有載入／空狀態／錯誤狀態與 ARIA／鍵盤操作、測試分正常／邊界／異常。
+- Dashboard 重構：6 個分頁（總覽、生活、電腦、娛樂、行情、紀錄），CSS／JS 拆到 `web/static/`，每張卡片一個 render 函式（單卡出錯不影響其他），ARIA tablist 鍵盤切換、#hash 與 localStorage 記住分頁、連線中斷橫幅、手機寬度無水平捲動。QA：Playwright 桌面 1440 與手機 390 兩種寬度、6 個分頁，console 0 錯誤。修正：M2 函式名 `history` 蓋掉 `window.history`；`[hidden]` 被 `display:block` 覆蓋。
+- Discord 訊息紀錄 `discord_log.py`：包住 `Messageable.send`，bot 每則實際貼到頻道的訊息（含附圖檔名）存 SQLite，Dashboard「紀錄」分頁與總覽顯示。
+- SceneController（新 IoTtalk 裝置，Join 26/27）`scene.py`：讀書、實驗、會議、遊戲、休息、睡前六種情境＋coding／research 工作區（開啟允許清單程式並排列視窗，不關閉）。真實 E2E：讀書情境 → SmartTimer 讀書 25 分、Bulb 藍、音量 30、縮小聊天視窗、開 VS Code、Windows 通知全部 ✓；休息情境還原；工作區用兩個測試視窗排成左右各半（0,0,960,516／960,0,960,516）。測完音量還原 50%、計時停止。
+- LifeAnalytics `life.py`：時間分類（開發／瀏覽器／溝通／文書／娛樂／其他）與 7 天堆疊圖 `/life`；Defender 狀態（Get-MpComputerStatus，只讀）併入 `/health`。
+- SmartPet：CPU ≥ 85% 顯示流汗（hot），連續使用提醒時顯示該休息（tired），Dashboard 與桌寵同步。
+- Discord 斜線指令達 100 上限導致 bot 起不來：移除 `/scenes`（改用 `/scene preview`）與 `/defender`（併入 `/health`），現在 99 個。
+- 測試：離線 21/21（新增 test_scene、test_discord_log，已加入 CI），真實端到端 `tools/full_e2e.py` 40/40 PASS。
+- 錄影 `docs/SmartLife_Desktop_Demo.mp4`（5 分 16 秒，1920×900）：左 Dashboard（headless Edge）、右上是使用者 Chrome 裡真實的 IoTtalk Bulb 網頁（ffmpeg 只擷取燈泡區域，錄影期間把該視窗設為最上層，錄完還原）、右下是 Discord 訊息紀錄。第一次錄影時 bring-to-front 用了 SW_RESTORE 讓最大化的 Chrome 縮小、擷取位置跑掉，已改成只還原最小化的視窗、重新最大化後重錄。Bulb 網頁在背景分頁時 Chrome 會暫停更新，錄影時必須是前景分頁。
+- 報告 `docs/SmartLife_Desktop_功能測試報告.docx` 更新為 22 頁（新增 SmartScene、LifeAnalytics、Dashboard 重構與 Discord 紀錄章節與截圖）。
+
+## 2026-11-26 14:39 股市、幣安全市場、全功能測試、錄影、報告
 
 - MarketWatch 加股市：`/stock`（預設台積電 2330；台股上市 .TW、上櫃自動改 .TWO、美股代號；中文名稱取自 TWSE MIS）、`/stock_history`（1–365 天走勢圖）、`/stock_watch`（每分鐘記錄）、`/stock_alert`（漲破／跌破）。資料：Yahoo Finance chart 公開端點，免金鑰。
 - 幣安全市場：`/crypto_all`（USDT 交易對，排除穩定幣與槓桿代幣；成交額前 15、漲跌幅前 5，成交額 500 萬 USDT 以上才列入漲跌排行）；`/crypto symbol` 任何幣，預設 BTC。

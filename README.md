@@ -14,6 +14,8 @@
 | PC Monitor | CPU、RAM、磁碟、網路、程序；很久沒用的程式、CPU 吃滿、記憶體／磁碟提醒、使用時間 | `/pc` `/pc_net` `/pc_usage` `/pc_cleanup` `/pc_disk` |
 | Desktop Controller | 專注（最小化聊天／遊戲視窗）、分心上限、Windows 通知、允許清單開程式、清理、下載整理、開機啟動清單、資料夾瀏覽 | `/pc_focus` `/pc_limit` `/pc_open` `/pc_clean` `/pc_downloads` `/pc_startup` `/pc_ls` `/pc_cd` |
 | MarketWatch | 幣安即時價格、走勢圖、每分鐘紀錄、漲破／跌破警示、一小時大漲大跌提醒（僅供參考） | `/crypto` `/crypto_history` `/crypto_watch` `/crypto_alert` |
+| SmartScene | 讀書／實驗／會議／遊戲／休息／睡前情境、工作區視窗排列（SceneController 裝置） | `/scene` `/workspace` |
+| LifeAnalytics | 電腦時間分類與 7 天圖、Defender 狀態（只讀） | `/life` `/health` |
 | 報告 | 08:00 早安簡報、22:00 每日總結、週總結、系統體檢 | `/morning` `/daily_summary` `/weekly_summary` `/health` |
 | 選配 | Webcam 姿態（本機推論，不錄音、不上傳影像） | `/posture` |
 

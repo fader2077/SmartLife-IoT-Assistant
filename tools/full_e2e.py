@@ -56,6 +56,13 @@ STEPS = [
     ("MarketWatch", "台積電股價", {"intent": "market", "action": "stock", "value": "2330"}, ("event", "market")),
     ("MarketWatch", "台積電 30 天走勢圖", {"intent": "market", "action": "stock_history", "value": "2330:30"}, ("event", "market")),
     ("MarketWatch", "警示清單", {"intent": "market", "action": "alerts", "value": ""}, ("event", "market")),
+    ("SceneController", "讀書情境預覽", {"intent": "scene", "action": "scene", "value": "study:dry"}, ("event", "scene")),
+    ("SceneController", "休息情境（實際執行）", {"intent": "scene", "action": "scene", "value": "rest"}, ("event", "scene")),
+    ("SceneController", "工作區預覽", {"intent": "scene", "action": "workspace", "value": "coding:dry"}, ("event", "scene")),
+    ("SmartTimer", "情境後停止計時", {"intent": "timer", "action": "stop"}, ("event", "timer")),
+    ("LifeAnalytics", "分類統計與週圖", {"intent": "pc", "action": "life"}, ("event", "pc")),
+    ("PC Monitor", "Defender 狀態（只讀）", {"intent": "pc", "action": "defender"}, ("event", "pc")),
+    ("Discord 紀錄", "bot 貼文已記錄", None, ("dlog", 5)),
 ]
 
 
@@ -93,6 +100,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(DB)
     results = []
+    t_start = time.time()
     for module, desc, intent, (kind, want) in STEPS:
         t0 = time.time()
         row = {"module": module, "step": desc, "result": "FAIL", "seconds": None, "detail": ""}
@@ -111,6 +119,11 @@ def main():
                 age = min(time.time() - v["timestamp"] for v in w.values())
                 row.update(result="PASS" if age <= want else "FAIL", seconds=0,
                            detail=f"最新 M2 讀值 {age:.0f} 秒前（M2 → IoTtalk → WeatherReceiver）")
+            elif kind == "dlog":
+                n = db.execute("SELECT COUNT(*) FROM discord_log WHERE ts > ?",
+                               (t_start,)).fetchone()[0]
+                row.update(result="PASS" if n >= want else "FAIL", seconds=0,
+                           detail=f"本次測試期間 bot 實際貼到 Discord 並記錄 {n} 則")
             elif kind == "timer":
                 time.sleep(4)
                 r = db.execute("SELECT mode FROM timer_jobs WHERE id = 'focus'").fetchone()

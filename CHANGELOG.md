@@ -311,3 +311,9 @@
 - MarketWatch stocks via the public Yahoo Finance chart endpoint (default TSMC 2330, .TW/.TWO/US), whole-Binance ranking `/crypto_all`.
 - `tools/full_e2e.py` (real IoTtalk end-to-end, delivery flags checked), `tools/make_desktop_report.py` (docx report with screenshots); `tools/record_demo.py` covers MarketWatch, takes card screenshots, blurs folder / startup listings.
 
+## 2026-11-26 — scenes, life analytics, Discord log, Dashboard tabs, composite demo video
+
+- SceneController_314833008 (Joins 26/27, `scene.py`): six life scenes and window workspaces; `life.py` category analytics and read-only Defender status; SmartPet hot/tired states.
+- `discord_log.py` records every channel post; Dashboard split into tabs with separate css/js, per-card renderers and ARIA tabs.
+- `tools/record_demo.py --bulb x,y,w,h` composites the Dashboard, the real IoTtalk Bulb page region and the Discord log; slash commands trimmed to 99 (Discord limit 100).
+
