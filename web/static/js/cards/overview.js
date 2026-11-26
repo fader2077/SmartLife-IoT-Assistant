@@ -4,7 +4,7 @@ import {setPet, petLabel} from '../pet.js';
 import {burst} from '../fx.js';
 
 export const DEVICES = {pc: 'PCAgent', timer: 'SmartTimer', music: 'MusicPlayer', fun: 'FunHub',
-                        market: 'MarketWatch', scene: 'SceneController', pose: 'PoseMonitor（選配）',
+                        market: 'MarketWatch', scene: 'SceneController', info: 'InfoHub', pose: 'PoseMonitor（選配）',
                         m2: 'M2 / WeatherReceiver'};
 let lastEvent = null;
 

@@ -99,3 +99,9 @@ ul.plain li button { flex: none; white-space: nowrap; }
          background: var(--ink); color: var(--panel); padding: .6rem 1rem; border-radius: var(--r);
          font-size: .87rem; opacity: 0; pointer-events: none; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* links styled as keys (official booking pages) */
+a.btn { display: inline-flex; align-items: center; font: 500 .87rem var(--sans); color: var(--ink); text-decoration: none;
+        border: 1px solid var(--hair); border-radius: var(--r); padding: .45rem .8rem; }
+a.btn:hover { border-color: var(--signal); color: var(--signal); }
+.infotext { min-height: 8rem; font-size: 1rem; line-height: 1.7; }

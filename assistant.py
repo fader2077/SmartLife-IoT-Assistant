@@ -84,6 +84,11 @@ def validate(intent):
                 sc[intent["action"]], str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"],
                     "value": str(intent.get("value", ""))}
+        if k == "info" and intent.get("action") in (
+                "weather", "quake", "rate", "news", "train", "hsr", "bus", "book") and \
+                re.fullmatch(r"[\w\s,，:：→>\-]{0,40}", str(intent.get("value", ""))):
+            return {"intent": k, "action": intent["action"],
+                    "value": str(intent.get("value", "")).strip()}
         if k == "market" and intent.get("action") in mk and re.fullmatch(
                 mk[intent["action"]], str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"],
@@ -436,6 +441,10 @@ def register_assistant(bot, state, save_state, rgb):
                     await asyncio.to_thread(st.submit, intent["action"], cid,
                                             target="scene", value=intent["value"])
                     reply = "情境指令已送出，等待 SceneController 回應。"
+                elif intent["intent"] == "info":
+                    await asyncio.to_thread(st.submit, intent["action"], cid,
+                                            target="info", value=intent["value"])
+                    reply = "資訊查詢已送出，等待 InfoHub 回應。"
                 elif intent["intent"] == "market":
                     await asyncio.to_thread(st.submit, intent["action"], cid,
                                             target="market", value=intent["value"])

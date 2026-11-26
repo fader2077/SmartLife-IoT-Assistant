@@ -293,11 +293,13 @@ from pc import register_pc
 from funhub import register_fun
 from market import register_market
 from scene import register_scene
+from info import register_info
 
 register_pc(bot)
 register_fun(bot)
 register_market(bot)
 register_scene(bot)
+register_info(bot)          # command 100 of Discord's 100
 
 # ===== Phase 5: PoseMonitor commands (pose.py; inference runs in its DA) =====
 

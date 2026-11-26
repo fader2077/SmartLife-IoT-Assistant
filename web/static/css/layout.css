@@ -54,6 +54,10 @@ main [role=tabpanel] { flex: 1; display: grid; gap: var(--gap); padding: var(--g
   #fun      { grid-template-columns: 1.3fr 1fr 1fr; grid-template-rows: 1fr; }
   #market   { grid-template-columns: .9fr 1.2fr 1.6fr; grid-template-rows: 1fr; }
   #market > .wide { grid-column: auto; }
+  #info     { grid-template-columns: 1fr 1.1fr 1.4fr; grid-template-rows: 1fr 1fr; }
+  #info > :nth-child(3) { grid-column: 1; grid-row: 2; }
+  #transit    { grid-column: 2; grid-row: 1 / span 2; }
+  #inforesult { grid-column: 3; grid-row: 1 / span 2; }
   #logs     { grid-template-columns: 2fr 2fr 1fr; grid-template-rows: 1fr; }
   #funimg, #mimg, #lifeimg { max-height: none; }
 }

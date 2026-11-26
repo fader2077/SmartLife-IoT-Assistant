@@ -344,3 +344,11 @@
 - `web/dashboard.html`: the 79 inline `onclick` handlers became `data-act` (JSON intent) / `data-from` / `data-do` attributes, handled by one delegated listener in `main.js`, so the CSP can block inline script.
 - New `tests/test_dashboard_security.py` (headers, Host, Origin, content type, whitelist, SQL injection, path traversal, body size, phone token).
 - Demo narration: `tools/narrate.py` makes one clip per caption with the local Qwen3-TTS model (`.venv-qwen`, GPU, offline, built-in "vivian" voice, nobody cloned). `record_demo.py` waits for each clip before the next caption so voice and caption stay in sync, then muxes one AAC track.
+
+## 2026-11-27 — InfoHub (Taiwan weather, rates, news, train / HSR / bus)
+
+- New IoTtalk device InfoHub: DF `InfoResult-I_314833008` (IDF string, df_id 799), `InfoRequest-O_314833008` (ODF string, df_id 800), DM `InfoHub_314833008` (dm_id 322), device `infohub314833008`; Join 28 TimerCommand-I -> InfoRequest-O, Join 29 InfoResult-I -> TimerNotify-O. Created through the same classgui calls the GUI makes (DF/DM page driven in Browser MCP; project objects and joins over HTTP with the project password from pass.txt, never printed).
+- `info.py`: weather (CWA county 36 h or township 3-day; Open-Meteo without a key), latest felt earthquake (CWA), exchange rates (open.er-api.com daily mid rates; Bank of Taiwan's CSV is behind an anti-bot challenge, so only linked), news (Google News, CNA RSS), TRA / THSR timetables and bus arrival estimates for all 22 counties (TDX), official booking links. No automated booking: the sites need CAPTCHA, ID and payment and forbid bots.
+- CWA JSON has shipped in camelCase and PascalCase: keys are lower-cased before parsing; districts match by prefix (前鎮 -> 前鎮區, 竹北 -> 竹北市).
+- Discord `/info kind query` (command 100 of Discord's 100: new features must now go into existing commands). Dashboard tab 資訊 (cards/info.js; reply text escaped, only https links made clickable). Whitelist entry in `assistant.validate`.
+- Real E2E through IoTtalk: rate 2.0 s, news 2.5 s, weather 2.6 s, train / book 1.0 s. `tests/test_info.py` covers both CWA formats, TDX train / HSR / bus parsing, missing keys, network failure and the whitelist.

@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-27 03:15
+最後更新：2026-11-27 04:20
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -36,7 +36,15 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-27 03:15 卡片間距、網頁安全、有旁白的全功能錄影（最新）
+## 2026-11-27 04:20 InfoHub：天氣、匯率、新聞、臺鐵／高鐵／公車（最新）
+
+- 新 IoTtalk 裝置 InfoHub（DM 322，DF 799/800，Join 28/29），已綁定，真實 E2E 通過（1–2.6 秒來回）。
+- Discord `/info`（第 100 個指令，已達上限）；Dashboard 新分頁「資訊」。
+- 等使用者：註冊 CWA 與 TDX 免費金鑰填進 .env（CWA_API_KEY、TDX_CLIENT_ID、TDX_CLIENT_SECRET），之後 `py start_all.py stop`、`py start_all.py`。沒填前：天氣用 Open-Meteo（只到縣市），地震與時刻表會提示需要金鑰。
+- 填好金鑰後要做的驗收：/info weather 臺北市大安區、/info quake、/info train 臺北 新竹、/info hsr 臺北 左營、/info bus 臺北市 307（CWA 鄉鎮 JSON 格式已用兩種寫法測過，但未用真金鑰實測）。
+- 測試：離線 24/24 PASS。
+
+## 2026-11-27 03:15 卡片間距、網頁安全、有旁白的全功能錄影
 
 - 版面：卡片之間有間距（隨螢幕 0.6–1.4 rem）、圓角、陰影、頂部橘色線開機時畫出、滑過浮起；總覽數值卡也分開。
 - 網頁安全（參考 OWASP 做法）：

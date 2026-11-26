@@ -26,6 +26,7 @@
   <button role="tab" id="tab-pc" aria-controls="pc" aria-selected="false" tabindex="-1">電腦</button>
   <button role="tab" id="tab-fun" aria-controls="fun" aria-selected="false" tabindex="-1">娛樂</button>
   <button role="tab" id="tab-market" aria-controls="market" aria-selected="false" tabindex="-1">行情</button>
+  <button role="tab" id="tab-info" aria-controls="info" aria-selected="false" tabindex="-1">資訊</button>
   <button role="tab" id="tab-logs" aria-controls="logs" aria-selected="false" tabindex="-1">紀錄<span class="count" id="logcount"></span></button>
   <span class="ink" aria-hidden="true"></span>
 </nav>
@@ -307,6 +308,47 @@
 </section>
 
 <!-- ===== 紀錄 ===== -->
+<section role="tabpanel" id="info" aria-labelledby="tab-info" hidden>
+  <section class="mod">
+    <h2><span class="idx">60</span>天氣與地震<span class="note">中央氣象署（無金鑰時 Open-Meteo）</span></h2>
+    <div class="row" style="margin-top:0"><select id="wcounty" aria-label="縣市"><option>臺北市</option><option>新北市</option><option>基隆市</option><option>桃園市</option><option>新竹市</option><option>新竹縣</option><option>苗栗縣</option><option>臺中市</option><option>彰化縣</option><option>南投縣</option><option>雲林縣</option><option>嘉義市</option><option>嘉義縣</option><option>臺南市</option><option>高雄市</option><option>屏東縣</option><option>宜蘭縣</option><option>花蓮縣</option><option>臺東縣</option><option>澎湖縣</option><option>金門縣</option><option>連江縣</option></select>
+      <input id="wdist" maxlength="8" placeholder="區（可空白）" aria-label="鄉鎮市區" style="max-width:8rem"></div>
+    <div class="row"><button class="primary" data-do="weather">查天氣</button>
+      <button data-act='{"intent": "info", "action": "quake", "value": ""}'>最新地震</button></div>
+  </section>
+  <section class="mod" id="transit">
+    <h2><span class="idx">61</span>交通時刻<span class="note">交通部 TDX</span></h2>
+    <div class="row" style="margin-top:0"><select id="tmode" aria-label="鐵路"><option value="train">臺鐵</option><option value="hsr">高鐵</option></select>
+      <input id="tfrom" value="臺北" maxlength="8" aria-label="起站" style="max-width:6rem">
+      <input id="tto" value="新竹" maxlength="8" aria-label="迄站" style="max-width:6rem">
+      <input id="ttime" type="time" aria-label="出發時間" style="max-width:8rem"></div>
+    <div class="row"><button class="primary" data-do="train">查班次</button></div>
+    <div class="muted grp">公車預估到站（各縣市）</div>
+    <div class="row" style="margin-top:0"><select id="bcounty" aria-label="公車縣市"><option>臺北市</option><option>新北市</option><option>基隆市</option><option>桃園市</option><option>新竹市</option><option>新竹縣</option><option>苗栗縣</option><option>臺中市</option><option>彰化縣</option><option>南投縣</option><option>雲林縣</option><option>嘉義市</option><option>嘉義縣</option><option>臺南市</option><option>高雄市</option><option>屏東縣</option><option>宜蘭縣</option><option>花蓮縣</option><option>臺東縣</option><option>澎湖縣</option><option>金門縣</option><option>連江縣</option></select>
+      <input id="broute" value="307" maxlength="10" aria-label="路線" style="max-width:6rem">
+      <button data-do="bus">查公車</button></div>
+    <div class="muted grp">訂票（官方網站，自己訂；系統不代訂）</div>
+    <div class="row" style="margin-top:0">
+      <a class="btn" href="https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query" target="_blank" rel="noopener noreferrer">臺鐵訂票</a>
+      <a class="btn" href="https://irs.thsrc.com.tw/IMINT/" target="_blank" rel="noopener noreferrer">高鐵訂票</a></div>
+  </section>
+  <section class="mod">
+    <h2><span class="idx">62</span>匯率與新聞<span class="note">每日中間價｜Google 新聞、中央社</span></h2>
+    <div class="row" style="margin-top:0"><input id="rcodes" value="USD,JPY,EUR" maxlength="30" aria-label="幣別" style="max-width:10rem">
+      <button class="primary" data-act='{"intent": "info", "action": "rate"}' data-from="rcodes">查匯率</button></div>
+    <div class="row">
+      <button data-act='{"intent": "info", "action": "news", "value": "top"}'>焦點</button>
+      <button data-act='{"intent": "info", "action": "news", "value": "finance"}'>財經</button>
+      <button data-act='{"intent": "info", "action": "news", "value": "world"}'>國際</button>
+      <button data-act='{"intent": "info", "action": "news", "value": "tech"}'>科技</button>
+      <button data-act='{"intent": "info", "action": "news", "value": "politics"}'>政治</button></div>
+  </section>
+  <section class="mod" id="inforesult">
+    <h2><span class="idx">63</span>查詢結果<span class="note">InfoHub 經 IoTtalk 回傳</span></h2>
+    <div id="infotext" class="bubble infotext">尚無查詢</div>
+  </section>
+</section>
+
 <section role="tabpanel" id="logs" aria-labelledby="tab-logs" hidden>
   <section class="mod span2">
     <h2><span class="idx">50</span>Discord 訊息紀錄<span class="note">bot 實際貼到 #iottalk 的訊息</span></h2>

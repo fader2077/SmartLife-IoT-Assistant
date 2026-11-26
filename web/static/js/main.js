@@ -11,9 +11,10 @@ import * as life from './cards/life.js';
 import * as pc from './cards/pc.js';
 import * as fun from './cards/fun.js';
 import * as market from './cards/market.js';
+import * as info from './cards/info.js';
 import * as logs from './cards/logs.js';
 
-const CARDS = {overview, life, pc, fun, market, logs};
+const CARDS = {overview, life, pc, fun, market, info, logs};
 
 window.act = act;                                // for tools/record_demo.py
 
@@ -34,6 +35,9 @@ const DO = {
     const sym = v('mkind') === 'stock' ? 'stock:' + v('ssym') : v('msym');
     act({intent: 'market', action: 'alert', value: `${sym}:${v('mop')}:${v('mprice')}`});
   },
+  weather: () => act({intent: 'info', action: 'weather', value: v('wcounty') + v('wdist')}),
+  train: () => act({intent: 'info', action: v('tmode'), value: [v('tfrom'), v('tto'), v('ttime')].filter(Boolean).join(' ')}),
+  bus: () => act({intent: 'info', action: 'bus', value: v('bcounty') + ' ' + v('broute')}),
   say: () => { if (v('say')) { act({intent: 'text', text: v('say')}); $('say').value = ''; } },
 };
 document.addEventListener('click', e => {

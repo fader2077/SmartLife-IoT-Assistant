@@ -201,6 +201,10 @@ def state():
             "SELECT body FROM timer_events WHERE source = 'market' AND "
             "json_extract(body, '$.files') IS NOT NULL AND received = 1 "
             "ORDER BY rowid DESC LIMIT 1").fetchone()
+        itext = db.execute(
+            "SELECT body FROM timer_events WHERE source = 'info' AND "
+            "json_extract(body, '$.text') != '' AND received = 1 "
+            "ORDER BY rowid DESC LIMIT 1").fetchone()
         recent = db.execute(
             "SELECT body FROM timer_events WHERE created > ? "
             "ORDER BY rowid DESC LIMIT 1", (now - 6,)).fetchone()
@@ -264,6 +268,7 @@ def state():
         "market": {k: json.loads(mk["body"]).get(k) for k in ("prices", "time")} if mk else None,
         "market_text": json.loads(mtext["body"])["text"] if mtext else None,
         "market_image": Path(json.loads(mpic["body"])["files"][0]).name if mpic else None,
+        "info_text": json.loads(itext["body"])["text"] if itext else None,
         "events": events,
         "last_seen": last_seen,
         "location": fix,
