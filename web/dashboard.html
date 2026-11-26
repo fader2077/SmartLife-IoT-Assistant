@@ -310,8 +310,23 @@
       <button onclick="act({intent:'fun', action:'answer', value:'D'})">D</button></div>
   </section>
 
+  <section class="mod">
+    <h2><span class="idx">12</span>行情 MarketWatch<span class="note">幣安公開資料，非投資建議</span></h2>
+    <ul class="plain" id="mprices"></ul>
+    <div id="mtext" class="bubble" style="margin-top:8px">--</div>
+    <img id="mimg" alt="價格走勢圖" hidden style="max-width:100%;display:block;margin-top:8px;border-radius:3px">
+    <div class="row"><input id="msym" value="BTC" maxlength="20" aria-label="交易對" style="width:90px">
+      <button class="primary" onclick="act({intent:'market', action:'price', value: msym.value})">查價</button>
+      <button onclick="act({intent:'market', action:'history', value: msym.value + ':24'})">24 小時走勢</button>
+      <button onclick="act({intent:'market', action:'watch', value: msym.value})">加入追蹤</button></div>
+    <div class="row"><select id="mop" aria-label="條件"><option value="above">漲破</option><option value="below">跌破</option></select>
+      <input id="mprice" type="number" min="0" step="any" placeholder="價格" aria-label="價格" style="width:120px">
+      <button onclick="if(mprice.value>0) act({intent:'market', action:'alert', value: msym.value + ':' + mop.value + ':' + mprice.value})">設定警示</button>
+      <button onclick="act({intent:'market', action:'alerts', value:''})">列出警示</button></div>
+  </section>
+
   <section class="mod wide">
-    <h2><span class="idx">12</span>系統事件紀錄</h2>
+    <h2><span class="idx">13</span>系統事件紀錄</h2>
     <ul class="plain" id="events"></ul>
   </section>
 </main>
@@ -423,12 +438,19 @@ async function refresh() {
       `<li>${esc(n.replace(/\.exe$/i, ''))}<span class="tag" style="margin-left:auto">${mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb + ' MB'}・${(sec / 3600).toFixed(1)} 小時沒用</span>
        <button onclick="if(confirm('關閉 ${esc(n)}？程式會先詢問是否存檔')) act({intent:'pc', action:'close', value:'${esc(n)}'})">關閉</button></li>`).join('')
       : '<li class="muted">目前沒有</li>';
-    const names = {pc:'PCAgent', timer:'SmartTimer', music:'MusicPlayer', fun:'FunHub', pose:'PoseMonitor（選配）', m2:'M2 / WeatherReceiver'};
+    const names = {pc:'PCAgent', timer:'SmartTimer', music:'MusicPlayer', fun:'FunHub', market:'MarketWatch', pose:'PoseMonitor（選配）', m2:'M2 / WeatherReceiver'};
     $('media').textContent = s.media || '尚無回報（按「正在播放」）';
     $('funtext').textContent = s.fun ? s.fun.text : '尚無結果';
     if (s.fun && s.fun.image) { $('funimg').src = '/fun_out/' + s.fun.image; $('funimg').hidden = false; }
     $('tickets').textContent = s.gacha ? `券 ${s.gacha.tickets} 張｜保底剩 ${s.gacha.pity} 抽` : '';
     $('quiz').textContent = s.quiz || '按「今日題目」';
+    const mp = s.market && s.market.prices ? Object.entries(s.market.prices) : [];
+    $('mprices').innerHTML = mp.length ? mp.map(([k, v]) =>
+      `<li>${esc(k)}<span class="read" style="margin-left:auto;font-size:20px">${v >= 1 ? v.toLocaleString('en-US', {maximumFractionDigits: 2}) : v}</span></li>`).join('') +
+      `<li class="muted" style="font-size:12px">每分鐘經 IoTtalk 更新（${esc(s.market.time || '')}）</li>`
+      : '<li class="muted">等待 MarketWatch 第一次回報（每分鐘）</li>';
+    $('mtext').textContent = s.market_text || '尚無查詢';
+    if (s.market_image) { $('mimg').src = '/fun_out/' + s.market_image; $('mimg').hidden = false; }
     $('seen').innerHTML = Object.entries(names).map(([k, n]) => {
       const a = s.last_seen[k], cls = a == null ? 'bad' : a < 120 ? 'ok' : a < 3600 ? 'warn' : 'bad';
       return `<li><span class="dot ${cls}"></span>${n}<span class="tag" style="margin-left:auto">${ago(a)}</span></li>`; }).join('');

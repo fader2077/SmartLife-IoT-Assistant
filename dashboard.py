@@ -127,6 +127,18 @@ def state():
             "SELECT body FROM timer_events WHERE source = 'pc' AND "
             "json_extract(body, '$.text') LIKE '🎵%' ORDER BY rowid DESC LIMIT 1").fetchone()
         funs = fun_state(db)
+        mk = db.execute(
+            "SELECT body FROM timer_events WHERE source = 'market' AND "
+            "json_extract(body, '$.kind') = 'market_stats' AND received = 1 "
+            "ORDER BY rowid DESC LIMIT 1").fetchone()
+        mtext = db.execute(
+            "SELECT body FROM timer_events WHERE source = 'market' AND "
+            "json_extract(body, '$.text') != '' AND received = 1 "
+            "ORDER BY rowid DESC LIMIT 1").fetchone()
+        mpic = db.execute(
+            "SELECT body FROM timer_events WHERE source = 'market' AND "
+            "json_extract(body, '$.files') IS NOT NULL AND received = 1 "
+            "ORDER BY rowid DESC LIMIT 1").fetchone()
         recent = db.execute(
             "SELECT body FROM timer_events WHERE created > ? "
             "ORDER BY rowid DESC LIMIT 1", (now - 6,)).fetchone()
@@ -178,6 +190,9 @@ def state():
         "pc_usage": pc_mod.usage_today(),
         "media": json.loads(media["body"])["text"] if media else None,
         **funs,
+        "market": {k: json.loads(mk["body"]).get(k) for k in ("prices", "time")} if mk else None,
+        "market_text": json.loads(mtext["body"])["text"] if mtext else None,
+        "market_image": Path(json.loads(mpic["body"])["files"][0]).name if mpic else None,
         "events": events,
         "last_seen": last_seen,
         "location": fix,

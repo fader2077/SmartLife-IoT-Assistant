@@ -302,3 +302,7 @@
 
 - `tools/record_demo.py` records `docs/SmartLife_Desktop_Demo.mp4` in a separate headless Edge (Playwright, docs venv): only the IoTtalk project page and the local Dashboard are on screen; captions are drawn in the page; the project password is typed under a full-page cover and the run aborts if login fails.
 
+## 2026-11-26 — MarketWatch
+
+- New IoTtalk device MarketWatch_314833008 (MarketRequest-O / MarketEvent-I, Joins 24 and 25) and `market.py`: Binance public price lookup, history chart, per-minute price log, above/below alerts (fire once) and 1 h big-move notices; Dashboard card. No account, no key, no trading.
+

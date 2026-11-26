@@ -71,6 +71,14 @@ def validate(intent):
                "lucky": r"bulb|nobulb", "gacha": r"1|10", "bag": r"", "cat": r"",
                "quiz": r"", "answer": r"[ABCD]",
                "meme": r"(cpu|study|bug|paper)|[^|]{0,40}\|[^|]{0,40}"}
+        mk = {"price": r"[A-Za-z0-9]{0,20}", "history": r"[A-Za-z0-9]{1,20}:\d{1,3}",
+              "watch": r"[A-Za-z0-9]{1,20}", "unwatch": r"[A-Za-z0-9]{1,20}",
+              "alerts": r"", "alert_delete": r"\d{1,6}",
+              "alert": r"[A-Za-z0-9]{1,20}:(above|below):\d+(\.\d+)?"}
+        if k == "market" and intent.get("action") in mk and re.fullmatch(
+                mk[intent["action"]], str(intent.get("value", ""))):
+            return {"intent": k, "action": intent["action"],
+                    "value": str(intent.get("value", ""))}
         if k == "fun" and intent.get("action") in fun and re.fullmatch(
                 fun[intent["action"]], str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"],
@@ -414,6 +422,10 @@ def register_assistant(bot, state, save_state, rgb):
                                             target="pose",
                                             value=intent["minutes"])
                     reply = f"姿態提醒暫停 {intent['minutes']} 分鐘命令已送出。"
+                elif intent["intent"] == "market":
+                    await asyncio.to_thread(st.submit, intent["action"], cid,
+                                            target="market", value=intent["value"])
+                    reply = "行情指令已送出，等待 MarketWatch 回應。"
                 elif intent["intent"] == "fun":
                     await asyncio.to_thread(st.submit, intent["action"], cid,
                                             target="fun", value=intent["value"])

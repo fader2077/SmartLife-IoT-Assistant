@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 12:56
+最後更新：2026-11-26 14:04
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -34,8 +34,25 @@
 - [x] 5. Dashboard（12:41）：桌面控制卡、FunHub 卡（含最新圖片、抽卡券、每日問答）、網路速度；GPS 地圖卡移除。
 - [x] 6. FunHub（12:26）：新 IoTtalk 裝置＋塔羅、星座官方連結、幸運色→Bulb、梗圖、學習扭蛋、貓咪。下一步：每日問答（Open Trivia DB）、Dashboard 卡片。
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
+- [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-26 12:56 Demo 錄影（最新）
+## 2026-11-26 14:04 MarketWatch：幣安行情查詢、紀錄、警示（最新）
+
+來源：組員提到之前天候作業改做「幣安 API＋查詢、紀錄、警示，前端 LINE Bot」，程式碼沒留。依使用者選擇整合進 SmartLife，前端用 Discord 與 Dashboard（不用 LINE）。
+
+- IoTtalk（Browser MCP，classgui，逐步讀回驗證）：DF `MarketEvent-I_314833008`（IDF string，795）、`MarketRequest-O_314833008`（ODF string，796），DM `MarketWatch_314833008`（320）；`marketwatch314833008` 註冊後自動綁定；Join 24 TimerCommand-I → MarketRequest-O、Join 25 MarketEvent-I → TimerNotify-O。其他 Join 未改動。
+- `market.py`（DA `marketwatch314833008\`，start_all 服務 market，watchdog ping、自動重新綁定清單已加入）：
+  - 查詢 `/crypto`：價格、24h 漲跌、高低、成交額。
+  - 走勢 `/crypto_history`：1–168 小時 K 線收盤價，Pillow 畫圖附檔。
+  - 紀錄：每 60 秒把追蹤清單（預設 BTC、ETH，`/crypto_watch` 增減）寫進 SQLite `market_prices`，保留 30 天。
+  - 警示 `/crypto_alert`：漲破／跌破觸發一次（`market_alerts`），另有一小時內漲跌超過 `MARKET_MOVE_PCT`（3%）提醒，每小時最多一次；觸發時 Discord＋Windows 通知（scenes → PCAgent notify）。
+  - 只用幣安公開行情 API，不需要帳號或金鑰，不下單。所有回覆註明「僅供參考，非投資建議」。
+- Dashboard 12 行情卡：追蹤清單價格（每分鐘經 IoTtalk 心跳更新）、查價、24 小時走勢圖、加入追蹤、設定／列出警示。
+- 測試：test_market（API 模擬；交易對正規化、警示只觸發一次、大漲大跌冷卻、刪除、走勢圖、白名單）PASS，加入 CI。
+- 真實 E2E PASS（Dashboard → Join 24 → MarketWatch → Join 25 → Discord，約 4–5 秒，全部 received／notified = 1）：BTC、ETH 查價、BTC 24 小時走勢圖、追蹤 SOL、設定／列出／刪除警示；設定「BTC 跌破 1,000,000」後下一次取樣真的觸發 🚨 並跳 Windows 通知；Dashboard 顯示 BTC／ETH／SOL 即時價格。
+- NOT_RUN：一小時漲跌超過 3% 的真實觸發（要等行情真的大動）。
+
+## 2026-11-26 12:56 Demo 錄影
 
 - `docs/SmartLife_Desktop_Demo.mp4`（3 分鐘、1440×900、5 MB），由 `tools/record_demo.py` 產生：Playwright 開一個獨立的 headless Edge，只顯示 IoTtalk Project 頁與本機 Dashboard，字幕畫在頁面內。所以不會錄到瀏覽器分頁、書籤、Windows 通知、Discord、LINE 等其他視窗。
 - 專案密碼：程式從 pass.txt 讀取，輸入時整頁遮蔽，輸入框是密碼型；登入失敗就中止並丟棄影片（第一次因為選專案後沒等對話框就緒而失敗，已檢查失敗畫面沒有顯示密碼，影片已刪除重錄）。

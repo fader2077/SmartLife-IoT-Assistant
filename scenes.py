@@ -154,6 +154,8 @@ async def on_event(event, row):
     channel = int(row["channel"])
     if kind in ("study_done", "break_done", "stopped"):
         await pomodoro_step(kind, channel)
+    if kind in ("market_alert", "market_move"):  # MarketWatch -> Windows toast
+        await say(channel, event.get("text", ""))
     if kind == "study_done":                     # study reward -> FunHub ticket
         await submit("reward", channel, target="fun")
     if kind == "pc_cpu" and CPU_MEME:            # PC Monitor -> FunHub meme

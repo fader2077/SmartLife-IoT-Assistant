@@ -288,9 +288,11 @@ register_music(bot)
 
 from pc import register_pc
 from funhub import register_fun
+from market import register_market
 
 register_pc(bot)
 register_fun(bot)
+register_market(bot)
 
 # ===== Phase 5: PoseMonitor commands (pose.py; inference runs in its DA) =====
 
