@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 07:41
+最後更新：2026-11-26 08:03
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -23,6 +23,25 @@
 - `/health`、`/daily_summary`、`/pomodoro` 隨時可試
 
 今晚新增的指令一覽：`/pc` `/pc_usage` `/pc_cleanup` `/pc_close` `/pc_disk` `/pc_lock` `/pc_screen_off` `/pc_guard` `/daily_summary` `/weekly_summary` `/calendar` `/backup_status` `/health` `/iottalk_status` `/pause` `/resume` `/pomodoro`
+
+## 夜間開發總結（2026-11-25 23:00 → 2026-11-26 08:03）
+
+共 39 個 commit，每一項都有離線測試，CI 全部綠燈（最後一次 commit 已確認）。08:03 狀態：15/15 服務執行中、監控 1 個、IoTtalk 正常、所有裝置已綁定。
+
+**08:00 早安簡報：PASS**（08:00:27 由 PCAgent 自動產生，經 IoTtalk 送達 Discord，received／notified = 1，kv morning_day = 2026-11-26）。
+
+做了什麼（全部真實經 IoTtalk 驗證，除非另外標示）：
+- **PCAgent（電腦本身是 IoTtalk 裝置）**：狀態、今日使用、很久沒用的程式（依記憶體，可 /pc_close 正常關閉）、磁碟報告、CPU 吃滿提醒、連續使用 50 分鐘休息提醒、讀書中分心提醒與分心時間統計、記憶體／磁碟提醒、鎖定／關螢幕。
+- **計時**：暫停／繼續（AGENTS.md 規格的 PAUSED 狀態）、離開座位自動暫停／回來繼續、番茄鐘循環 /pomodoro、睡前模式順便關螢幕。
+- **報告**：每日總結 22:00、每週總結（週日）、專注分數、早安簡報 08:00、/health 系統體檢、Dashboard 今日卡片／一週使用圖／行程卡片、桌寵顯示番茄鐘與暫停。
+- **可靠性**：IoTtalk 健康 ping（約 3 分鐘發現斷線）、分辨斷網與伺服器故障、**IoTtalk 05:00 重置後自動重新綁定**、告警合併與跨重啟、命令佇列塞車修正、資料庫每日備份、日誌輪替、只允許 1 個監控、開機自動啟動工具（未安裝）、安靜時段 23–7。
+- **行事曆**：.ics／Google 日曆私密網址提醒與行程（等你填 .env）。
+
+修掉的錯誤（多半是測試中自己發現）：CO₂ 誤報恢復、逾時命令誤報恢復、通知錨點誤報恢復、bot 重啟後不送恢復、命令佇列塞車、Dashboard 半夜念出回覆、/pc_close 可能關掉終端機、自動啟動腳本誤判自己、日誌被佔用。
+
+NOT_RUN（需要你本人或需要時間）：/pc_lock、/pc_screen_off 實機；真人 50 分鐘休息提醒；真人分心提醒；22:00 每日總結與週日週總結自動送出；明天 05:00 自動重新綁定第一次真實觸發；真實 Google 日曆；重新開機自動啟動；完整 /sleep（會關燈、說話）。
+
+需要你做的事：見上方「起床先看這裡」（C 槽空間、Bulb 每天要手動綁、選用的行事曆與自動啟動）。
 
 ## 夜間自動開發 backlog（2026-11-26 00:30 起，到 08:00 為止）
 
@@ -58,7 +77,7 @@
 ## 2026-11-26 07:41 早安簡報（最新）
 
 - `summary.morning()`：今天行程（有設定 CALENDAR_ICS 時）、未完成待辦、M2 站點現況（10 分鐘內的讀值，註明位置未確認）、Open-Meteo 今天預報、昨天專注分數。PCAgent 每天 `PC_MORNING_AT`（08:00）送一次（中午前、kv 記錄防重送），`/morning` 與 Dashboard 動作 `morning` 隨時查。
-- 測試：test_summary（各段落、過期 M2 不列）PASS。真實：`/morning` 經 IoTtalk 送達 Discord PASS（☀️ 早安！11/26 簡報…毛毛雨 19–26 度…昨天專注分數 33）。08:00 自動送出：見夜間總結。
+- 測試：test_summary（各段落、過期 M2 不列）PASS。真實：`/morning` 經 IoTtalk 送達 Discord PASS（☀️ 早安！11/26 簡報…毛毛雨 19–26 度…昨天專注分數 33）。08:00 自動送出 PASS（08:00:27，經 IoTtalk）。
 
 ## 2026-11-26 07:27 修正命令佇列塞車
 
