@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 15:33
+最後更新：2026-11-26 15:45
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -36,7 +36,15 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-26 15:33 SmartScene、LifeAnalytics、Discord 紀錄、Dashboard 重構、含真實 Bulb 的錄影（最新）
+## 2026-11-26 15:45 Dashboard 吃滿螢幕＋動態效果、桌寵字幕（最新）
+
+- 吃滿螢幕：桌面寬度（≥1200px）每個分頁固定網格，剛好填滿導覽列以下的整個視窗，長內容在卡片內捲動；700–1199px 兩欄、手機一欄。修正：body 改 flex 後導覽列被壓成 1px（overflow 元素 flex shrink），內容蓋住分頁按鈕；#overview 錨點讓瀏覽器自動捲動 → 改用 #/overview 路由。
+- 動態效果（系統「減少動態」時全部關閉）：分頁切換卡片依序浮現、底線滑動、數值變動閃爍與掃光、價格漲綠跌紅、Bulb 依顏色發光呼吸、電源燈呼吸、有新事件時 IoTtalk 資料流箭頭跑光點、桌寵跳一下、新紀錄滑入、按鈕按壓縮放、提示訊息滑入。
+- 總覽的 Discord 卡改列最新 12 則。
+- 桌寵字幕：原本直接顯示原始裝置回覆（括號說明、網址、被截斷），尾巴與框分離。改為 subtitle()：只取第一句、去括號與網址、最多 40 字；打字機逐字出現；圓角泡泡、尾巴對準角色頭頂。test_pet 新增字幕測試 PASS。
+- QA：Playwright 1920×1080 與 390 寬度 6 個分頁 console 0 錯誤、無水平捲動、方向鍵切換正常。
+
+## 2026-11-26 15:33 SmartScene、LifeAnalytics、Discord 紀錄、Dashboard 重構、含真實 Bulb 的錄影
 
 - 參考文章（codelove.tw「前端開發必裝 Skill 清單」）：內容是 Claude Code 前端 Skills。採用的重點：先定設計理念、不用 Inter／Roboto 與紫色漸層、所有外來文字跳脫（XSS）、長函式拆分、每張卡片要有載入／空狀態／錯誤狀態與 ARIA／鍵盤操作、測試分正常／邊界／異常。
 - Dashboard 重構：6 個分頁（總覽、生活、電腦、娛樂、行情、紀錄），CSS／JS 拆到 `web/static/`，每張卡片一個 render 函式（單卡出錯不影響其他），ARIA tablist 鍵盤切換、#hash 與 localStorage 記住分頁、連線中斷橫幅、手機寬度無水平捲動。QA：Playwright 桌面 1440 與手機 390 兩種寬度、6 個分頁，console 0 錯誤。修正：M2 函式名 `history` 蓋掉 `window.history`；`[hidden]` 被 `display:block` 覆蓋。

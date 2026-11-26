@@ -136,7 +136,7 @@ def iottalk(page):
 
 
 def dashboard(page):
-    page.goto(DASH + "#overview")
+    page.goto(DASH + "#/overview")
     page.evaluate(PRIVACY_JS)
     page.wait_for_timeout(3000)
     cap(page, "Web Dashboard 總覽：右上是 IoTtalk Bulb 網頁實況，右下是 bot 實際貼到 Discord 的訊息", 6)
@@ -327,7 +327,7 @@ def main():
                                  record_video_dir=str(tmp / "side"),
                                  record_video_size={"width": 480, "height": 600}, locale="zh-TW")
         side = side_ctx.new_page()
-        side.goto(DASH + "#logs")
+        side.goto(DASH + "#/logs")
         side.add_style_tag(content=SIDE_CSS)
         side.evaluate(PRIVACY_JS)
         page = ctx.new_page()

@@ -9,6 +9,22 @@ const fmt = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60
 const kb = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB/s' : Math.round(b / 1024) + ' KB/s';
 const money = v => v >= 1 ? v.toLocaleString('en-US', {maximumFractionDigits: 2}) : String(v);
 const time = t => new Date(t * 1000).toLocaleTimeString('zh-TW', {hour12: false});
+// one short friendly sentence for speech bubbles (no technical tails)
+const clean = t => String(t || '').split('\n')[0].replace(/（[^）]*）/g, '').replace(/https?:\/\/\S+/g, '').split(/[；。]/)[0].trim().slice(0, 46);
+// set text; flash when it changed; green / red when a number went up / down
+function setText(el, v, numeric) {
+  v = String(v);
+  if (el.textContent === v) return;
+  const old = parseFloat(el.textContent.replace(/,/g, ''));
+  el.textContent = v;
+  const box = el.closest('.tile, li, .bubble') || el;
+  box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash');
+  if (numeric && !isNaN(old)) {
+    const now = parseFloat(v.replace(/,/g, ''));
+    el.classList.remove('up', 'down'); void el.offsetWidth;
+    if (now !== old) el.classList.add(now > old ? 'up' : 'down');
+  }
+}
 const img = (el, name) => { if (name) { const u = '/fun_out/' + name; if (!el.src.endsWith(u)) el.src = u; el.hidden = false; } };
 
 // ---------- tabs (ARIA tablist: arrows / Home / End; #hash links) ----------
@@ -18,10 +34,12 @@ function showTab(id, focus) {
     const on = t.getAttribute('aria-controls') === id;
     t.setAttribute('aria-selected', on);
     t.tabIndex = on ? 0 : -1;
-    $(t.getAttribute('aria-controls')).hidden = !on;
+    const panel = $(t.getAttribute('aria-controls'));
+    panel.hidden = !on;
+    if (on) { panel.classList.remove('enter'); void panel.offsetWidth; panel.classList.add('enter'); }
     if (on && focus) t.focus();
   });
-  history.replaceState(null, '', '#' + id);
+  history.replaceState(null, '', '#/' + id);   // '#/x' never jump-scrolls
   try { localStorage.setItem('tab', id); } catch (e) { /* private mode */ }
 }
 TABS.forEach((t, k) => {
@@ -33,14 +51,14 @@ TABS.forEach((t, k) => {
     showTab(TABS[(n + TABS.length) % TABS.length].getAttribute('aria-controls'), true);
   };
 });
-let first = location.hash.slice(1);
+let first = location.hash.replace(/^#\/?/, '');
 if (!$(first)) { try { first = localStorage.getItem('tab'); } catch (e) { first = null; } }
 showTab($(first) ? first : 'overview');
 
 // ---------- actions ----------
 function toast(t) {
-  const e = $('toast'); e.textContent = t; e.style.opacity = 1;
-  clearTimeout(toast.t); toast.t = setTimeout(() => e.style.opacity = 0, 1800);
+  const e = $('toast'); e.textContent = t; e.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 1800);
 }
 async function act(intent) {
   try {
@@ -95,32 +113,50 @@ function renderOverview(s) {
     ['BTC', mk.BTCUSDT ? money(mk.BTCUSDT) : '--', 'USDT'],
     ['台積電', mk['S:2330.TW'] ? money(mk['S:2330.TW']) : '--', 'TWD'],
   ];
-  $('tiles').innerHTML = tiles.map(([k, v, sub]) =>
-    `<div class="tile"><div class="k">${esc(k)}</div><div class="v${String(v).length > 12 ? ' long' : ''}">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`).join('');
+  if ($('tiles').children.length !== tiles.length) {
+    $('tiles').innerHTML = tiles.map(() => '<div class="tile"><div class="k"></div><div class="v"></div><div class="s"></div></div>').join('');
+  }
+  tiles.forEach(([k, v, sub], i) => {
+    const t = $('tiles').children[i];
+    t.querySelector('.k').textContent = k;
+    t.querySelector('.v').className = 'v' + (String(v).length > 12 ? ' long' : '');
+    setText(t.querySelector('.v'), v, /^[\d,.]+$/.test(String(v)));
+    t.querySelector('.s').textContent = sub;
+  });
+  const live = s.events[0] && s.now - s.events[0].time < 5;
+  document.querySelectorAll('.flow').forEach(f => f.classList.toggle('live', !!live));
+  if (live && s.events[0].time !== renderOverview.last) { renderOverview.last = s.events[0].time; $('pet').classList.remove('bounce'); void $('pet').offsetWidth; $('pet').classList.add('bounce'); }
   $('seen').innerHTML = Object.entries(DEVICES).map(([k, n]) => {
     const a = s.last_seen[k], cls = a == null ? 'bad' : a < 120 ? 'ok' : a < 3600 ? 'warn' : 'bad';
     return `<li><span class="dot ${cls}"></span>${esc(n)}<span class="tag" style="margin-left:auto">${ago(a)}</span></li>`;
   }).join('');
-  const d = (s.discord_log || [])[0];
-  $('ov_discord').className = 'bubble';
-  $('ov_discord').textContent = d ? `${time(d.ts)}　${d.text}` + (d.files ? `\n📎 ${d.files}` : '') : '還沒有訊息';
+  const dl = (s.discord_log || []).slice(0, 12), top = dl[0] ? dl[0].ts : 0;
+  if ($('ov_discord').dataset.top !== String(top)) {
+    const prev = +($('ov_discord').dataset.top || 0);
+    $('ov_discord').dataset.top = top;
+    $('ov_discord').innerHTML = dl.length ? dl.map(d =>
+      `<li class="${prev && d.ts > prev ? 'new' : ''}"${PRIVATE.test(d.text) ? ' style="filter:blur(6px)"' : ''}><span class="tag">${time(d.ts)}</span><span>${esc(clean(d.text) || d.text.slice(0, 46))}</span>${d.files ? '<span class="tag">📎</span>' : ''}</li>`).join('')
+      : '<li class="empty">還沒有訊息</li>';
+  }
   if (s.avatar !== petState) { petState = s.avatar; petFrame = 0; }
   const al = s.alerts || [];
   $('petState').textContent = al.length ? '需要注意' : (PET[petState] || PET.idle)[2];
-  $('say_bubble').textContent = al[0] || (s.timer ? `${s.timer.paused ? '計時暫停' : s.timer.mode === 'study' ? '專注中' : '休息中'}，剩 ${fmt(s.timer.remaining)}`
-    : s.events[0] ? s.events[0].text : '今天想做什麼？');
+  setText($('say_bubble'), al[0] || (s.timer ? `${s.timer.paused ? '計時暫停' : s.timer.mode === 'study' ? '專注中' : '休息中'}，剩 ${fmt(s.timer.remaining)}`
+    : s.events[0] ? clean(s.events[0].text) : '今天想做什麼？'));
 }
 
 function renderLife(s) {
   const b = s.bulb, c = b.color || [255, 255, 255], lv = b.brightness ?? 1;
-  $('bulb').style.background = `rgb(${c.map(v => Math.round(v * lv)).join(',')})`;
+  const rgb = `rgb(${c.map(v => Math.round(v * lv)).join(',')})`;
+  $('bulb').style.background = rgb;
+  $('bulb').style.setProperty('--glow', lv > 0 ? rgb.replace('rgb', 'rgba').replace(')', ',.55)') : 'transparent');
   $('bulbText').textContent = `${Math.round(lv * 100)}%`;
   const w = s.weather, fresh = k => w[k] && w[k].age <= 30;
   $('temp').textContent = fresh('temperature') ? w.temperature.value.toFixed(1) : '過期';
   $('wx').textContent = `濕度 ${fresh('humidity') ? w.humidity.value.toFixed(1) + '%' : '過期'}　` +
     `CO₂ ${fresh('co2') ? w.co2.value.toFixed(0) + ' ppm' : '過期'}　（超過 30 秒未更新即標示過期）`;
   $('timer').textContent = s.timer ? `${s.pomodoro ? `🍅 ${s.pomodoro.k}/${s.pomodoro.n} ` : ''}${s.timer.mode === 'study' ? '專注' : '休息'} ${fmt(s.timer.remaining)}${s.timer.paused ? '（暫停）' : ''}` : '未計時';
-  if (s.scene_text) $('scenetext').textContent = s.scene_text;
+  if (s.scene_text) setText($('scenetext'), s.scene_text);
   $('music').textContent = s.music || '尚無播放器回報';
   $('todos').innerHTML = s.todos.map(t => `<li><span class="tag">#${t.id}</span>${esc(t.title)}</li>`).join('') || '<li class="empty">沒有待辦</li>';
   $('agenda').innerHTML = s.agenda == null
@@ -168,7 +204,7 @@ function renderPC(s) {
     `<div class="bar"><span>${esc(c)}</span><div class="track"><div class="fill" style="width:${(sec / total * 100).toFixed(1)}%;background:${CAT_COLOURS[c] || '#969696'}"></div></div><span class="n">${Math.round(sec / 60)} 分</span></div>`).join('')
     : '<span class="empty">今天還沒有紀錄</span>';
   img($('lifeimg'), s.life_image);
-  $('media').textContent = s.media || '尚無回報（按「正在播放」）';
+  setText($('media'), s.media || '尚無回報（按「正在播放」）');
   const poseEv = s.events.find(e => e.source === 'pose');
   $('pose_score').textContent = s.pose_score == null ? '分數 --' : `分數 ${s.pose_score}`;
   $('pose_trend').querySelector('polyline').setAttribute('points',
@@ -177,7 +213,7 @@ function renderPC(s) {
 }
 
 function renderFun(s) {
-  $('funtext').textContent = s.fun ? s.fun.text : '尚無結果，按下方任一按鈕';
+  setText($('funtext'), s.fun ? s.fun.text : '尚無結果，按下方任一按鈕');
   img($('funimg'), s.fun && s.fun.image);
   $('tickets').textContent = s.gacha ? `券 ${s.gacha.tickets} 張｜保底剩 ${s.gacha.pity} 抽` : '';
   $('quiz').textContent = s.quiz || '按「今日題目」';
@@ -185,11 +221,19 @@ function renderFun(s) {
 
 function renderMarket(s) {
   const mp = s.market && s.market.prices ? Object.entries(s.market.prices) : [];
-  $('mprices').innerHTML = mp.length ? mp.map(([k, v]) =>
-    `<li>${esc(k.replace(/^S:/, '📊 '))}<span class="read" style="margin-left:auto;font-size:20px">${esc(money(v))}</span></li>`).join('') +
-    `<li class="muted" style="font-size:12px">更新於 ${esc(s.market.time || '')}</li>`
-    : '<li class="empty">等待 MarketWatch 第一次回報（每分鐘）</li>';
-  $('mtext').textContent = s.market_text || '尚無查詢';
+  if (!mp.length) {
+    $('mprices').innerHTML = '<li class="empty">等待 MarketWatch 第一次回報（每分鐘）</li>';
+  } else {
+    if ($('mprices').dataset.keys !== mp.map(m => m[0]).join()) {
+      $('mprices').dataset.keys = mp.map(m => m[0]).join();
+      $('mprices').innerHTML = mp.map(([k]) => `<li>${esc(k.replace(/^S:/, '📊 '))}<span class="read" style="margin-left:auto;font-size:20px"></span></li>`).join('') +
+        '<li class="muted" style="font-size:12px"></li>';
+    }
+    const rows = $('mprices').children;
+    mp.forEach(([, v], i) => setText(rows[i].querySelector('.read'), money(v), true));
+    rows[rows.length - 1].textContent = `更新於 ${s.market.time || ''}`;
+  }
+  setText($('mtext'), s.market_text || '尚無查詢');
   img($('mimg'), s.market_image);
 }
 
@@ -198,12 +242,16 @@ const PRIVATE = /📂|📁|🚀 開機/;
 function renderLogs(s) {
   const dl = s.discord_log || [];
   $('logcount').textContent = dl.length ? dl.length : '';
+  const seenTs = renderLogs.ts || 0;
+  renderLogs.ts = dl.length ? dl[0].ts : seenTs;
   $('dlog').innerHTML = dl.length ? dl.map(d =>
-    `<li style="display:block${PRIVATE.test(d.text) ? ';filter:blur(6px)' : ''}"><span class="tag">${time(d.ts)}</span> ${esc(d.text)}` +
+    `<li class="${seenTs && d.ts > seenTs ? 'new' : ''}" style="display:block${PRIVATE.test(d.text) ? ';filter:blur(6px)' : ''}"><span class="tag">${time(d.ts)}</span> ${esc(d.text)}` +
     (d.files ? d.files.split('|').map(f => /\.png$/.test(f) ? `<img class="thumb" alt="${esc(f)}" src="/fun_out/${encodeURIComponent(f)}">` : `<span class="tag">📎 ${esc(f)}</span>`).join('') : '') +
     '</li>').join('') : '<li class="empty">還沒有訊息（bot 重啟後開始記錄）</li>';
+  const seenEv = renderLogs.ev || 0;
+  renderLogs.ev = s.events.length ? s.events[0].time : seenEv;
   $('events').innerHTML = s.events.map(e =>
-    `<li${PRIVATE.test(e.text) ? ' style="filter:blur(6px)"' : ''}><span class="tag">${time(e.time)} ${esc(e.source)}</span><span>${esc(e.text)}</span></li>`).join('')
+    `<li class="${seenEv && e.time > seenEv ? 'new' : ''}"${PRIVATE.test(e.text) ? ' style="filter:blur(6px)"' : ''}><span class="tag">${time(e.time)} ${esc(e.source)}</span><span>${esc(e.text)}</span></li>`).join('')
     || '<li class="empty">沒有事件</li>';
 }
 

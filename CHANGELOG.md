@@ -317,3 +317,7 @@
 - `discord_log.py` records every channel post; Dashboard split into tabs with separate css/js, per-card renderers and ARIA tabs.
 - `tools/record_demo.py --bulb x,y,w,h` composites the Dashboard, the real IoTtalk Bulb page region and the Discord log; slash commands trimmed to 99 (Discord limit 100).
 
+## 2026-11-26 — full-screen dashboard, motion, pet subtitles
+
+- Per-tab full-viewport grids, #/tab routing, motion effects (reduced-motion aware); desktop pet subtitle() + typewriter rounded bubble.
+

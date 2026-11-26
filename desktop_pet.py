@@ -30,6 +30,8 @@ SCALE = float(os.getenv("PET_SCALE", 0.75))
 KEY = "#ff00fe"                   # window colour made transparent
 INK, PANEL, SIGNAL = "#191919", "#f5f4f0", "#e96a26"
 FONT = ("Microsoft JhengHei", 10)
+BUBBLE_FONT = ("Microsoft JhengHei", 11, "bold")
+TYPE_STEP = 2                     # characters added per 40 ms tick (typewriter)
 CELL_W, CELL_H = 192, 208         # web/static/pet.webp: 8 x 11 cells
 STATES = {"hot": (6, 6), "tired": (5, 8),
           "idle": (0, 7), "waving": (3, 4), "waiting": (6, 6),
@@ -49,7 +51,25 @@ def status_line(data):
         if pomo:
             timer = f"🍅{pomo['k']}/{pomo['n']} " + timer
     return "　".join(x for x in (timer, f"姿勢 {ps}" if ps is not None else "") if x)
-W, BUBBLE_H = 300, 92
+W, BUBBLE_H = 300, 104
+
+
+def subtitle(text, limit=40):
+    """Device replies -> one short spoken-style line: first line, no
+    parenthesised notes, first sentence, at most `limit` characters."""
+    import re
+    t = str(text or "").split("\n")[0]
+    t = re.sub(r"（[^）]*）|\([^)]*\)", "", t)
+    t = re.sub(r"https?://\S+", "", t)                    # links stay in Discord
+    t = re.split(r"[；。]", t)[0].strip(" ，、：")
+    return t if len(t) <= limit else t[:limit - 1] + "…"
+
+
+def rounded(c, x0, y0, x1, y1, r, **kw):
+    """Rounded rectangle on a Tk canvas (smoothed polygon)."""
+    pts = [x0 + r, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y1 - r, x1, y1,
+           x1 - r, y1, x0 + r, y1, x0, y1, x0, y1 - r, x0, y0 + r, x0, y0]
+    return c.create_polygon(pts, smooth=True, **kw)
 
 
 def load_frames():
@@ -99,7 +119,8 @@ class Pet:
                                          font=("Consolas", 9, "bold"), fill=INK)
         self.state, self.frame = "idle", 0
         self.data, self.alerts, self.last_event = None, [], None
-        self.bubble_until, self.bubble_text = 0, ""
+        self.bubble_until, self.bubble_text, self.typed = 0, "", 0
+        self.head_x = W - pw // 2 - 8
 
         try:
             x, y = json.loads(POS.read_text())
@@ -194,6 +215,9 @@ class Pet:
             time.sleep(2)
 
     def say(self, text, seconds=BUBBLE_SECONDS):
+        text = subtitle(text)
+        if text != self.bubble_text:
+            self.typed = 0                        # restart the typewriter
         self.bubble_text, self.bubble_until = text, time.time() + seconds
 
     def update(self, s):
@@ -225,26 +249,32 @@ class Pet:
         c = self.c
         c.delete("bubble")
         c.itemconfigure(self.status, text=status_line(self.data))
-        text = self.bubble_text if time.time() < self.bubble_until else (
-            self.alerts[0] if self.alerts else "")
+        alert = subtitle(self.alerts[0]) if self.alerts else ""
+        text = self.bubble_text if time.time() < self.bubble_until else alert
         if text:
-            if len(text) > 70:
-                text = text[:68] + "…"
-            body = c.create_text(14, 12, text=text, anchor="nw", width=W - 30,
-                                 font=FONT, fill=INK, tags="bubble")
-            x0, y0, x1, y1 = c.bbox(body)
-            shift = BUBBLE_H - 14 - y1           # keep bubble just above the pet
-            c.move(body, 0, shift)
-            edge = SIGNAL if self.alerts and text in self.alerts else INK
-            box = c.create_rectangle(x0 - 8, y0 - 6 + shift, x1 + 8, y1 + 6 + shift,
-                                     fill=PANEL, outline=edge, width=2, tags="bubble")
-            tail = c.create_polygon(W - 90, y1 + 6 + shift, W - 70, y1 + 6 + shift,
-                                    W - 72, y1 + 16 + shift, fill=PANEL,
-                                    outline=edge, width=2, tags="bubble")
-            c.tag_raise(body)
-            c.tag_lower(tail, body)
+            self.typed = min(len(text), self.typed + TYPE_STEP)
+            shown = text[:self.typed]
+            full = c.create_text(0, 0, text=text, anchor="nw", width=W - 44,
+                                 font=BUBBLE_FONT, tags="bubble")
+            fx0, fy0, fx1, fy1 = c.bbox(full)        # size of the finished line
+            c.delete(full)
+            bw, bh = fx1 - fx0 + 24, fy1 - fy0 + 16
+            x1 = min(W - 4, self.head_x + 40)
+            x0 = max(4, x1 - bw)
+            y1 = BUBBLE_H - 12                        # bottom just above the head
+            y0 = max(2, y1 - bh)
+            edge = SIGNAL if text == alert and alert else INK
+            rounded(c, x0, y0, x1, y1, 12, fill=PANEL, outline=edge, width=2, tags="bubble")
+            hx = max(x0 + 18, min(x1 - 18, self.head_x))   # tail points at the head
+            c.create_polygon(hx - 8, y1 - 1, hx + 8, y1 - 1, hx, y1 + 10,
+                             fill=PANEL, outline=edge, width=2, tags="bubble")
+            c.create_line(hx - 7, y1 - 1, hx + 7, y1 - 1, fill=PANEL, width=3, tags="bubble")
+            c.create_text(x0 + 12, y0 + 8, text=shown, anchor="nw", width=W - 44,
+                          font=BUBBLE_FONT, fill=INK, tags="bubble")
             c.tag_bind("bubble", "<Button-1>", lambda e: self.say("", 0))
-        self.root.after(250, self.render)
+        else:
+            self.typed = 0
+        self.root.after(40 if text and self.typed < len(text) else 250, self.render)
 
 
 if __name__ == "__main__":
