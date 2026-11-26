@@ -14,10 +14,12 @@
   --signal-a: rgba(233, 106, 38, .22);
   --sans: "IBM Plex Sans", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-  --gap: .8rem; --pad: 1.4rem; --r: .2rem;
+  --gap: clamp(.6rem, 1.1vw, 1.4rem); --pad: 1.4rem; --r: .2rem; --rc: .75rem;
+  --shadow: 0 .1rem .3rem rgba(25, 25, 25, .06), 0 .6rem 1.6rem -.6rem rgba(25, 25, 25, .18);
   --ease: cubic-bezier(.2, .7, .2, 1);
 }
 @media (prefers-color-scheme: dark) {
   :root { --ground: #161615; --panel: #20201e; --ink: #ecebe6; --gray: #9b9a94;
-          --hair: #3a3936; --ok: #6fbf8b; }
+          --hair: #3a3936; --ok: #6fbf8b;
+          --shadow: 0 .1rem .3rem rgba(0, 0, 0, .3), 0 .8rem 2rem -.6rem rgba(0, 0, 0, .6); }
 }

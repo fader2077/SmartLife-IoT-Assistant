@@ -42,8 +42,13 @@ nav .ink { transition: transform .35s var(--ease), width .35s var(--ease); }
 
 /* cursor light on cards */
 .mod { background-image: radial-gradient(circle 14rem at var(--mx, -50rem) var(--my, -50rem), var(--signal-a), transparent 70%);
-       transition: box-shadow .2s; }
-.mod:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+       transition: box-shadow .25s var(--ease), transform .25s var(--ease), border-color .25s; }
+.mod:hover { transform: translateY(-.2rem); border-color: color-mix(in srgb, var(--signal) 55%, var(--hair));
+       box-shadow: var(--shadow), 0 1.2rem 2.4rem -1rem var(--signal-a); }
+.mod::before { animation: scan .9s var(--ease) both; }
+[role=tabpanel].enter > .mod::before { animation: scan .7s var(--ease) .15s both; }
+.tile { transition: transform .2s var(--ease), border-color .2s; }
+.tile:hover { transform: translateY(-.15rem); border-color: var(--signal); }
 
 /* data changes */
 .power { animation: breathe 2.4s ease-in-out infinite; }

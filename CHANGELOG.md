@@ -331,3 +331,16 @@
 - `iottalk_rebind.bind_bulb(name)` / `py iottalk_rebind.py --bulb NAME`: binds the Bulb block to one exact Bulb page name (other students' bulbs never picked).
 - Installed the official `frontend-design` skill (anthropics/skills) in `.claude/skills/`.
 - `tools/record_demo.py`: opens its own IoTtalk Bulb page and binds it for the recording (restores the previous binding after), captures the desktop pet, and covers every Dashboard feature. Deletes only in `pc_test/`, window actions only on two test windows it opens.
+
+## 2026-11-27 — card spacing, web security, narrated demo
+
+- Layout: cards now sit apart with a real gap (fluid, 0.6–1.4 rem), rounded corners, shadow, a signal edge drawn on boot / tab change, hover lift. Overview tiles are separate cards too.
+- Security (OWASP practices) in `dashboard.py`:
+  - Content-Security-Policy with `script-src 'self'` (no inline script), `frame-ancestors 'none'`, plus nosniff, X-Frame-Options DENY, no-referrer, Permissions-Policy, `Cache-Control: no-store` on `/api/*`. Phone routes keep their own token and skip CSP / Permissions-Policy (they need camera and location).
+  - DNS rebinding: only local Host names served (`DASHBOARD_HOSTS` adds more).
+  - CSRF: POST with a foreign `Origin` refused; POST must be JSON (no form / text/plain simple requests).
+  - Body size limit 1 MB.
+  - SQL: every query already uses `?` placeholders; the new test proves an injection string is stored as plain data.
+- `web/dashboard.html`: the 79 inline `onclick` handlers became `data-act` (JSON intent) / `data-from` / `data-do` attributes, handled by one delegated listener in `main.js`, so the CSP can block inline script.
+- New `tests/test_dashboard_security.py` (headers, Host, Origin, content type, whitelist, SQL injection, path traversal, body size, phone token).
+- Demo narration: `tools/narrate.py` makes one clip per caption with the local Qwen3-TTS model (`.venv-qwen`, GPU, offline, built-in "vivian" voice, nobody cloned). `record_demo.py` waits for each clip before the next caption so voice and caption stay in sync, then muxes one AAC track.

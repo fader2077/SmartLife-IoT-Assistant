@@ -29,6 +29,58 @@ from assistant import validate as valid   # one whitelist for web, voice, LLM
 
 # the page polls /api/state every 2 s: keep request lines out of the log
 logging.getLogger("werkzeug").setLevel(logging.WARNING)
+app.config["MAX_CONTENT_LENGTH"] = 1_000_000      # biggest body: a 400 KB phone frame
+
+# ---- web security (OWASP: secure headers, CSRF, DNS rebinding) ----
+# SQL injection: every query in this project uses ? placeholders; user text
+# is only ever a bound parameter (tests/test_dashboard_security.py checks it).
+# XSS: the page escapes device / Discord text (core.js esc) and the CSP below
+# allows no inline script, so injected markup could not run anyway.
+import os
+LOCAL_HOSTS = {"127.0.0.1:5000", "localhost:5000", "127.0.0.1", "localhost"} | set(
+    filter(None, os.getenv("DASHBOARD_HOSTS", "").split(",")))
+CSP = ("default-src 'self'; script-src 'self'; "
+       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+       "font-src https://fonts.gstatic.com; img-src 'self' data:; "
+       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+
+
+def phone_route():
+    return request.path == "/phone" or request.path.startswith("/api/phone/")
+
+
+@app.before_request
+def guard():
+    # phone routes come through Tailscale with their own token (phone_ok)
+    if phone_route():
+        return None
+    # DNS rebinding: a web page re-pointing its own domain at 127.0.0.1 would
+    # send its own Host header; only the local names are served
+    if request.host not in LOCAL_HOSTS:
+        abort(403)
+    # CSRF: another site's page may POST to 127.0.0.1; browsers always send
+    # Origin on cross-site POSTs, so a foreign Origin is refused
+    if request.method == "POST":
+        origin = request.headers.get("Origin")
+        if origin and origin.split("://", 1)[-1] != request.host:
+            abort(403)
+        if not request.is_json:
+            abort(415)                     # no form / text/plain "simple" requests
+    return None
+
+
+@app.after_request
+def headers(resp):
+    if not phone_route():                  # the phone page needs camera / location
+        resp.headers["Content-Security-Policy"] = CSP
+        resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    if request.path.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 def read_json(name):

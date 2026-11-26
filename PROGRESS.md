@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 18:40
+最後更新：2026-11-27 03:15
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -36,7 +36,18 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-26 18:40 Dashboard 模組化、依螢幕比例縮放、全功能錄影（最新）
+## 2026-11-27 03:15 卡片間距、網頁安全、有旁白的全功能錄影（最新）
+
+- 版面：卡片之間有間距（隨螢幕 0.6–1.4 rem）、圓角、陰影、頂部橘色線開機時畫出、滑過浮起；總覽數值卡也分開。
+- 網頁安全（參考 OWASP 做法）：
+  - CSP 禁止 inline script（79 個 onclick 改成 data-act／data-do，由 main.js 統一處理）、防 iframe 嵌入、nosniff、no-referrer。
+  - 防 DNS rebinding：只接受本機 Host；防 CSRF：外站 Origin 的 POST 拒絕，POST 必須是 JSON；請求上限 1 MB。
+  - SQL 全部用 ? 參數；新測試 `tests/test_dashboard_security.py` 證明 `'); DROP TABLE todos; --` 只會被當成文字存起來。
+- 旁白：`tools/narrate.py` 用本機 Qwen3-TTS（.venv-qwen、GPU、離線、內建 vivian 聲線，不仿任何真人）每句字幕產生一段語音；錄影時等上一句說完才換下一句字幕，影音同步（抽查 5:37 字幕與語音同時出現）。
+- 影片 `docs/SmartLife_Desktop_Demo.mp4`：8 分 46 秒，1920×900，H.264＋AAC 旁白 44 句。錄完已確認：pc_test 清空、Demo 待辦 0 筆、Bulb 綁定還原（rebind 試跑：無需重綁）。
+- 測試：離線 23/23 PASS（pose 用 .venv-pose），1920／1280／390 寬 console 0 錯誤（含 CSP）、無水平捲動。
+
+## 2026-11-26 18:40 Dashboard 模組化、依螢幕比例縮放、全功能錄影
 
 - 模組化：`web/static/js/`（core、tabs、pet、fx、main，每個分頁一個 `cards/*.js`，各自 `render(s)`）與 `web/static/css/`（tokens、base、layout、components、motion）。舊的 dashboard.js／dashboard.css 已刪除。新增分頁：寫一個 `cards/名稱.js`，在 main.js 的 CARDS 加一行。
 - 比例：全部用 rem，根字級隨螢幕寬度（1280 → 13px、1920 → 15px、2560 → 18.6px，上限 22px）；欄寬用 fr 比例。QA：1280、1920、2560、390 寬，6 個分頁 console 0 錯誤、無水平捲動、桌面寬度剛好填滿。

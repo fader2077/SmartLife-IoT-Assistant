@@ -16,9 +16,9 @@
 .tag { font: 400 .8rem var(--mono); color: var(--gray); flex: none; }
 
 /* overview tiles */
-.tiles { display: grid; gap: 1px; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-         background: var(--hair); border: 1px solid var(--hair); }
-.tile { position: relative; overflow: hidden; background: var(--panel); padding: .8rem .9rem; min-width: 0; }
+.tiles { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
+.tile { position: relative; overflow: hidden; background: var(--panel); padding: .8rem .9rem; min-width: 0;
+        border: 1px solid var(--hair); border-radius: calc(var(--rc) * .7); }
 .tile .k { font-size: .8rem; color: var(--gray); }
 .tile .v { font: 500 1.6rem/1.2 var(--mono); overflow-wrap: anywhere; }
 .tile .v.long { font: 500 .93rem/1.35 var(--sans); }

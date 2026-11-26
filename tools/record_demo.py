@@ -18,21 +18,32 @@ Nothing personal is changed: deletes only happen in pc_test/ (filled with
 copies first), window actions only touch two test windows this script opens,
 Spotify / system volume are only read, the demo todo is removed at the end.
 
+Narration: every caption is also spoken. tools/narrate.py (local Qwen3-TTS on
+the GPU, no cloud) makes one clip per caption before recording; cap() waits
+for the previous clip to finish, so voice and caption never overlap, and the
+clips are laid on one audio track at the moment their caption appeared.
+
 Run (docs venv has Playwright):
     .venv-docs\\Scripts\\python.exe tools\\record_demo.py
 Output: docs\\SmartLife_Desktop_Demo.mp4
 """
+import array
+import ast
+import json
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import wave
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+from narrate import key
 OUT = ROOT / "docs" / "SmartLife_Desktop_Demo.mp4"
 W, H = 1440, 900
 DASH = "http://127.0.0.1:5000/"
@@ -76,16 +87,69 @@ MARK_JS = """el => { el.scrollIntoView({block: 'center'});
   setTimeout(() => { el.style.outline = ''; }, 1500); }"""
 
 
-def card(page, title, lines, seconds=4):
+# ---- narration ----
+VOICE = Path(tempfile.gettempdir()) / "smartlife_narration"     # clip cache
+QWEN = ROOT / ".venv-qwen" / "Scripts" / "python.exe"
+SPOKEN = []                    # (seconds into the main video, wav path)
+CLOCK = {"t0": 0.0, "free": 0.0}
+
+
+def lines_to_say():
+    """Every literal caption / card narration in this file (ast, not regex)."""
+    out = []
+    for n in ast.walk(ast.parse(Path(__file__).read_text("utf-8"))):
+        if isinstance(n, ast.Call) and getattr(n.func, "id", "") in ("cap", "card"):
+            if n.func.id == "cap" and len(n.args) > 1 and isinstance(n.args[1], ast.Constant):
+                out.append(n.args[1].value)
+            out += [k.value.value for k in n.keywords if k.arg == "say" and isinstance(k.value, ast.Constant)]
+    return [t for t in out if t]
+
+
+def voice(page, text):
+    """Speak `text` now: wait for the previous clip to end, then log this one.
+    text=None only waits."""
+    wait = CLOCK["free"] - time.time()
+    if wait > 0:
+        page.wait_for_timeout(int(wait * 1000))
+    f = VOICE / f"{key(text)}.wav" if text else None
+    if not f or not f.exists():
+        return
+    with wave.open(str(f)) as w:
+        dur = w.getnframes() / w.getframerate()
+    SPOKEN.append((time.time() - CLOCK["t0"], f))
+    CLOCK["free"] = time.time() + dur + 0.35
+
+
+def soundtrack(path, length):
+    """All clips on one mono track (they never overlap: voice() waits)."""
+    rate, track = None, None
+    for at, f in SPOKEN:
+        with wave.open(str(f)) as w:
+            if track is None:
+                rate = w.getframerate()
+                track = array.array("h", bytes(2 * int((length + 5) * rate)))
+            clip = array.array("h", w.readframes(w.getnframes()))
+        i = int(at * rate)
+        track[i:i + len(clip)] = clip[:max(0, len(track) - i)]
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate or 24000)
+        w.writeframes(track.tobytes() if track else b"")
+
+
+def card(page, title, lines, seconds=4, say=""):
     body = "".join(f"<p>{x}</p>" for x in lines)
     page.set_content(f"""<html><body style="margin:0;height:100vh;display:flex;flex-direction:column;
       justify-content:center;align-items:center;background:#0e1a1f;color:#e6edf0;
       font-family:'Microsoft JhengHei',sans-serif"><h1 style="font-size:56px;color:#f2a541;margin:0 0 24px">
       {title}</h1><div style="font-size:26px;line-height:1.6;text-align:center">{body}</div></body></html>""")
+    if say:
+        voice(page, say)
     page.wait_for_timeout(seconds * 1000)
+    voice(page, None)                       # just wait for the speech to end
 
 
 def cap(page, text, seconds=0):
+    voice(page, text or None)               # empty caption: wait for the voice first
     page.evaluate(CAPTION_JS, text)
     if seconds:
         page.wait_for_timeout(seconds * 1000)
@@ -123,6 +187,7 @@ def iottalk(page):
     page.goto("https://classgui.iottalk.tw/connection")
     page.wait_for_timeout(2000)
     page.evaluate(COVER_JS, True)
+    cap(page, "登入 IoTtalk 專案，輸入密碼時畫面先遮住")
     page.get_by_text("Select a project", exact=True).click()
     page.get_by_text("SmartLife_314833008", exact=True).click()
     page.wait_for_timeout(1000)                  # dialog checks the project first
@@ -183,7 +248,7 @@ def dashboard(page, windows):
     page.goto(DASH + "#/overview")
     page.evaluate(PRIVACY_JS)
     page.wait_for_timeout(3500)
-    cap(page, "Dashboard 開啟：卡片依序開機，背景格線上的光點是資料封包", 5)
+    cap(page, "Dashboard 開啟：卡片分開排列、依序亮起，背景光點是資料封包", 5)
     cap(page, "右上：真實 IoTtalk Bulb 網頁與桌面寵物；右下：bot 實際貼到 Discord 的訊息", 5)
     show(page, ".flow", 3)
     cap(page, "")
@@ -351,6 +416,7 @@ def dashboard(page, windows):
     page.locator("#say").fill("現在溫度多少")
     press(page, "送出", 7)
     cap(page, "紀錄：bot 實際貼到 Discord 的訊息、經 IoTtalk 回來的裝置事件", 5)
+    cap(page, "網頁安全：參數化 SQL 防注入、CSP 擋 XSS、檢查來源防 CSRF，只聽本機", 3)
     shot(page, "Discord 訊息紀錄", "11_discord")
     shot(page, "系統事件紀錄", "11_events")
     tab(page, "overview")
@@ -377,8 +443,9 @@ def dashboard(page, windows):
 PET_CSS = """header, nav, #alerts, #offline, #bg, main > section:not(#overview),
   #overview > section:not(:nth-child(2)), #overview h2, #petState { display: none !important; }
 body { height: auto !important; overflow: hidden !important; background: #141413 !important; }
-main [role=tabpanel] { margin: 0 !important; display: block !important; border: 0 !important; background: none !important; }
-.mod { padding: 10px !important; background: none !important; }
+main [role=tabpanel] { margin: 0 !important; padding: 0 !important; display: block !important; }
+.mod { padding: 10px !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+.mod::before { display: none; }
 .assistant { grid-template-columns: 1fr !important; justify-items: center; gap: 4px !important; }
 #say_bubble { font-size: 14px !important; min-height: 0 !important; order: -1; }
 #say_bubble::before { display: none; }
@@ -388,8 +455,8 @@ main [role=tabpanel] { margin: 0 !important; display: block !important; border: 
 SIDE_CSS = """header, nav, #alerts, #offline, #bg, main > section:not(#logs), #logs > section:not(:first-child)
   { display: none !important; }
 body { height: auto !important; overflow: visible !important; }
-main [role=tabpanel] { margin: 0 !important; display: block !important; }
-.mod { padding: 14px 16px !important; }
+main [role=tabpanel] { margin: 0 !important; padding: 0 !important; display: block !important; }
+.mod { padding: 14px 16px !important; border-radius: 0 !important; box-shadow: none !important; }
 .scroll { max-height: none !important; overflow: visible !important; }
 ul.plain li { font-size: 13px !important; }"""
 
@@ -404,6 +471,10 @@ def bind_bulb(name):
 def main():
     tmp = Path(tempfile.mkdtemp())
     ff = shutil.which("ffmpeg") or "ffmpeg"
+    lines = tmp / "lines.json"
+    lines.write_text(json.dumps(lines_to_say(), ensure_ascii=False), "utf-8")
+    subprocess.run([str(QWEN), str(ROOT / "tools" / "narrate.py"), str(lines), str(VOICE)],
+                   cwd=ROOT, check=True)
     sandbox()
     windows = subprocess.Popen([sys.executable, "-c", TEST_WINDOWS], cwd=ROOT)   # one process: kill() closes it
     previous = None
@@ -424,6 +495,7 @@ def main():
             pet_ctx = rec(240, 220, "pet")
             t_main = time.time()
             ctx = rec(W, H, "main")
+            CLOCK["t0"] = time.time()
             pet = pet_ctx.new_page()
             pet.goto(DASH + "#/overview")
             pet.add_style_tag(content=PET_CSS)
@@ -433,13 +505,16 @@ def main():
             side.evaluate(PRIVACY_JS)
             page = ctx.new_page()
             card(page, "SmartLife Desktop", ["基於 IoTtalk 的 Windows 智慧電腦管理與自動化系統",
-                                             "Discord／Dashboard → IoTtalk → 電腦、Bulb、計時器、音樂、FunHub、行情、情境"], 5)
+                                             "Discord／Dashboard → IoTtalk → 電腦、Bulb、計時器、音樂、FunHub、行情、情境"], 2,
+                 say="SmartLife Desktop，基於 IoTtalk 的 Windows 智慧電腦管理與自動化系統。")
             iottalk(page)
             dashboard(page, windows)
             card(page, "Demo 結束", ["所有操作都經過 IoTtalk IDF → Join → ODF",
                                      "刪除只在 pc_test 測試資料夾；視窗只動測試視窗",
                                      "需要本人示範：Discord 指令畫面、鎖定電腦、關螢幕、關閉程式、",
-                                     "Spotify 換歌與音量、睡前模式（會關螢幕）、Webcam 姿態、真的清理 C 槽"], 6)
+                                     "Spotify 換歌與音量、睡前模式（會關螢幕）、Webcam 姿態、真的清理 C 槽"], 3,
+                 say="Demo 結束。所有操作都經過 IoTtalk。刪除只在測試資料夾，視窗只動測試視窗。")
+            voice(page, None)
             videos = [x.video.path() for x in (page, bulb, side, pet)]
             for c in (ctx, bulb_ctx, side_ctx, pet_ctx):
                 c.close()
@@ -459,11 +534,15 @@ def main():
              f"[3:v]trim=start={t_main - t_pet:.2f},setpts=PTS-STARTPTS,pad=240:260:0:40:color=black,{label('桌寵（與桌面同步）')}[pet];"
              f"[bulb][pet]hstack[top];[2:v]scale=480:640,setsar=1[side];[top][side]vstack[col];"
              f"[0:v]setsar=1[main];[main][col]hstack=shortest=0[v]")
+    length = probe(main_v)
+    soundtrack(tmp / "voice.wav", length)
     subprocess.run([ff, "-y", "-loglevel", "error", "-i", str(main_v), "-i", str(bulb_v),
-                    "-i", str(side_v), "-i", str(pet_v),
-                    "-filter_complex", graph, "-map", "[v]",
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-movflags", "+faststart",
-                    "-t", str(probe(main_v)), str(OUT)], check=True)
+                    "-i", str(side_v), "-i", str(pet_v), "-i", str(tmp / "voice.wav"),
+                    "-filter_complex", graph + ";[4:a]loudnorm=I=-16:TP=-1.5[a]", "-map", "[v]", "-map", "[a]",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23",
+                    "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart",
+                    "-t", str(length), str(OUT)], check=True)
+    print("narration clips:", len(SPOKEN))
     print("saved", OUT)
 
 

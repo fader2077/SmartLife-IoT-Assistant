@@ -65,7 +65,7 @@
   <section class="mod">
     <h2><span class="idx">03</span>最新 Discord 訊息<span class="note">bot 實際貼出的內容</span></h2>
     <ul class="plain" id="ov_discord"><li class="loading">載入中…</li></ul>
-    <div class="row"><button onclick="showTab('logs')">看全部紀錄</button></div>
+    <div class="row"><button data-do="logs">看全部紀錄</button></div>
   </section>
 </section>
 
@@ -77,10 +77,10 @@
       <div><span class="read" id="bulbText">--</span></div></div>
     <div class="row" id="swatches"></div>
     <div class="row">
-      <button onclick="act({intent:'light_on'})">開燈</button>
-      <button onclick="act({intent:'light_off'})">關燈</button>
+      <button data-act='{"intent": "light_on"}'>開燈</button>
+      <button data-act='{"intent": "light_off"}'>關燈</button>
       <input id="bri" type="range" min="0" max="100" value="100" aria-label="亮度">
-      <button onclick="act({intent:'brightness', value: bri.value})">設定亮度</button>
+      <button data-act='{"intent": "brightness"}' data-from="bri">設定亮度</button>
     </div>
   </section>
   <section class="mod">
@@ -96,13 +96,13 @@
     <div class="drain" aria-hidden="true"><span></span></div>
     <div class="row">
       <input id="min" type="number" min="1" max="180" value="25" aria-label="分鐘">
-      <button class="primary" onclick="act({intent:'timer', action:'study', minutes: min.value})">讀書模式</button>
-      <button onclick="act({intent:'timer', action:'break', minutes: 5})">休息 5 分</button>
-      <button onclick="act({intent:'timer', action:'pause'})">暫停</button>
-      <button onclick="act({intent:'timer', action:'resume'})">繼續</button>
-      <button onclick="act({intent:'timer', action:'stop'})">停止</button>
+      <button class="primary" data-act='{"intent": "timer", "action": "study"}' data-from="min" data-key="minutes">讀書模式</button>
+      <button data-act='{"intent": "timer", "action": "break", "minutes": 5}'>休息 5 分</button>
+      <button data-act='{"intent": "timer", "action": "pause"}'>暫停</button>
+      <button data-act='{"intent": "timer", "action": "resume"}'>繼續</button>
+      <button data-act='{"intent": "timer", "action": "stop"}'>停止</button>
     </div>
-    <div class="row"><button onclick="act({intent:'sleep'})">睡前模式</button></div>
+    <div class="row"><button data-act='{"intent": "sleep"}'>睡前模式</button></div>
   </section>
   <section class="mod">
     <h2><span class="idx">13</span>生活情境 SmartScene<span class="note">SceneController 經 IoTtalk</span></h2>
@@ -111,23 +111,23 @@
     <div class="row"><label class="muted"><input type="checkbox" id="scenedry" style="flex:none;min-height:0"> 只預覽（不執行）</label></div>
     <div class="muted grp">工作區（開啟並排列視窗，不關閉任何東西）</div>
     <div class="row" style="margin-top:0.27rem">
-      <button onclick="act({intent:'scene', action:'workspace', value:'coding' + (scenedry.checked ? ':dry' : '')})">寫程式</button>
-      <button onclick="act({intent:'scene', action:'workspace', value:'research' + (scenedry.checked ? ':dry' : '')})">查資料</button></div>
+      <button data-do="workspace" data-value="coding">寫程式</button>
+      <button data-do="workspace" data-value="research">查資料</button></div>
   </section>
   <section class="mod">
     <h2><span class="idx">14</span>本機音樂 MusicPlayer</h2>
     <div id="music" class="bubble">--</div>
     <div class="row">
-      <button onclick="act({intent:'music', action:'previous'})" aria-label="上一首">⏮</button>
-      <button onclick="act({intent:'music', action:'play'})" aria-label="播放">▶</button>
-      <button onclick="act({intent:'music', action:'pause'})" aria-label="暫停播放">⏸</button>
-      <button onclick="act({intent:'music', action:'resume'})" aria-label="繼續播放">⏯</button>
-      <button onclick="act({intent:'music', action:'stop'})" aria-label="停止播放">⏹</button>
-      <button onclick="act({intent:'music', action:'next'})" aria-label="下一首">⏭</button>
-      <button onclick="act({intent:'music', action:'status'})">狀態</button>
+      <button data-act='{"intent": "music", "action": "previous"}' aria-label="上一首">⏮</button>
+      <button data-act='{"intent": "music", "action": "play"}' aria-label="播放">▶</button>
+      <button data-act='{"intent": "music", "action": "pause"}' aria-label="暫停播放">⏸</button>
+      <button data-act='{"intent": "music", "action": "resume"}' aria-label="繼續播放">⏯</button>
+      <button data-act='{"intent": "music", "action": "stop"}' aria-label="停止播放">⏹</button>
+      <button data-act='{"intent": "music", "action": "next"}' aria-label="下一首">⏭</button>
+      <button data-act='{"intent": "music", "action": "status"}'>狀態</button>
     </div>
     <div class="row"><input id="vol" type="range" min="0" max="100" value="50" aria-label="音量">
-      <button onclick="act({intent:'music', action:'volume', value: vol.value})">設定音量</button></div>
+      <button data-act='{"intent": "music", "action": "volume"}' data-from="vol">設定音量</button></div>
   </section>
   <section class="mod">
     <h2><span class="idx">15</span>待辦與行程</h2>
@@ -135,7 +135,7 @@
     <div class="muted grp">今明兩天行程（Google 日曆 .ics）</div>
     <ul class="plain" id="agenda"></ul>
     <div class="row"><input id="todo" placeholder="新增待辦…" maxlength="100" aria-label="新增待辦">
-      <button onclick="if(todo.value){act({intent:'todo_add', title: todo.value}); todo.value=''}">新增</button></div>
+      <button data-do="todo">新增</button></div>
   </section>
 </section>
 
@@ -161,17 +161,17 @@
          role="img" aria-label="近 7 天電腦使用時數長條圖"></svg>
     <div id="pcweektip" class="tag" style="min-height:1.4em"></div>
     <div class="row">
-      <button onclick="act({intent:'pc', action:'status'})">查詢</button>
-      <button onclick="act({intent:'pc', action:'usage'})">今日使用</button>
-      <button onclick="act({intent:'pc', action:'cleanup'})">可關閉程式</button>
-      <button onclick="act({intent:'pc', action:'disk'})">磁碟空間</button>
-      <button onclick="act({intent:'pc', action:'net'})">網路</button>
-      <button onclick="act({intent:'pc', action:'health'})">系統體檢</button>
-      <button onclick="act({intent:'pc', action:'defender'})">Defender</button>
-      <button onclick="act({intent:'pc', action:'summary'})">今日總結</button>
-      <button onclick="act({intent:'pc', action:'startup'})">開機啟動</button>
-      <button onclick="act({intent:'pc', action:'screen_off'})">關螢幕</button>
-      <button onclick="act({intent:'pc', action:'lock'})">鎖定電腦</button>
+      <button data-act='{"intent": "pc", "action": "status"}'>查詢</button>
+      <button data-act='{"intent": "pc", "action": "usage"}'>今日使用</button>
+      <button data-act='{"intent": "pc", "action": "cleanup"}'>可關閉程式</button>
+      <button data-act='{"intent": "pc", "action": "disk"}'>磁碟空間</button>
+      <button data-act='{"intent": "pc", "action": "net"}'>網路</button>
+      <button data-act='{"intent": "pc", "action": "health"}'>系統體檢</button>
+      <button data-act='{"intent": "pc", "action": "defender"}'>Defender</button>
+      <button data-act='{"intent": "pc", "action": "summary"}'>今日總結</button>
+      <button data-act='{"intent": "pc", "action": "startup"}'>開機啟動</button>
+      <button data-act='{"intent": "pc", "action": "screen_off"}'>關螢幕</button>
+      <button data-act='{"intent": "pc", "action": "lock"}'>鎖定電腦</button>
     </div>
   </section>
   <section class="mod">
@@ -179,43 +179,43 @@
     <div class="muted">今天的電腦時間（分類）</div>
     <div class="bars" id="lifebars" style="margin-top:0.53rem"><span class="loading">載入中…</span></div>
     <img id="lifeimg" class="img" alt="近 7 天分類長條圖" hidden>
-    <div class="row"><button class="primary" onclick="act({intent:'pc', action:'life'})">近 7 天分類圖</button></div>
+    <div class="row"><button class="primary" data-act='{"intent": "pc", "action": "life"}'>近 7 天分類圖</button></div>
   </section>
   <section class="mod">
     <h2><span class="idx">22</span>桌面控制 Desktop Controller</h2>
     <div class="muted grp" style="margin-top:0">背景播放（Spotify）</div>
     <div id="media" class="bubble">--</div>
     <div class="row">
-      <button onclick="act({intent:'pc', action:'media', value:'previous:spotify'})" aria-label="Spotify 上一首">⏮</button>
-      <button onclick="act({intent:'pc', action:'media', value:'toggle:spotify'})" aria-label="Spotify 播放或暫停">⏯</button>
-      <button onclick="act({intent:'pc', action:'media', value:'next:spotify'})" aria-label="Spotify 下一首">⏭</button>
-      <button onclick="act({intent:'pc', action:'media', value:'status:spotify'})">正在播放</button>
-      <button onclick="act({intent:'pc', action:'open', value:'spotify'})">開啟 Spotify</button>
+      <button data-act='{"intent": "pc", "action": "media", "value": "previous:spotify"}' aria-label="Spotify 上一首">⏮</button>
+      <button data-act='{"intent": "pc", "action": "media", "value": "toggle:spotify"}' aria-label="Spotify 播放或暫停">⏯</button>
+      <button data-act='{"intent": "pc", "action": "media", "value": "next:spotify"}' aria-label="Spotify 下一首">⏭</button>
+      <button data-act='{"intent": "pc", "action": "media", "value": "status:spotify"}'>正在播放</button>
+      <button data-act='{"intent": "pc", "action": "open", "value": "spotify"}'>開啟 Spotify</button>
     </div>
     <div class="muted grp">系統音量</div>
     <div class="row" style="margin-top:0.27rem"><input id="svol" type="range" min="0" max="100" value="50" aria-label="系統音量">
-      <button onclick="act({intent:'pc', action:'volume', value: svol.value})">設定</button>
-      <button onclick="act({intent:'pc', action:'volume', value:'mute'})">靜音</button>
-      <button onclick="act({intent:'pc', action:'volume', value:'unmute'})">取消靜音</button></div>
+      <button data-act='{"intent": "pc", "action": "volume"}' data-from="svol">設定</button>
+      <button data-act='{"intent": "pc", "action": "volume", "value": "mute"}'>靜音</button>
+      <button data-act='{"intent": "pc", "action": "volume", "value": "unmute"}'>取消靜音</button></div>
     <div class="muted grp">專注與分心</div>
     <div class="row" style="margin-top:0.27rem">
-      <button class="primary" onclick="act({intent:'pc', action:'focus', value:'on'})">縮小聊天視窗</button>
-      <button onclick="act({intent:'pc', action:'focus', value:'off'})">還原視窗</button>
-      <button onclick="act({intent:'pc', action:'limit'})">分心上限</button></div>
+      <button class="primary" data-act='{"intent": "pc", "action": "focus", "value": "on"}'>縮小聊天視窗</button>
+      <button data-act='{"intent": "pc", "action": "focus", "value": "off"}'>還原視窗</button>
+      <button data-act='{"intent": "pc", "action": "limit"}'>分心上限</button></div>
     <div class="muted grp">開啟程式（允許清單）</div>
     <div class="row" style="margin-top:0.27rem">
       <select id="app" aria-label="程式"><option>notepad</option><option>calculator</option><option>explorer</option><option>vscode</option><option>terminal</option><option>edge</option><option>taskmgr</option></select>
-      <button onclick="act({intent:'pc', action:'open', value: app.value})">開啟</button></div>
+      <button data-act='{"intent": "pc", "action": "open"}' data-from="app">開啟</button></div>
     <div class="muted grp">清理（只預覽；真的刪除請在 Discord 加 confirm）</div>
     <div class="row" style="margin-top:0.27rem">
-      <button onclick="act({intent:'pc', action:'clean', value:'pip'})">pip 快取</button>
-      <button onclick="act({intent:'pc', action:'clean', value:'temp'})">Temp</button>
-      <button onclick="act({intent:'pc', action:'clean', value:'recycle'})">資源回收筒</button>
-      <button onclick="act({intent:'pc', action:'downloads', value:''})">下載資料夾重複檔</button></div>
+      <button data-act='{"intent": "pc", "action": "clean", "value": "pip"}'>pip 快取</button>
+      <button data-act='{"intent": "pc", "action": "clean", "value": "temp"}'>Temp</button>
+      <button data-act='{"intent": "pc", "action": "clean", "value": "recycle"}'>資源回收筒</button>
+      <button data-act='{"intent": "pc", "action": "downloads", "value": ""}'>下載資料夾重複檔</button></div>
     <div class="muted grp">資料夾（只讀）</div>
     <div class="row" style="margin-top:0.27rem"><input id="cdpath" placeholder="例如 Downloads 或 .." maxlength="200" aria-label="資料夾路徑">
-      <button onclick="act({intent:'pc', action:'cd', value: cdpath.value || '~'})">切換</button>
-      <button onclick="act({intent:'pc', action:'ls', value: cdpath.value || '.'})">列出</button></div>
+      <button data-do="cd">切換</button>
+      <button data-do="ls">列出</button></div>
   </section>
   <section class="mod">
     <h2><span class="idx">23</span>姿態監測<span class="note">選配，本機推論，不上傳影像</span></h2>
@@ -228,10 +228,10 @@
     </div>
     <div id="pose" class="bubble">--</div>
     <div class="row">
-      <button onclick="act({intent:'pose_start'})">啟動</button>
-      <button onclick="act({intent:'pose_stop'})">停止並釋放攝影機</button>
-      <button onclick="act({intent:'posture'})">查詢</button>
-      <button onclick="act({intent:'pose_snooze', minutes:30})">提醒暫停 30 分</button>
+      <button data-act='{"intent": "pose_start"}'>啟動</button>
+      <button data-act='{"intent": "pose_stop"}'>停止並釋放攝影機</button>
+      <button data-act='{"intent": "posture"}'>查詢</button>
+      <button data-act='{"intent": "pose_snooze", "minutes": 30}'>提醒暫停 30 分</button>
     </div>
   </section>
 </section>
@@ -246,31 +246,31 @@
   <section class="mod">
     <h2><span class="idx">31</span>塔羅、星座、梗圖</h2>
     <div class="row" style="margin-top:0">
-      <button onclick="act({intent:'fun', action:'tarot', value:'daily:bulb'})">每日塔羅</button>
-      <button onclick="act({intent:'fun', action:'tarot', value:'three'})">三張牌</button>
-      <button onclick="act({intent:'fun', action:'lucky', value:'bulb'})">幸運色 → Bulb</button>
-      <button onclick="act({intent:'fun', action:'cat', value:''})">貓咪</button></div>
+      <button data-act='{"intent": "fun", "action": "tarot", "value": "daily:bulb"}'>每日塔羅</button>
+      <button data-act='{"intent": "fun", "action": "tarot", "value": "three"}'>三張牌</button>
+      <button data-act='{"intent": "fun", "action": "lucky", "value": "bulb"}'>幸運色 → Bulb</button>
+      <button data-act='{"intent": "fun", "action": "cat", "value": ""}'>貓咪</button></div>
     <div class="row">
       <select id="sign" aria-label="星座"><option>牡羊</option><option>金牛</option><option>雙子</option><option>巨蟹</option><option>獅子</option><option>處女</option><option>天秤</option><option>天蠍</option><option>射手</option><option>摩羯</option><option>水瓶</option><option>雙魚</option></select>
-      <button onclick="act({intent:'fun', action:'horoscope', value: sign.value})">星座運勢</button></div>
+      <button data-act='{"intent": "fun", "action": "horoscope"}' data-from="sign">星座運勢</button></div>
     <div class="row"><input id="mtop" placeholder="梗圖上排" maxlength="40" aria-label="梗圖上排"><input id="mbot" placeholder="梗圖下排" maxlength="40" aria-label="梗圖下排">
-      <button onclick="act({intent:'fun', action:'meme', value: (mtop.value + '|' + mbot.value)})">產生梗圖</button></div>
+      <button data-do="meme">產生梗圖</button></div>
   </section>
   <section class="mod">
     <h2><span class="idx">32</span>學習扭蛋與每日問答</h2>
     <div class="row" style="margin-top:0">
-      <button class="primary" onclick="act({intent:'fun', action:'gacha', value:'1'})">單抽</button>
-      <button onclick="act({intent:'fun', action:'gacha', value:'10'})">十連</button>
-      <button onclick="act({intent:'fun', action:'bag', value:''})">收藏</button>
+      <button class="primary" data-act='{"intent": "fun", "action": "gacha", "value": "1"}'>單抽</button>
+      <button data-act='{"intent": "fun", "action": "gacha", "value": "10"}'>十連</button>
+      <button data-act='{"intent": "fun", "action": "bag", "value": ""}'>收藏</button>
       <span id="tickets" class="tag"></span></div>
     <div class="muted grp">每日問答（Open Trivia DB，英文題目）</div>
     <div id="quiz" class="bubble">--</div>
     <div class="row" style="margin-top:0.27rem">
-      <button onclick="act({intent:'fun', action:'quiz', value:''})">今日題目</button>
-      <button onclick="act({intent:'fun', action:'answer', value:'A'})">A</button>
-      <button onclick="act({intent:'fun', action:'answer', value:'B'})">B</button>
-      <button onclick="act({intent:'fun', action:'answer', value:'C'})">C</button>
-      <button onclick="act({intent:'fun', action:'answer', value:'D'})">D</button></div>
+      <button data-act='{"intent": "fun", "action": "quiz", "value": ""}'>今日題目</button>
+      <button data-act='{"intent": "fun", "action": "answer", "value": "A"}'>A</button>
+      <button data-act='{"intent": "fun", "action": "answer", "value": "B"}'>B</button>
+      <button data-act='{"intent": "fun", "action": "answer", "value": "C"}'>C</button>
+      <button data-act='{"intent": "fun", "action": "answer", "value": "D"}'>D</button></div>
   </section>
 </section>
 
@@ -283,21 +283,21 @@
   <section class="mod">
     <h2><span class="idx">41</span>幣安 Binance<span class="note">公開資料，非投資建議</span></h2>
     <div class="row" style="margin-top:0"><input id="msym" value="BTC" maxlength="20" aria-label="交易對" style="max-width:7.33rem">
-      <button class="primary" onclick="act({intent:'market', action:'price', value: msym.value})">查價</button>
-      <button onclick="act({intent:'market', action:'history', value: msym.value + ':24'})">24 小時走勢</button>
-      <button onclick="act({intent:'market', action:'watch', value: msym.value})">加入追蹤</button>
-      <button onclick="act({intent:'market', action:'all', value:''})">全市場排行</button></div>
+      <button class="primary" data-act='{"intent": "market", "action": "price"}' data-from="msym">查價</button>
+      <button data-act='{"intent": "market", "action": "history"}' data-from="msym" data-suffix=":24">24 小時走勢</button>
+      <button data-act='{"intent": "market", "action": "watch"}' data-from="msym">加入追蹤</button>
+      <button data-act='{"intent": "market", "action": "all", "value": ""}'>全市場排行</button></div>
     <div class="muted grp">股市（預設台積電）</div>
     <div class="row" style="margin-top:0.27rem"><input id="ssym" value="2330" maxlength="12" aria-label="股票代號" style="max-width:7.33rem">
-      <button class="primary" onclick="act({intent:'market', action:'stock', value: ssym.value})">股價</button>
-      <button onclick="act({intent:'market', action:'stock_history', value: ssym.value + ':30'})">30 天走勢</button>
-      <button onclick="act({intent:'market', action:'stock_watch', value: ssym.value})">追蹤股票</button></div>
+      <button class="primary" data-act='{"intent": "market", "action": "stock"}' data-from="ssym">股價</button>
+      <button data-act='{"intent": "market", "action": "stock_history"}' data-from="ssym" data-suffix=":30">30 天走勢</button>
+      <button data-act='{"intent": "market", "action": "stock_watch"}' data-from="ssym">追蹤股票</button></div>
     <div class="muted grp">價格警示（觸發時 Discord＋Windows 通知）</div>
     <div class="row" style="margin-top:0.27rem"><select id="mkind" aria-label="種類"><option value="crypto">幣</option><option value="stock">股</option></select>
       <select id="mop" aria-label="條件"><option value="above">漲破</option><option value="below">跌破</option></select>
       <input id="mprice" type="number" min="0" step="any" placeholder="價格" aria-label="價格">
-      <button onclick="if(mprice.value>0) act({intent:'market', action:'alert', value: (mkind.value === 'stock' ? 'stock:' + ssym.value : msym.value) + ':' + mop.value + ':' + mprice.value})">設定警示</button>
-      <button onclick="act({intent:'market', action:'alerts', value:''})">列出警示</button></div>
+      <button data-do="alert">設定警示</button>
+      <button data-act='{"intent": "market", "action": "alerts", "value": ""}'>列出警示</button></div>
   </section>
   <section class="mod wide">
     <h2><span class="idx">42</span>最新行情回覆</h2>
@@ -319,7 +319,7 @@
   <section class="mod">
     <h2><span class="idx">52</span>文字指令<span class="note">規則優先，AI 選配</span></h2>
     <div class="row" style="margin-top:0"><input id="say" placeholder="例如：開始讀書 25 分鐘" maxlength="100" aria-label="文字指令">
-      <button class="primary" onclick="if(say.value){act({intent:'text', text: say.value}); say.value=''}">送出</button></div>
+      <button class="primary" data-do="say">送出</button></div>
     <div class="muted" style="margin-top:0.53rem">結果回到 Discord 與上方紀錄</div>
   </section>
 </section>

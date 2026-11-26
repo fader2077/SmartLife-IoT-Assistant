@@ -29,12 +29,17 @@ nav .ink { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; backgr
 #alerts b { font-weight: 500; margin-right: .5rem; }
 
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-main [role=tabpanel] { flex: 1; display: grid; gap: 1px; margin: var(--gap);
-       background: color-mix(in srgb, var(--hair) 80%, transparent); border: 1px solid var(--hair);
+/* cards float apart on the ground with a real gap (not a shared hairline) */
+main [role=tabpanel] { flex: 1; display: grid; gap: var(--gap); padding: var(--gap);
        grid-template-columns: repeat(2, 1fr); grid-auto-rows: auto; }
-.mod { background: color-mix(in srgb, var(--panel) 90%, transparent);
+.mod { position: relative; background: color-mix(in srgb, var(--panel) 92%, transparent);
+       border: 1px solid var(--hair); border-radius: var(--rc); box-shadow: var(--shadow);
        padding: 1.3rem var(--pad) var(--pad); min-width: 0;
        display: flex; flex-direction: column; }
+/* signal edge along the top of each card, drawn in on boot / tab change */
+.mod::before { content: ""; position: absolute; left: var(--rc); right: var(--rc); top: -1px; height: 2px;
+       border-radius: 2px; background: linear-gradient(90deg, var(--signal), transparent);
+       transform-origin: left; opacity: .7; pointer-events: none; }
 .mod > * { flex-shrink: 0; }          /* card scrolls; children never squash */
 .wide { grid-column: 1 / -1; }
 
@@ -53,6 +58,6 @@ main [role=tabpanel] { flex: 1; display: grid; gap: 1px; margin: var(--gap);
   #funimg, #mimg, #lifeimg { max-height: none; }
 }
 @media (max-width: 699px) {
-  main [role=tabpanel] { grid-template-columns: 1fr; margin: .5rem 0; }
+  main [role=tabpanel] { grid-template-columns: 1fr; padding: .6rem 1rem; }
   :root { --pad: 1rem; }
 }
