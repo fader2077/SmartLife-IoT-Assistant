@@ -32,7 +32,11 @@ BREAK_TRACK = os.getenv("BREAK_TRACK", "Waltz_Op69")
 SLEEP_SCREEN_DELAY = os.getenv("SLEEP_SCREEN_DELAY", "30")
 AUTO_PAUSE = os.getenv("PC_AUTO_PAUSE", "1") == "1"   # away -> pause timer
 QUIET_HOURS = os.getenv("QUIET_HOURS", "23-7")         # "" = always speak
-VOICE = os.getenv("SMARTLIFE_VOICE") == "1"   # retired TTS; default: Windows toast
+VOICE = os.getenv("SMARTLIFE_VOICE") == "1"
+# study -> minimize chat / game windows, study over -> restore ("" = off,
+# "on" = PC_FOCUS_HIDE apps, "test" = only the smartlife-test-window)
+FOCUS_AUTO = os.getenv("PC_FOCUS_AUTO", "")
+CPU_MEME = os.getenv("FUN_CPU_MEME", "1") == "1"   # retired TTS; default: Windows toast
 
 
 def submit(action, channel, **kw):
@@ -114,6 +118,9 @@ async def study_mode(channel, seconds):
     await submit("study", channel, seconds=seconds)
     await submit("play", channel, target="music", value=FOCUS_TRACK)
     await submit("start", channel, target="pose")
+    if FOCUS_AUTO:
+        active["focus"] = True
+        await submit("focus", channel, target="pc", value=FOCUS_AUTO)
     m = seconds // 60
     await say(channel, f"讀書模式開始，專注 {m} 分鐘" if m else
               f"讀書模式開始，專注 {seconds} 秒")
@@ -147,6 +154,13 @@ async def on_event(event, row):
     channel = int(row["channel"])
     if kind in ("study_done", "break_done", "stopped"):
         await pomodoro_step(kind, channel)
+    if kind == "study_done":                     # study reward -> FunHub ticket
+        await submit("reward", channel, target="fun")
+    if kind == "pc_cpu" and CPU_MEME:            # PC Monitor -> FunHub meme
+        await submit("meme", channel, target="fun", value="cpu")
+    if kind in ("study_done", "stopped", "sleep") and active.get("focus"):
+        active["focus"] = False                  # focus over: restore windows
+        await submit("focus", channel, target="pc", value="off")
     if kind not in REACTIONS:
         return
     actions, text = REACTIONS[kind]

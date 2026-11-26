@@ -39,6 +39,7 @@ SERVICES = {
     "smarttimer":      ("smarttimer314833008", "py", "DAI.py", True),
     "musicplayer":     ("musicplayer314833008", "py", "DAI.py", True),
     "pcagent":         ("pcagent314833008", "py", "DAI.py", True),
+    "funhub":          ("funhub314833008", "py", "DAI.py", True),
     "posemonitor":     ("posemonitor314833008", VENV("pose"), "DAI.py", True),
     # closing the pet from its menu is a choice, not a crash
     "pet":             (".", "py", "desktop_pet.py", False),

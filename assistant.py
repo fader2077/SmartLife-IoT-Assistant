@@ -67,6 +67,13 @@ def validate(intent):
                                                   "calendar", "health",
                                                   "morning"):
             return {"intent": k, "action": intent["action"]}
+        fun = {"tarot": r"(daily|three)(:bulb)?", "horoscope": r"|\w{2,4}",
+               "lucky": r"bulb|nobulb", "gacha": r"1|10", "bag": r"", "cat": r"",
+               "meme": r"(cpu|study|bug|paper)|[^|]{0,40}\|[^|]{0,40}"}
+        if k == "fun" and intent.get("action") in fun and re.fullmatch(
+                fun[intent["action"]], str(intent.get("value", ""))):
+            return {"intent": k, "action": intent["action"],
+                    "value": str(intent.get("value", ""))}
         if k == "pc" and intent.get("action") in ("limit", "startup", "net"):
             return {"intent": k, "action": intent["action"]}
         val = str(intent.get("value", "status"))
@@ -406,6 +413,10 @@ def register_assistant(bot, state, save_state, rgb):
                                             target="pose",
                                             value=intent["minutes"])
                     reply = f"姿態提醒暫停 {intent['minutes']} 分鐘命令已送出。"
+                elif intent["intent"] == "fun":
+                    await asyncio.to_thread(st.submit, intent["action"], cid,
+                                            target="fun", value=intent["value"])
+                    reply = "FunHub 指令已送出，等待回應。"
                 elif intent["intent"] == "pc":
                     await asyncio.to_thread(st.submit, intent["action"], cid,
                                             target="pc",

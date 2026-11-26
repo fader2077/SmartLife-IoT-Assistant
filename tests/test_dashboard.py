@@ -64,13 +64,13 @@ asyncio.run(scenes.on_event({"kind": "sleep", "timestamp": 0},
 with st.database() as db:
     tail = [(json.loads(b)["target"], json.loads(b)["action"]) for (b,) in
             db.execute("SELECT body FROM timer_commands ORDER BY rowid")][4:]
-assert tail == [("music", "play"), ("pc", "notify")], tail
+assert tail == [("fun", "reward"), ("music", "play"), ("pc", "notify")], tail
 # fresh sleep event -> stop music + pose, screen off after the delay, speech
 asyncio.run(scenes.on_event({"kind": "sleep", "timestamp": time.time()},
                             {"channel": "42"}))
 with st.database() as db:
     tail = [json.loads(b) for (b,) in
-            db.execute("SELECT body FROM timer_commands ORDER BY rowid")][6:]
+            db.execute("SELECT body FROM timer_commands ORDER BY rowid")][7:]
 assert [(b["target"], b["action"]) for b in tail] == [
     ("music", "stop"), ("pose", "stop"), ("pc", "screen_off"), ("pc", "notify")], tail
 assert tail[2]["value"] == int(scenes.SLEEP_SCREEN_DELAY)
@@ -79,7 +79,7 @@ asyncio.run(scenes.on_event({"kind": "pc_away", "timestamp": time.time()}, {"cha
 asyncio.run(scenes.on_event({"kind": "pc_back", "timestamp": time.time()}, {"channel": "42"}))
 with st.database() as db:
     tail = [json.loads(b) for (b,) in
-            db.execute("SELECT body FROM timer_commands ORDER BY rowid")][10:]
+            db.execute("SELECT body FROM timer_commands ORDER BY rowid")][11:]
 assert [(b["target"], b["action"]) for b in tail] == [("timer", "pause"), ("timer", "resume")], tail
 # phone endpoints require the token
 # quiet hours: wraps midnight; no speech command inside

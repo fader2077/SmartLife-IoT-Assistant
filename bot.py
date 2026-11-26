@@ -287,8 +287,10 @@ register_music(bot)
 # ===== PCAgent: the computer as an IoTtalk device (pc.py) =====
 
 from pc import register_pc
+from funhub import register_fun
 
 register_pc(bot)
+register_fun(bot)
 
 # ===== Phase 5: PoseMonitor commands (pose.py; inference runs in its DA) =====
 

@@ -1,0 +1,452 @@
+"""FunHub: entertainment and study gamification as an IoTtalk device.
+
+  Discord /tarot /horoscope /lucky_color /meme /gacha /cat
+      -> smart_timer.submit(target="fun") -> TimerBridge IDF TimerCommand-I
+      -> IoTtalk Join -> FunHub ODF FunRequest-O -> receive_command()
+  FunHub IDF FunResult-I -> IoTtalk Join -> TimerBridge ODF TimerNotify-O
+      -> Bot -> Discord (text + locally drawn PNG) / Bulb colour
+
+Images are drawn here with Pillow and attached by the bot from the project
+folder; only JSON goes through IoTtalk. Everything is for fun: tarot,
+horoscope and luck never predict real events. Horoscope text belongs to
+click108 (reprinting needs their written permission), so only the official
+link is given. Study rewards: each finished study timer -> 1 gacha ticket
+(SmartTimer event -> IoTtalk -> Bot -> IoTtalk -> FunHub).
+"""
+
+import hashlib
+import json
+import os
+import random
+import secrets
+import time
+from datetime import datetime
+from pathlib import Path
+
+import smart_timer as st
+import summary
+
+ACTIONS = {"tarot", "horoscope", "horoscope_set", "lucky", "meme", "gacha",
+           "bag", "reward", "cat"}
+DISCLAIMER = "（娛樂用途，不代表真實預測）"
+
+
+def out_dir():
+    p = Path(st.BASE) / "fun_out"            # bot attaches only project files
+    p.mkdir(exist_ok=True)
+    for old in sorted(p.glob("*.png"))[:-50]:
+        old.unlink(missing_ok=True)
+    return p
+
+
+def font(size, bold=True):
+    from PIL import ImageFont
+    for f in (("msjhbd.ttc" if bold else "msjh.ttc"), "msjh.ttc"):
+        path = Path(os.getenv("WINDIR", r"C:\Windows")) / "Fonts" / f
+        if path.exists():
+            return ImageFont.truetype(str(path), size)
+    return ImageFont.load_default(size=size)      # CI (no CJK font): boxes only
+
+
+def kv_json(k, default):
+    try:
+        return json.loads(summary.kv_get(k) or "null") or default
+    except ValueError:
+        return default
+
+
+# ---------- tarot ----------
+
+MAJOR = [  # name, upright, reversed, colour
+    ("愚者", "新的開始、冒險、自由", "魯莽、猶豫不前", (255, 220, 80)),
+    ("魔術師", "行動力、資源齊備、創造", "分心、能力沒有發揮", (200, 60, 60)),
+    ("女祭司", "直覺、沉靜、內在知識", "忽略直覺、資訊不明", (70, 90, 200)),
+    ("皇后", "豐盛、滋養、創意", "過度依賴、停滯", (90, 180, 90)),
+    ("皇帝", "結構、紀律、領導", "固執、控制過度", (180, 40, 40)),
+    ("教皇", "傳統、學習、指導", "打破常規、質疑權威", (200, 160, 60)),
+    ("戀人", "選擇、關係、價值一致", "猶豫、價值衝突", (255, 120, 160)),
+    ("戰車", "意志、前進、勝利", "失去方向、衝過頭", (60, 60, 160)),
+    ("力量", "勇氣、耐心、溫柔的堅持", "自我懷疑、急躁", (240, 170, 40)),
+    ("隱士", "獨處、反思、專心研究", "孤立、逃避", (120, 120, 140)),
+    ("命運之輪", "轉機、循環、好運", "時機未到、反覆", (160, 90, 200)),
+    ("正義", "公平、因果、理性判斷", "偏頗、逃避責任", (80, 140, 200)),
+    ("吊人", "換個角度、暫停、等待", "拖延、白白犧牲", (60, 150, 170)),
+    ("死神", "結束與轉化、斷捨離", "抗拒改變", (90, 90, 90)),
+    ("節制", "平衡、調和、適度", "失衡、過量", (120, 200, 220)),
+    ("惡魔", "誘惑、執著、拖延成癮", "掙脫束縛", (120, 20, 40)),
+    ("高塔", "突變、打破舊框架", "延遲的改變", (230, 90, 30)),
+    ("星星", "希望、療癒、靈感", "失去信心", (100, 180, 255)),
+    ("月亮", "不確定、想像、潛意識", "迷霧散去", (150, 150, 220)),
+    ("太陽", "成功、喜悅、活力", "短暫低潮、過度樂觀", (255, 200, 40)),
+    ("審判", "覺醒、復盤、重生", "自我批判、錯過時機", (220, 220, 255)),
+    ("世界", "完成、圓滿、階段達成", "差一步、未竟之事", (60, 180, 120)),
+]
+SUITS = [("權杖", "行動與熱情", (230, 110, 40)), ("聖杯", "情感與人際", (60, 120, 220)),
+         ("寶劍", "思考與溝通", (150, 160, 180)), ("錢幣", "金錢與實務", (200, 170, 50))]
+RANKS = [("王牌", "新的開始"), ("二", "抉擇與規劃"), ("三", "初步成果與合作"),
+         ("四", "穩定與休息"), ("五", "衝突與挑戰"), ("六", "和諧與前進"),
+         ("七", "堅持與考驗"), ("八", "快速變化與專注"), ("九", "接近完成"),
+         ("十", "圓滿與負擔"), ("侍者", "學習與消息"), ("騎士", "行動與追求"),
+         ("皇后", "成熟的關懷"), ("國王", "掌控與領導")]
+ROMAN = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI",
+         "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI"]
+
+
+def deck():
+    """78 cards: (name, upright, reversed, colour, numeral)."""
+    cards = [(n, u, r, c, ROMAN[i]) for i, (n, u, r, c) in enumerate(MAJOR)]
+    for suit, theme, colour in SUITS:
+        for rank, meaning in RANKS:
+            cards.append((f"{suit}{rank}", f"{theme}：{meaning}",
+                          f"{theme}：{meaning}受阻或過度，需要調整", colour, suit))
+    return cards
+
+
+def draw(n, rng=None):
+    rng = rng or secrets.SystemRandom()
+    return [(c, rng.random() < 0.3) for c in rng.sample(deck(), n)]
+
+
+def card_image(card, rev, label=""):
+    from PIL import Image, ImageDraw
+    name, _, _, colour, numeral = card
+    img = Image.new("RGB", (300, 500), (250, 246, 236))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((10, 10, 290, 490), 18, outline=colour, width=8)
+    d.rounded_rectangle((34, 90, 266, 380), 12, fill=colour)
+    cx, cy = 150, 235                               # simple sun / star emblem
+    d.ellipse((cx - 60, cy - 60, cx + 60, cy + 60), outline=(255, 255, 255), width=6)
+    for k in range(12):
+        import math
+        a = k * math.pi / 6
+        d.line((cx + 70 * math.cos(a), cy + 70 * math.sin(a),
+                cx + 95 * math.cos(a), cy + 95 * math.sin(a)), fill=(255, 255, 255), width=5)
+    d.text((150, 50), numeral, font=font(34), fill=(60, 50, 40), anchor="mm")
+    d.text((150, 425), name, font=font(40), fill=(60, 50, 40), anchor="mm")
+    if rev:
+        img = img.rotate(180)
+    out = Image.new("RGB", (300, 560), (250, 246, 236))
+    out.paste(img, (0, 0))
+    ImageDraw.Draw(out).text((150, 530), label + ("逆位" if rev else "正位"),
+                             font=font(26, False), fill=(90, 80, 70), anchor="mm")
+    return out
+
+
+def save(img, tag):
+    p = out_dir() / f"{time.strftime('%Y%m%d-%H%M%S')}_{tag}_{secrets.token_hex(3)}.png"
+    img.save(p)
+    return str(p)
+
+
+def tarot(value):
+    from PIL import Image
+    mode = "three" if str(value).startswith("three") else "daily"
+    bulb = str(value).endswith(":bulb")
+    if mode == "daily":
+        day = datetime.now().strftime("%Y-%m-%d")
+        saved = kv_json("tarot_daily", {})
+        if saved.get("day") == day:
+            card, rev = next(c for c in deck() if c[0] == saved["card"]), saved["rev"]
+            again = "（今天已經抽過，同一張）"
+        else:
+            (card, rev), = draw(1)
+            summary.kv_set("tarot_daily", json.dumps(
+                {"day": day, "card": card[0], "rev": rev}, ensure_ascii=False))
+            again = ""
+        text = (f"🔮 今日塔羅：**{card[0]}**（{'逆位' if rev else '正位'}）{again}\n"
+                f"{card[2] if rev else card[1]}。{DISCLAIMER}")
+        files = [save(card_image(card, rev), "tarot")]
+        return text, files, list(card[3]) if bulb else None
+    cards = draw(3)
+    labels = ["過去", "現在", "未來"]
+    img = Image.new("RGB", (920, 560), (250, 246, 236))
+    for k, (c, rev) in enumerate(cards):
+        img.paste(card_image(c, rev, labels[k] + "・"), (10 + k * 305, 0))
+    text = "🔮 三張牌：" + "；".join(
+        f"{labels[k]} **{c[0]}**（{'逆' if rev else '正'}）{c[2] if rev else c[1]}"
+        for k, (c, rev) in enumerate(cards)) + "。" + DISCLAIMER
+    return text, [save(img, "tarot3")], None
+
+
+# ---------- horoscope (official link) + lucky colour ----------
+
+SIGNS = ["牡羊", "金牛", "雙子", "巨蟹", "獅子", "處女",
+         "天秤", "天蠍", "射手", "摩羯", "水瓶", "雙魚"]
+COLOURS = [("紅色", (255, 40, 40)), ("橘色", (255, 140, 0)), ("黃色", (255, 210, 0)),
+           ("綠色", (0, 200, 80)), ("青色", (0, 200, 200)), ("藍色", (40, 90, 255)),
+           ("紫色", (150, 60, 230)), ("粉紅色", (255, 110, 180)), ("白色", (255, 255, 255)),
+           ("暖黃色", (255, 190, 90))]
+TIPS = ["先做最難的那一題", "整理桌面再開始", "番茄鐘兩輪就休息", "今天適合寫程式除錯",
+        "記得喝水", "把待辦拆成小步驟", "早點睡比熬夜有效", "跟同學討論會有靈感"]
+
+
+def sign_of(value):
+    v = str(value or "").replace("座", "").strip()
+    return v if v in SIGNS else None
+
+
+def link(sign):
+    n = SIGNS.index(sign)
+    return f"https://astro.click108.com.tw/daily_{n}.php?iAstro={n}"
+
+
+def luck(seed):
+    """Deterministic per (day, seed): same answer all day."""
+    h = int(hashlib.sha256(f"{datetime.now():%Y-%m-%d}|{seed}".encode()).hexdigest(), 16)
+    colour = COLOURS[h % len(COLOURS)]
+    return colour, h // 7 % 9 + 1, TIPS[h // 97 % len(TIPS)], 60 + h // 13 % 41
+
+
+def horoscope(value):
+    sign = sign_of(value) or sign_of(summary.kv_get("astro_sign"))
+    if not sign:
+        return "♈ 先用 /horoscope_set 設定星座（例如 獅子）。", None, None
+    (cname, _), num, tip, score = luck(sign)
+    return (f"✨ {sign}座 今日運勢（科技紫微網官方）：{link(sign)}\n"
+            f"SmartLife 小卡：幸運色 {cname}、幸運數字 {num}、讀書運 {score} 分、"
+            f"建議：{tip}。{DISCLAIMER}"), None, None
+
+
+def horoscope_set(value):
+    sign = sign_of(value)
+    if not sign:
+        return "星座請輸入：" + "、".join(SIGNS) + "。", None, None
+    summary.kv_set("astro_sign", sign)
+    return f"♈ 已設定為 {sign}座。", None, None
+
+
+def lucky(value):
+    seed = sign_of(summary.kv_get("astro_sign")) or "smartlife"
+    (cname, rgb), num, tip, _ = luck(seed)
+    bulb = str(value) != "nobulb"
+    return (f"🎨 今日幸運色：{cname}，幸運數字 {num}。" +
+            ("Bulb 已切換成幸運色。" if bulb else "") + DISCLAIMER), None, \
+        (list(rgb) if bulb else None)
+
+
+# ---------- meme ----------
+
+PRESETS = {"cpu": ("我的電腦", "正在渡劫"), "study": ("說好讀 25 分鐘", "結果滑了 2 小時"),
+           "bug": ("改了一行", "多了十個 Bug"), "paper": ("論文又被退", "沒關係 再投一次")}
+
+
+def meme_image(top, bottom, seed=None):
+    from PIL import Image, ImageDraw
+    rng = random.Random(seed)
+    tpl = sorted((Path(st.BASE) / "meme_templates").glob("*.[pj][np]g")) \
+        if (Path(st.BASE) / "meme_templates").is_dir() else []
+    if tpl:                                          # user's own licensed images
+        img = Image.open(rng.choice(tpl)).convert("RGB")
+        img.thumbnail((800, 800))
+    else:                                            # drawn background
+        a, b = rng.choice(COLOURS)[1], rng.choice(COLOURS)[1]
+        img = Image.new("RGB", (700, 700))
+        d = ImageDraw.Draw(img)
+        for y in range(700):
+            t = y / 699
+            d.line((0, y, 700, y), fill=tuple(int(a[k] * (1 - t) + b[k] * t) for k in range(3)))
+        d.ellipse((250, 250, 450, 450), fill=(255, 230, 120), outline=(40, 40, 40), width=6)
+        d.arc((290, 330, 410, 420), 20, 160, fill=(40, 40, 40), width=8)
+        d.ellipse((300, 300, 325, 325), fill=(40, 40, 40))
+        d.ellipse((375, 300, 400, 325), fill=(40, 40, 40))
+    d = ImageDraw.Draw(img)
+    w, h = img.size
+    for text, y, anchor in ((top, 20, "ma"), (bottom, h - 20, "md")):
+        size = max(24, min(72, int(w * 1.6 / max(1, len(text)))))
+        d.text((w // 2, y), text, font=font(size), fill="white", anchor=anchor,
+               stroke_width=max(2, size // 12), stroke_fill="black")
+    return img
+
+
+def meme(value):
+    v = str(value or "")
+    if v.split(":")[0] in PRESETS:
+        top, bottom = PRESETS[v.split(":")[0]]
+        if v.startswith("cpu:"):
+            bottom += f"（CPU {v.split(':', 1)[1]}）"
+    else:
+        top, _, bottom = v.partition("|")
+    top, bottom = top.strip()[:40], bottom.strip()[:40]
+    if not (top or bottom):
+        return "梗圖：/meme top:上排文字 bottom:下排文字，或 preset。", None, None
+    return "😂 梗圖完成：", [save(meme_image(top, bottom), "meme")], None
+
+
+# ---------- study gacha (Star Rail style rates, original cards) ----------
+
+POOL = {5: ["論文之神", "零 Bug 傳說", "期末全勝", "凌晨三點的靈感"],
+        4: ["除錯大師", "咖啡鍊金術士", "番茄鐘騎士", "準時下班的人",
+            "GitHub 綠格收藏家", "IoTtalk 接線員"],
+        3: ["一杯水", "便利貼", "橡皮擦", "充電線", "耳機", "書籤", "螢光筆", "草稿紙"]}
+BASE5, BASE4, SOFT, HARD5, HARD4 = 0.006, 0.051, 74, 90, 10
+
+
+def pool():
+    p = Path(st.BASE) / "gacha_pool.json"           # optional, user-provided
+    try:
+        data = json.loads(p.read_text("utf-8"))
+        return {int(k): list(v) for k, v in data.items() if v}
+    except (OSError, ValueError):
+        return POOL
+
+
+def roll(g, rng):
+    """One pull; mutates pity counters in g. -> (stars, name)."""
+    g["p5"] += 1
+    g["p4"] += 1
+    rate5 = BASE5 + max(0, g["p5"] - SOFT + 1) * 0.06
+    if g["p5"] >= HARD5 or rng.random() < rate5:
+        g["p5"] = 0
+        stars = 5
+    elif g["p4"] >= HARD4 or rng.random() < BASE4 / (1 - rate5):
+        stars = 4
+    else:
+        stars = 3
+    if stars >= 4:
+        g["p4"] = 0
+    return stars, rng.choice(pool()[stars])
+
+
+def gacha_state():
+    g = kv_json("gacha", {})
+    for k, v in (("tickets", 0), ("p5", 0), ("p4", 0), ("bag", {}), ("pulls", 0)):
+        g.setdefault(k, v)
+    return g
+
+
+def gacha_image(results):
+    from PIL import Image, ImageDraw
+    cols = min(5, len(results))
+    rows = (len(results) + cols - 1) // cols
+    img = Image.new("RGB", (cols * 180 + 20, rows * 240 + 20), (24, 24, 40))
+    d = ImageDraw.Draw(img)
+    colour = {5: (240, 190, 60), 4: (170, 110, 240), 3: (90, 150, 230)}
+    for k, (stars, name) in enumerate(results):
+        x, y = 20 + k % cols * 180, 20 + k // cols * 240
+        d.rounded_rectangle((x, y, x + 160, y + 220), 14, fill=(40, 40, 64),
+                            outline=colour[stars], width=6)
+        d.text((x + 80, y + 40), "★" * stars, font=font(24), fill=colour[stars], anchor="mm")
+        d.text((x + 80, y + 130), name[:6], font=font(24), fill="white", anchor="mm")
+        if len(name) > 6:
+            d.text((x + 80, y + 165), name[6:12], font=font(24), fill="white", anchor="mm")
+    return img
+
+
+def gacha(value, rng=None):
+    n = 10 if str(value) == "10" else 1
+    g = gacha_state()
+    if g["tickets"] < n:
+        return (f"🎫 抽卡券不夠：有 {g['tickets']} 張，需要 {n} 張。"
+                "完成一次讀書計時（/study）可得 1 張。"), None, None
+    rng = rng or secrets.SystemRandom()
+    g["tickets"] -= n
+    results = [roll(g, rng) for _ in range(n)]
+    g["pulls"] += n
+    for _, name in results:
+        g["bag"][name] = g["bag"].get(name, 0) + 1
+    summary.kv_set("gacha", json.dumps(g, ensure_ascii=False))
+    best = max(s for s, _ in results)
+    text = (("🌟 出金了！" if best == 5 else "🎰 抽卡結果：") +
+            "、".join(f"{'★' * s}{name}" for s, name in sorted(results, reverse=True)[:5]) +
+            ("…" if n > 5 else "") +
+            f"\n剩 {g['tickets']} 張券；距離保底 5★ 還有 {HARD5 - g['p5']} 抽。")
+    return text, [save(gacha_image(results), "gacha")], None
+
+
+def bag(value=None):
+    g = gacha_state()
+    if not g["bag"]:
+        return f"🎒 背包是空的；抽卡券 {g['tickets']} 張。", None, None
+    star = {n: s for s, names in pool().items() for n in names}
+    items = sorted(g["bag"].items(), key=lambda kv: (-star.get(kv[0], 3), kv[0]))
+    return (f"🎒 收藏 {len(items)} 種（共抽 {g['pulls']} 次，券 {g['tickets']} 張）："
+            + "、".join(f"{'★' * star.get(n, 3)}{n}×{c}" for n, c in items)), None, None
+
+
+def reward(value):
+    g = gacha_state()
+    g["tickets"] += 1
+    summary.kv_set("gacha", json.dumps(g, ensure_ascii=False))
+    return f"🎫 完成讀書計時，獲得 1 張抽卡券（共 {g['tickets']} 張），/gacha 抽卡！", None, None
+
+
+# ---------- cat ----------
+
+def cat(value=None):
+    import requests
+    r = requests.get("https://api.thecatapi.com/v1/images/search", timeout=10)
+    url = r.json()[0]["url"]
+    return f"🐱 休息一下，看隻貓：{url}", None, None
+
+
+def execute(action, value):
+    """-> (text, files or None, light [r, g, b] or None)"""
+    fn = {"tarot": tarot, "horoscope": horoscope, "horoscope_set": horoscope_set,
+          "lucky": lucky, "meme": meme, "gacha": gacha, "bag": bag,
+          "reward": reward, "cat": cat}.get(action)
+    if not fn:
+        return f"不支援的 FunHub 指令：{action}", None, None
+    return fn(value)
+
+
+def receive_command(data):
+    with st.database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        cmd = st.claim_command(db, data, "fun")
+        if not cmd:
+            return
+    try:
+        text, files, light = execute(cmd["action"], cmd.get("value"))
+    except Exception as e:
+        text, files, light = f"FunHub 執行失敗：{e!r}", None, None
+    with st.database() as db:
+        st.emit(db, cmd["id"], text, light=light, ack=True, source="fun", files=files)
+    print("[Fun Command]", cmd["action"], "->", text[:80], flush=True)
+
+
+# ---------- Discord ----------
+
+def register_fun(bot):
+    import asyncio
+    from typing import Literal
+    import discord
+
+    async def send(i, action, value=None):
+        await asyncio.to_thread(st.submit, action, i.channel_id, target="fun",
+                                value=value)
+        await i.response.send_message("已送出命令至 IoTtalk，等待 FunHub 回應…",
+                                      ephemeral=True)
+
+    @bot.tree.command(name="tarot", description="塔羅抽牌：每日一張（可讓 Bulb 變代表色）或三張牌（娛樂）")
+    async def tarot_cmd(i: discord.Interaction,
+                        mode: Literal["daily", "three"] = "daily", bulb: bool = True):
+        await send(i, "tarot", mode + (":bulb" if bulb and mode == "daily" else ""))
+
+    @bot.tree.command(name="horoscope", description="今日星座運勢（科技紫微網官方連結＋SmartLife 娛樂小卡）")
+    async def horoscope_cmd(i: discord.Interaction, sign: str = ""):
+        await send(i, "horoscope", sign[:4])
+
+    @bot.tree.command(name="horoscope_set", description="設定你的星座（牡羊…雙魚）")
+    async def horoscope_set_cmd(i: discord.Interaction, sign: str):
+        await send(i, "horoscope_set", sign[:4])
+
+    @bot.tree.command(name="lucky_color", description="今日幸運色，Bulb 經 IoTtalk 切換成該顏色（娛樂）")
+    async def lucky_cmd(i: discord.Interaction, bulb: bool = True):
+        await send(i, "lucky", "bulb" if bulb else "nobulb")
+
+    @bot.tree.command(name="meme", description="梗圖產生器：上下兩排文字，或 preset（cpu、study、bug、paper）")
+    async def meme_cmd(i: discord.Interaction, top: str = "", bottom: str = "",
+                       preset: Literal["none", "cpu", "study", "bug", "paper"] = "none"):
+        await send(i, "meme", preset if preset != "none" else f"{top[:40]}|{bottom[:40]}")
+
+    @bot.tree.command(name="gacha", description="學習扭蛋：完成讀書計時得抽卡券，單抽或十連")
+    async def gacha_cmd(i: discord.Interaction, count: Literal["1", "10"] = "1"):
+        await send(i, "gacha", count)
+
+    @bot.tree.command(name="gacha_bag", description="扭蛋收藏與抽卡券")
+    async def bag_cmd(i: discord.Interaction):
+        await send(i, "bag")
+
+    @bot.tree.command(name="cat", description="隨機貓咪圖片（TheCatAPI）")
+    async def cat_cmd(i: discord.Interaction):
+        await send(i, "cat")

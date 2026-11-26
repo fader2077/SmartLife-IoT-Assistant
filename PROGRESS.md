@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 12:08
+最後更新：2026-11-26 12:26
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -30,12 +30,40 @@
 - [x] 1. SmartTimer：計時、暫停、番茄鐘、待辦、提醒、喝水、鬧鐘、睡前（2026-11-23 起真實 E2E PASS）。
 - [x] 2. MusicPlayer：本機播放（11-23 PASS）、系統音量 `/pc_volume`、Spotify 背景控制 `/pc_media`（12:08）。
 - [x] 3. PC Monitor：CPU／RAM／磁碟／程序（11-25）、網路速度與連線最多的程式 `/pc_net`（12:08）。
-- [ ] 4. Desktop Automation：通知、允許清單開程式、清理、下載整理、`/pc_ls` `/pc_cd` 已完成；**下一步**：讀書開始自動進入專注模式（最小化聊天視窗）、休息自動還原。
+- [x] 4. Desktop Automation：通知、允許清單開程式、清理、下載整理、`/pc_ls` `/pc_cd`；讀書開始自動專注模式／結束還原（`PC_FOCUS_AUTO`，預設關，離線測試 PASS，真實情境 NOT_RUN）。
 - [ ] 5. Dashboard：新指令（媒體、音量、專注、清理預覽、網路）加到 Dashboard 按鈕。
-- [ ] 6. FunHub：新 IoTtalk 裝置（FunRequest-O／FunResult-I）＋塔羅、星座官方連結、梗圖、學習扭蛋。
+- [x] 6. FunHub（12:26）：新 IoTtalk 裝置＋塔羅、星座官方連結、幸運色→Bulb、梗圖、學習扭蛋、貓咪。下一步：每日問答（Open Trivia DB）、Dashboard 卡片。
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 
-## 2026-11-26 12:08 Desktop Controller：Spotify 背景控制、音量、通知、開程式、關閉前截圖、網路、資料夾瀏覽（最新）
+## 2026-11-26 12:26 FunHub：塔羅、星座、幸運色、梗圖、學習扭蛋（最新）
+
+- IoTtalk（Browser MCP 操作 classgui，每步都讀回驗證）：
+  - DF `FunResult-I_314833008`（IDF string，df_id 793）、`FunRequest-O_314833008`（ODF string，df_id 794），與 PCAgent 的 DF 同格式（Other、string、1 參數）。
+  - DM `FunHub_314833008`（dm_id 319），加入 SmartLife_314833008 Project，`funhub314833008` 註冊後自動綁定。
+  - Join 22 TimerCommand-I → FunRequest-O、Join 23 FunResult-I → TimerNotify-O（sample、x1）。其他 Join 未改動。
+  - DA：`funhub314833008\`（DAI／DAN／csmapi 與 PCAgent 相同，SA.py 新 UUID），`start_all` 新增服務 funhub；watchdog 健康 ping 加入 fun；自動重新綁定清單加入 funhub。
+- `funhub.py`：
+  - `/tarot daily|three`：78 張牌（22 張大牌各有正逆位解釋、56 張小牌依花色與牌階），每日一張固定、三張牌過去／現在／未來，Pillow 自繪牌卡（不使用他人牌圖）；每日牌可讓 Bulb 變成代表色。
+  - `/horoscope`、`/horoscope_set`：只給科技紫微網官方連結（轉載需書面同意，不擷取內文）＋SmartLife 自製娛樂小卡（幸運色、數字、讀書運、建議，同一天固定）。
+  - `/lucky_color`：幸運色經 IoTtalk 改 Bulb。
+  - `/meme top bottom preset`：Pillow 繪製；可放自己有授權的模板到 `meme_templates\`；PC Monitor 的 CPU 吃滿事件會自動產生「我的電腦正在渡劫」梗圖（`FUN_CPU_MEME`）。
+  - `/gacha 1|10`、`/gacha_bag`：每完成一次讀書計時得 1 張券（SmartTimer 事件 → IoTtalk → Bot → IoTtalk → FunHub）；機率與保底仿常見抽卡規則（5★ 0.6%、74 抽起提高、90 抽保底；4★ 每 10 抽保底）；卡片是原創讀書主題，可用 `gacha_pool.json` 換成自己的卡池。
+  - `/cat`：TheCatAPI（免金鑰）。
+  - 圖片只在本機 `fun_out\` 產生，由 Bot 附檔；IoTtalk 只傳 JSON。
+- `smart_timer`：事件的 `light` 支援 `[r, g, b]`（原本只有具名情境色）。
+- 修正：`/meme` 的 preset 選項原本有空字串，Discord 拒絕同步指令，Bot 12:15–12:23 反覆重啟後被監控停用（約 8 分鐘 Discord 無回應）；改為 `none` 後恢復，83 個指令同步成功。
+
+測試：
+- 離線：test_funhub（78 張不重複、每日牌固定、三張牌圖、星座連結與固定小卡、梗圖、無券不能抽、90 抽保底與 10 抽 4★、白名單不允許 Dashboard 送 reward）、test_dashboard（讀書完成會送 reward）、test_pctools、test_smart_timer、test_assistant PASS。
+- 真實 E2E（Dashboard → IoTtalk Join 22 → FunHub → Join 23 → Discord）：三張牌（附圖）、星座、梗圖（附圖）、單抽（附圖）、讀書獎勵券、背包、貓咪、幸運色，10 則事件全部 received／notified = 1 PASS，約 1–3 秒。
+- 每日塔羅 bulb：抽到魔術師 → bulb_state [200,60,60] → DiscordBridge → IoTtalk → Bulb 網頁實際顯示 rgb(198,59,59) PASS。
+- NOT_RUN：讀書計時真的結束時自動發券（離線測試 PASS，獎勵路徑本身已真實驗證）；CPU 吃滿自動梗圖。
+
+未採用：
+- 星鐵角色卡池：不直接用《崩壞：星穹鐵道》的角色名稱與美術；規則仿抽卡保底，卡片原創，使用者可自行放 `gacha_pool.json`。
+- 用你的 email／密碼註冊第三方 API：這次用到的服務（TheCatAPI、科技紫微網連結）都不需要帳號，所以沒有註冊任何帳號。
+
+## 2026-11-26 12:08 Desktop Controller：Spotify 背景控制、音量、通知、開程式、關閉前截圖、網路、資料夾瀏覽
 
 - `desktop.py`（PCAgent 經 IoTtalk 執行）：
   - `/pc_media action app`：Windows 媒體工作階段（winrt GlobalSystemMediaTransportControls）控制背景播放，預設 Spotify；不用 Spotify Web API、不模擬按鍵。

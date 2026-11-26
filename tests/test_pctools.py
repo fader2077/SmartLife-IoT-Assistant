@@ -104,3 +104,24 @@ assert "找不到資料夾" in t2.cd("no/such/folder")
 t2.cd(str(tmp))
 assert t2.cwd() == tmp and str(tmp) in t2.ls("")
 print("test_pctools desktop: PASS")
+
+# study scene: focus workspace on with PC_FOCUS_AUTO, restored when study ends
+import asyncio
+import json
+import time as _time
+import scenes
+scenes.FOCUS_AUTO = "test"
+asyncio.run(scenes.study_mode(42, 30))
+with st.database() as db:
+    tail = [(b["target"], b["action"], b.get("value")) for b in (
+        json.loads(r["body"]) for r in db.execute(
+            "SELECT body FROM timer_commands ORDER BY created"))][-5:]
+assert ("pc", "focus", "test") in tail, tail
+asyncio.run(scenes.on_event({"kind": "study_done", "timestamp": _time.time()},
+                            {"channel": "42"}))
+with st.database() as db:
+    tail = [(b["target"], b["action"], b.get("value")) for b in (
+        json.loads(r["body"]) for r in db.execute(
+            "SELECT body FROM timer_commands ORDER BY created"))][-4:]
+assert ("pc", "focus", "off") in tail, tail
+print("test_pctools focus scene: PASS")

@@ -287,3 +287,9 @@
 - `pc.py`: network rate and `/pc_net`; `pctools.py`: read-only `/pc_ls`, `/pc_cd`.
 - `/ask` replaces `/voice_text` for text commands; the LLM stays optional.
 
+## 2026-11-26 — FunHub
+
+- New IoTtalk device FunHub_314833008 (FunRequest-O / FunResult-I, Joins 22 and 23) and `funhub.py`: tarot, horoscope (official click108 link plus an own fun card), lucky colour to the Bulb, Pillow memes, study gacha (ticket per finished study timer, 90/10 pity), cat pictures.
+- Event `light` accepts `[r, g, b]`.
+- Fix: an empty slash-command choice made Discord reject the command sync and crash-looped the bot.
+

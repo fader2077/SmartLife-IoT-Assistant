@@ -38,6 +38,7 @@
 
 - 命令：Discord／Dashboard → SmartLife Engine → TimerBridge IDF `TimerCommand-I` → Join → 各裝置 ODF（`PCControl-O`、`MusicControl-O`…）。
 - 事件：裝置 IDF（`PCStatus-I`…）→ Join → TimerBridge ODF `TimerNotify-O` → Discord／Dashboard／Windows 通知。
+- FunHub（2026-11-26 建立）：DF `FunRequest-O_314833008`（ODF string，df_id 794）、`FunResult-I_314833008`（IDF string，df_id 793），DM `FunHub_314833008`（dm_id 319），Device `funhub314833008`；Join 22 TimerCommand-I → FunRequest-O、Join 23 FunResult-I → TimerNotify-O（sample、x1）。
 - PC Monitor 與 Desktop Controller 目前共用 PCAgent 裝置（DM `PCAgent_314833008`，Join 19、20），不另建重複裝置（規則：版本管理用 Git，不靠新增裝置）。
 
 ## 1. 專案基本資訊

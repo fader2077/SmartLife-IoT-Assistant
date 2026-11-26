@@ -812,10 +812,13 @@ def register_timer(bot, state, save_state):
                 light = event.get("light")
 
                 # Stale events must not change the bulb again
-                if light in LIGHTS and (
+                rgb = isinstance(light, list) and len(light) == 3
+                if (rgb or isinstance(light, str) and light in LIGHTS) and (
                     time.time() - event["timestamp"] < COMMAND_TTL
                 ):
-                    color, level = LIGHTS[light]
+                    # named scene light, or [r, g, b] from FunHub (lucky colour)
+                    color, level = (([max(0, min(255, int(c))) for c in light], 1.0)
+                                    if rgb else LIGHTS[light])
                     if color:
                         state["color"] = color
                     state["brightness"] = level
