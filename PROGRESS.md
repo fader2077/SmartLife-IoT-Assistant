@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 08:03
+最後更新：2026-11-26 11:35
 
 目前階段：Phase 1–9 已完成；現在進行電腦與雲端部署強化（手機實測暫緩）。
 
@@ -23,6 +23,26 @@
 - `/health`、`/daily_summary`、`/pomodoro` 隨時可試
 
 今晚新增的指令一覽：`/pc` `/pc_usage` `/pc_cleanup` `/pc_close` `/pc_disk` `/pc_lock` `/pc_screen_off` `/pc_guard` `/daily_summary` `/weekly_summary` `/calendar` `/backup_status` `/health` `/iottalk_status` `/pause` `/resume` `/pomodoro`
+
+## 2026-11-26 11:35 電腦工具：清理、分心上限、讀書工作區、下載整理、開機啟動（最新）
+
+新模組 `pctools.py`（PCAgent 透過 IoTtalk 執行，`pc.execute` 轉交）。原則：會改變電腦的動作一律先預覽，要 confirm 才做；Dashboard／語音／LLM 只能預覽或動測試資料夾 `pc_test/`，真正刪除只能用 Discord 斜線指令加 `confirm:True`。
+
+- `/pc_clean target:[pip|temp|recycle|test] confirm`：預覽大小；confirm 才清（pip cache purge／Temp 中超過 1 天沒動的檔案，略過使用中的與 Temp\claude／清空資源回收筒）。
+- `/pc_limit`：分心網站每日上限 `PC_DISTRACT_LIMIT`（預設 30 分）；PCAgent 每分鐘檢查，超過時每天提醒一次；`PC_LIMIT_ACTION=close_tab` 時，若那個分頁正在最前面就送 Ctrl+W 關掉（送鍵前再確認一次前景視窗）。預設只提醒。
+- `/pc_focus on|off`：最小化 `PC_FOCUS_HIDE`（Discord、LINE、Steam、Telegram…）的視窗，不關閉；off 只還原它自己最小化的視窗。
+- `/pc_downloads confirm`：下載資料夾重複檔（大小＋SHA-256，保留最舊一份）與超過 30 天的安裝檔；confirm 把重複檔移到資源回收筒（可還原）。
+- `/pc_startup`：開機自動啟動清單（登錄 Run 機碼＋啟動資料夾），只列出。
+
+測試：
+- test_pctools（預覽不刪、沙盒確認刪除、Temp 年齡與略過、上限每天一次、視窗比對、重複檔判定、白名單擋掉真刪除）、test_pc、test_assistant PASS。
+- 真實 E2E 經 IoTtalk（Dashboard → IoTtalk → PCAgent → Discord），全部約 2 秒回應 PASS：
+  - 複製一份 17 MB PDF 三份到 `pc_test/`：`downloads test` 找到 2 個重複檔 → `test:confirm` 移到資源回收筒（回收筒項目 459 → 461）→ `clean test` 預覽 17 MB → `test:confirm` 釋放 17 MB。
+  - 真實項目只預覽：pip 39.0 GB、Temp 5.6 GB、回收筒 49.3 GB、下載資料夾重複檔 30 個 95 MB；沒有刪除。
+  - `limit`（bilibili 13/30 分）、`startup`（12 個）PASS。
+  - `focus test`：開一個測試視窗 smartlife-test-window → 經 IoTtalk 最小化 → off 還原 PASS；Discord／LINE 沒有動。
+  - 關分頁：Edge 開測試分頁 smartlife-test-tab → `close_tab` 關閉 PASS；字詞不符時拒絕 PASS（本機直接呼叫，未經 IoTtalk；真人超過 30 分的自動觸發 NOT_RUN）。
+- NOT_RUN：真的清 pip／Temp／回收筒、真的移動下載資料夾重複檔（等你決定）。
 
 ## 夜間開發總結（2026-11-25 23:00 → 2026-11-26 08:03）
 

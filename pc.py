@@ -39,6 +39,7 @@ import smart_timer as st
 import summary
 import dbbackup
 import calendar_ics
+import pctools
 
 SAMPLE = 5                                    # seconds between samples
 AWAY = int(os.getenv("PC_AWAY", 300))         # idle seconds = away
@@ -575,6 +576,7 @@ def run(stop):
                                    "若不是你正在用的（遊戲、編譯、訓練模型屬正常），"
                                    f"可以用 /pc_close {n} 關閉。"))
             if beat:
+                events += pctools.limit_events(s)
                 for text in calendar_ics.reminders(now):
                     events.append(("pc_calendar", text))
             today = datetime.now().strftime("%Y-%m-%d")
@@ -664,6 +666,8 @@ def execute(action, value):
         n = close_app(name)
         return (f"已請 {name} 關閉 {n} 個視窗（有未存檔內容時程式會先詢問）。"
                 if n else f"找不到 {name} 的視窗。")
+    if action in pctools.ACTIONS:
+        return pctools.execute(action, value)
     if action == "guard":
         agent.guard = value == "on"
         return "專注防分心已" + ("開啟。" if agent.guard else "關閉。")
@@ -758,6 +762,33 @@ def register_pc(bot):
                       description="關閉清單中的程式（正常關閉，會先詢問存檔）")
     async def pc_close(i: discord.Interaction, app: str):
         await send(i, "close", value=app[:64])
+
+    @bot.tree.command(name="pc_clean",
+                      description="清理 pip 快取／Temp／資源回收筒：預設只預覽，confirm:True 才真的清")
+    async def pc_clean(i: discord.Interaction,
+                       target: Literal["pip", "temp", "recycle", "test"],
+                       confirm: bool = False):
+        await send(i, "clean", value=target + (":confirm" if confirm else ""))
+
+    @bot.tree.command(name="pc_limit",
+                      description="分心網站每日上限（PC_DISTRACT_LIMIT 分鐘）與今天的使用量")
+    async def pc_limit(i: discord.Interaction):
+        await send(i, "limit")
+
+    @bot.tree.command(name="pc_focus",
+                      description="讀書工作區：最小化 Discord、LINE、Steam 等視窗（不關閉），off 還原")
+    async def pc_focus(i: discord.Interaction, mode: Literal["on", "off"] = "on"):
+        await send(i, "focus", value=mode)
+
+    @bot.tree.command(name="pc_downloads",
+                      description="下載資料夾的重複檔與舊安裝檔；confirm:True 把重複檔移到資源回收筒")
+    async def pc_downloads(i: discord.Interaction, confirm: bool = False):
+        await send(i, "downloads", value="confirm" if confirm else "")
+
+    @bot.tree.command(name="pc_startup",
+                      description="開機自動啟動的程式清單（只列出）")
+    async def pc_startup(i: discord.Interaction):
+        await send(i, "startup")
 
     @bot.tree.command(name="pc_guard", description="專注時偵測分心程式（YouTube、遊戲等）並提醒")
     async def pc_guard(i: discord.Interaction, mode: Literal["on", "off"] = "on"):

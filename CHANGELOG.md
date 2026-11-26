@@ -273,3 +273,9 @@
 ## 2026-11-26 — morning briefing
 
 - `summary.morning()`; PCAgent sends it at `PC_MORNING_AT` (08:00, before noon, once per day via kv `morning_day`); `/morning`.
+
+## 2026-11-26 — PC tools
+
+- `pctools.py`: `/pc_clean` (pip / Temp / Recycle Bin, preview unless confirm), `/pc_limit` (daily distraction limit, optional Ctrl+W on the foreground tab), `/pc_focus` (minimize chat / game windows, restore only those), `/pc_downloads` (duplicates by SHA-256 to the Recycle Bin on confirm), `/pc_startup` (read-only).
+- Real deletes are Discord slash commands only; Dashboard / voice / LLM intents may preview or touch the `pc_test/` sandbox.
+

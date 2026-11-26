@@ -67,6 +67,15 @@ def validate(intent):
                                                   "calendar", "health",
                                                   "morning"):
             return {"intent": k, "action": intent["action"]}
+        if k == "pc" and intent.get("action") in ("limit", "startup"):
+            return {"intent": k, "action": intent["action"]}
+        safe = {"clean": ("pip", "temp", "recycle", "test", "test:confirm"),
+                "focus": ("on", "off", "test"),
+                "downloads": ("", "test", "test:confirm")}
+        if k == "pc" and intent.get("action") in safe and \
+                str(intent.get("value", "")) in safe[intent["action"]]:
+            return {"intent": k, "action": intent["action"],
+                    "value": str(intent.get("value", ""))}
         if k == "pc" and intent.get("action") == "close" and \
                 0 < len(str(intent.get("value", ""))) <= 64:
             return {"intent": k, "action": "close", "value": str(intent["value"])}
