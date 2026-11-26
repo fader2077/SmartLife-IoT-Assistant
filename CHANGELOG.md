@@ -293,3 +293,8 @@
 - Event `light` accepts `[r, g, b]`.
 - Fix: an empty slash-command choice made Discord reject the command sync and crash-looped the bot.
 
+## 2026-11-26 — Dashboard desktop / FunHub cards, daily quiz
+
+- Dashboard: Desktop Controller and FunHub cards (latest FunHub image via `/fun_out/<name>.png`), network rate; GPS map card and Leaflet removed.
+- FunHub `/quiz`, `/quiz_answer` (Open Trivia DB, one question and one answer per day).
+

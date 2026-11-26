@@ -27,7 +27,7 @@ import smart_timer as st
 import summary
 
 ACTIONS = {"tarot", "horoscope", "horoscope_set", "lucky", "meme", "gacha",
-           "bag", "reward", "cat"}
+           "bag", "reward", "cat", "quiz", "answer"}
 DISCLAIMER = "（娛樂用途，不代表真實預測）"
 
 
@@ -370,6 +370,59 @@ def reward(value):
     return f"🎫 完成讀書計時，獲得 1 張抽卡券（共 {g['tickets']} 張），/gacha 抽卡！", None, None
 
 
+# ---------- daily quiz (Open Trivia DB, no key; English questions) ----------
+
+QUIZ_CATS = (18, 30, 17)                  # Computers, Gadgets, Science & Nature
+
+
+def fetch_question(rng=None):
+    import html
+    import requests
+    rng = rng or secrets.SystemRandom()
+    r = requests.get("https://opentdb.com/api.php", timeout=10, params={
+        "amount": 1, "type": "multiple", "category": rng.choice(QUIZ_CATS)})
+    q = r.json()["results"][0]
+    choices = [html.unescape(c) for c in q["incorrect_answers"] + [q["correct_answer"]]]
+    rng.shuffle(choices)
+    return {"q": html.unescape(q["question"]), "choices": choices,
+            "answer": "ABCD"[choices.index(html.unescape(q["correct_answer"]))],
+            "category": html.unescape(q["category"])}
+
+
+def quiz(value=None, fetch=fetch_question):
+    day = datetime.now().strftime("%Y-%m-%d")
+    q = kv_json("quiz", {})
+    if q.get("day") != day:
+        q = {"day": day, **fetch()}
+        q["shown"] = (f"🧠 今日問答（{q['category']}）：{q['q']}\n" + "\n".join(
+            f"{'ABCD'[k]}. {c}" for k, c in enumerate(q["choices"])))
+        summary.kv_set("quiz", json.dumps(q, ensure_ascii=False))
+    done = "（今天已作答）" if q.get("result") else "用 /quiz_answer 或 Dashboard 的 A–D 作答。"
+    return q["shown"] + "\n" + done, None, None
+
+
+def answer(value):
+    v = str(value or "").strip().upper()[:1]
+    if v not in "ABCD" or not v:
+        return "請回答 A、B、C 或 D。", None, None
+    q = kv_json("quiz", {})
+    if q.get("day") != datetime.now().strftime("%Y-%m-%d"):
+        return "今天還沒出題，先用 /quiz。", None, None
+    if q.get("result"):
+        return f"今天已經答過了（{q['result']}）。明天再來！", None, None
+    s = kv_json("quiz_score", {"right": 0, "total": 0, "streak": 0})
+    ok = v == q["answer"]
+    s["total"] += 1
+    s["right"] += ok
+    s["streak"] = s["streak"] + 1 if ok else 0
+    right = f"{q['answer']}. {q['choices']['ABCD'.index(q['answer'])]}"
+    q["result"] = "答對" if ok else f"答錯，正解 {right}"
+    summary.kv_set("quiz", json.dumps(q, ensure_ascii=False))
+    summary.kv_set("quiz_score", json.dumps(s))
+    return ((f"✅ 答對！連續 {s['streak']} 天。" if ok else f"❌ 答錯，正解是 {right}。")
+            + f"累計 {s['right']}/{s['total']}。"), None, None
+
+
 # ---------- cat ----------
 
 def cat(value=None):
@@ -383,7 +436,7 @@ def execute(action, value):
     """-> (text, files or None, light [r, g, b] or None)"""
     fn = {"tarot": tarot, "horoscope": horoscope, "horoscope_set": horoscope_set,
           "lucky": lucky, "meme": meme, "gacha": gacha, "bag": bag,
-          "reward": reward, "cat": cat}.get(action)
+          "reward": reward, "cat": cat, "quiz": quiz, "answer": answer}.get(action)
     if not fn:
         return f"不支援的 FunHub 指令：{action}", None, None
     return fn(value)
@@ -446,6 +499,14 @@ def register_fun(bot):
     @bot.tree.command(name="gacha_bag", description="扭蛋收藏與抽卡券")
     async def bag_cmd(i: discord.Interaction):
         await send(i, "bag")
+
+    @bot.tree.command(name="quiz", description="每日問答（Open Trivia DB，英文科技題）")
+    async def quiz_cmd(i: discord.Interaction):
+        await send(i, "quiz")
+
+    @bot.tree.command(name="quiz_answer", description="回答今天的問答（每天一次）")
+    async def quiz_answer_cmd(i: discord.Interaction, choice: Literal["A", "B", "C", "D"]):
+        await send(i, "answer", choice)
 
     @bot.tree.command(name="cat", description="隨機貓咪圖片（TheCatAPI）")
     async def cat_cmd(i: discord.Interaction):

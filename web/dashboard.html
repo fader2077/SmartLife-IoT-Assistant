@@ -6,8 +6,6 @@
 <title>SmartLife 控制台</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&family=Noto+Sans+TC:wght@400;500&display=swap">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   /* Design: Dieter Rams / Braun equipment panel. One signal colour (orange)
      only on functional elements: power dot, primary action, alerts. */
@@ -99,7 +97,8 @@
   .tag { font: 400 12px var(--mono); color: var(--gray); flex: none; }
   #events { max-height: 340px; overflow: auto; }
   #events li { white-space: pre-wrap; }
-  #map { height: 340px; border-radius: 3px; border: 1px solid var(--hair); }
+  #funimg { max-width: 100%; max-height: 260px; display: block; margin-top: 8px; border-radius: 3px; }
+  .grp { font-size: 12px; margin-top: 10px; }
   a { color: var(--ink); text-underline-offset: 3px; }
 
   #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
@@ -112,7 +111,7 @@
 <header>
   <span class="power" title="系統運作中"></span>
   <h1>SmartLife 控制台</h1>
-  <span class="sub">所有操作經 Bot 控制器 → IoTtalk 執行</span>
+  <span class="sub">SmartLife Desktop｜所有操作經 Bot 控制器 → IoTtalk 執行</span>
   <span class="clock num" id="clock"></span>
 </header>
 <div id="alerts" role="alert"></div>
@@ -177,10 +176,10 @@
   </section>
 
   <section class="mod">
-    <h2><span class="idx">06</span>文字指令<span class="note">同語音：規則 → AI</span></h2>
+    <h2><span class="idx">06</span>文字指令<span class="note">規則優先，AI 選配</span></h2>
     <div class="row" style="margin-top:0"><input id="say" placeholder="例如：我想聽點輕鬆的音樂" maxlength="100">
       <button class="primary" onclick="if(say.value){act({intent:'text', text: say.value}); say.value=''}">送出</button></div>
-    <div class="muted" style="margin-top:8px">結果會回到 Discord 並由喇叭播報</div>
+    <div class="muted" style="margin-top:8px">結果回到 Discord 與下方事件紀錄</div>
   </section>
 
   <section class="mod">
@@ -235,6 +234,8 @@
       <button onclick="act({intent:'pc', action:'health'})">系統體檢</button>
       <button onclick="act({intent:'pc', action:'screen_off'})">關螢幕</button>
       <button onclick="act({intent:'pc', action:'lock'})">鎖定電腦</button>
+      <button onclick="act({intent:'pc', action:'net'})">網路</button>
+      <button onclick="act({intent:'pc', action:'startup'})">開機啟動</button>
     </div>
   </section>
 
@@ -243,14 +244,74 @@
     <ul class="plain" id="seen"></ul>
   </section>
 
-  <section class="mod wide">
-    <h2><span class="idx">10</span>GPS 手機定位<span class="note">經 IoTtalk</span></h2>
-    <div id="map"></div>
-    <div class="row muted" id="loc"></div>
+  <section class="mod">
+    <h2><span class="idx">10</span>桌面控制<span class="note">Desktop Controller</span></h2>
+    <div class="muted grp">背景播放（Spotify）</div>
+    <div id="media" class="bubble">--</div>
+    <div class="row">
+      <button onclick="act({intent:'pc', action:'media', value:'previous:spotify'})" aria-label="上一首">⏮</button>
+      <button onclick="act({intent:'pc', action:'media', value:'toggle:spotify'})" aria-label="播放或暫停">⏯</button>
+      <button onclick="act({intent:'pc', action:'media', value:'next:spotify'})" aria-label="下一首">⏭</button>
+      <button onclick="act({intent:'pc', action:'media', value:'status:spotify'})">正在播放</button>
+      <button onclick="act({intent:'pc', action:'open', value:'spotify'})">開啟 Spotify</button>
+    </div>
+    <div class="muted grp">系統音量</div>
+    <div class="row" style="margin-top:4px"><input id="svol" type="range" min="0" max="100" value="50" aria-label="系統音量">
+      <button onclick="act({intent:'pc', action:'volume', value: svol.value})">設定</button>
+      <button onclick="act({intent:'pc', action:'volume', value:'mute'})">靜音</button>
+      <button onclick="act({intent:'pc', action:'volume', value:'unmute'})">取消靜音</button></div>
+    <div class="muted grp">專注與分心</div>
+    <div class="row" style="margin-top:4px">
+      <button class="primary" onclick="act({intent:'pc', action:'focus', value:'on'})">專注模式（縮小聊天視窗）</button>
+      <button onclick="act({intent:'pc', action:'focus', value:'off'})">還原視窗</button>
+      <button onclick="act({intent:'pc', action:'limit'})">分心上限</button></div>
+    <div class="muted grp">開啟程式（允許清單）</div>
+    <div class="row" style="margin-top:4px">
+      <select id="app" aria-label="程式"><option>notepad</option><option>calculator</option><option>explorer</option><option>vscode</option><option>edge</option><option>taskmgr</option></select>
+      <button onclick="act({intent:'pc', action:'open', value: app.value})">開啟</button></div>
+    <div class="muted grp">清理（只預覽；真的刪除請在 Discord 加 confirm）</div>
+    <div class="row" style="margin-top:4px">
+      <button onclick="act({intent:'pc', action:'clean', value:'pip'})">pip 快取</button>
+      <button onclick="act({intent:'pc', action:'clean', value:'temp'})">Temp</button>
+      <button onclick="act({intent:'pc', action:'clean', value:'recycle'})">資源回收筒</button>
+      <button onclick="act({intent:'pc', action:'downloads', value:''})">下載資料夾重複檔</button></div>
+    <div class="muted grp">資料夾（只讀）</div>
+    <div class="row" style="margin-top:4px"><input id="cdpath" placeholder="例如 Downloads 或 .." maxlength="200">
+      <button onclick="act({intent:'pc', action:'cd', value: cdpath.value || '~'})">切換</button>
+      <button onclick="act({intent:'pc', action:'ls', value: cdpath.value || '.'})">列出</button></div>
+  </section>
+
+  <section class="mod">
+    <h2><span class="idx">11</span>FunHub<span class="note">娛樂，不代表真實預測</span></h2>
+    <div id="funtext" class="bubble">--</div>
+    <img id="funimg" alt="FunHub 最新圖片" hidden>
+    <div class="row">
+      <button onclick="act({intent:'fun', action:'tarot', value:'daily:bulb'})">每日塔羅</button>
+      <button onclick="act({intent:'fun', action:'tarot', value:'three'})">三張牌</button>
+      <button onclick="act({intent:'fun', action:'lucky', value:'bulb'})">幸運色 → Bulb</button>
+      <button onclick="act({intent:'fun', action:'cat', value:''})">貓咪</button></div>
+    <div class="row">
+      <select id="sign" aria-label="星座"><option>牡羊</option><option>金牛</option><option>雙子</option><option>巨蟹</option><option>獅子</option><option>處女</option><option>天秤</option><option>天蠍</option><option>射手</option><option>摩羯</option><option>水瓶</option><option>雙魚</option></select>
+      <button onclick="act({intent:'fun', action:'horoscope', value: sign.value})">星座運勢</button></div>
+    <div class="row"><input id="mtop" placeholder="梗圖上排" maxlength="40"><input id="mbot" placeholder="梗圖下排" maxlength="40">
+      <button onclick="act({intent:'fun', action:'meme', value: (mtop.value + '|' + mbot.value)})">產生梗圖</button></div>
+    <div class="row">
+      <button class="primary" onclick="act({intent:'fun', action:'gacha', value:'1'})">單抽</button>
+      <button onclick="act({intent:'fun', action:'gacha', value:'10'})">十連</button>
+      <button onclick="act({intent:'fun', action:'bag', value:''})">收藏</button>
+      <span id="tickets" class="tag"></span></div>
+    <div class="muted grp">每日問答（Open Trivia DB，英文題目）</div>
+    <div id="quiz" class="bubble">--</div>
+    <div class="row" style="margin-top:4px">
+      <button onclick="act({intent:'fun', action:'quiz', value:''})">今日題目</button>
+      <button onclick="act({intent:'fun', action:'answer', value:'A'})">A</button>
+      <button onclick="act({intent:'fun', action:'answer', value:'B'})">B</button>
+      <button onclick="act({intent:'fun', action:'answer', value:'C'})">C</button>
+      <button onclick="act({intent:'fun', action:'answer', value:'D'})">D</button></div>
   </section>
 
   <section class="mod wide">
-    <h2><span class="idx">11</span>系統事件紀錄</h2>
+    <h2><span class="idx">12</span>系統事件紀錄</h2>
     <ul class="plain" id="events"></ul>
   </section>
 </main>
@@ -275,6 +336,7 @@ async function act(intent) {
     toast(r.ok ? '已送出，等待 IoTtalk 裝置回應…' : '命令被拒絕');
   } catch (e) { toast('Dashboard 連線中斷'); }
 }
+const kb = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB/s' : Math.round(b / 1024) + ' KB/s';
 const ago = s => s == null ? '無資料' : s < 60 ? `${s} 秒前` : s < 3600 ? `${Math.round(s/60)} 分前` : `${Math.round(s/3600)} 小時前`;
 const fmt = s => `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
 let map, line, marker;
@@ -336,7 +398,8 @@ async function refresh() {
     $('tstats').textContent = td ? `專注 ${td.focus_min} 分｜分心 ${td.distract_min} 分｜離開 ${td.away} 次` : '';
     $('ttip').textContent = td ? td.tip : '';
     const p = s.pc;
-    $('pcstat').textContent = p ? `${p.locked ? '已鎖定' : p.idle >= 300 ? '閒置' : '使用中'}｜${(p.app || '無').replace(/\.exe$/i, '')}｜CPU ${Math.round(p.cpu)}%｜記憶體 ${Math.round(p.mem)}%` + (p.battery == null ? '' : `｜電池 ${p.battery}%${p.plugged ? '（充電）' : ''}`) : 'PCAgent 未回報（檢查 DA 與 IoTtalk 綁定）';
+    $('pcstat').textContent = p ? `${p.locked ? '已鎖定' : p.idle >= 300 ? '閒置' : '使用中'}｜${(p.app || '無').replace(/\.exe$/i, '')}｜CPU ${Math.round(p.cpu)}%｜記憶體 ${Math.round(p.mem)}%` +
+      (p.net_down == null ? '' : `｜網路 ↓${kb(p.net_down)} ↑${kb(p.net_up)}`) + (p.battery == null ? '' : `｜電池 ${p.battery}%${p.plugged ? '（充電）' : ''}`) : 'PCAgent 未回報（檢查 DA 與 IoTtalk 綁定）';
     $('pcuse').textContent = s.pc_usage || '';
     // 7-day usage: one series (magnitude), thin bars, value on hover + max label
     const wk = s.pc_week || [];
@@ -360,17 +423,17 @@ async function refresh() {
       `<li>${esc(n.replace(/\.exe$/i, ''))}<span class="tag" style="margin-left:auto">${mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb + ' MB'}・${(sec / 3600).toFixed(1)} 小時沒用</span>
        <button onclick="if(confirm('關閉 ${esc(n)}？程式會先詢問是否存檔')) act({intent:'pc', action:'close', value:'${esc(n)}'})">關閉</button></li>`).join('')
       : '<li class="muted">目前沒有</li>';
-    const names = {pc:'PCAgent', timer:'SmartTimer', music:'MusicPlayer', pose:'PoseMonitor', voice:'VoiceAssistant', gps:'Phone GPS / TripLogger', m2:'M2 / WeatherReceiver'};
+    const names = {pc:'PCAgent', timer:'SmartTimer', music:'MusicPlayer', fun:'FunHub', pose:'PoseMonitor（選配）', m2:'M2 / WeatherReceiver'};
+    $('media').textContent = s.media || '尚無回報（按「正在播放」）';
+    $('funtext').textContent = s.fun ? s.fun.text : '尚無結果';
+    if (s.fun && s.fun.image) { $('funimg').src = '/fun_out/' + s.fun.image; $('funimg').hidden = false; }
+    $('tickets').textContent = s.gacha ? `券 ${s.gacha.tickets} 張｜保底剩 ${s.gacha.pity} 抽` : '';
+    $('quiz').textContent = s.quiz || '按「今日題目」';
     $('seen').innerHTML = Object.entries(names).map(([k, n]) => {
       const a = s.last_seen[k], cls = a == null ? 'bad' : a < 120 ? 'ok' : a < 3600 ? 'warn' : 'bad';
       return `<li><span class="dot ${cls}"></span>${n}<span class="tag" style="margin-left:auto">${ago(a)}</span></li>`; }).join('');
     $('events').innerHTML = s.events.map(e =>
       `<li><span class="tag">${new Date(e.time*1000).toLocaleTimeString('zh-TW', {hour12:false})} ${e.source}</span><span>${esc(e.text)}</span></li>`).join('');
-    drawMap(s.trip, s.location);
-    $('loc').innerHTML = s.location
-      ? `最後定位：${ago(Math.round(s.now - s.location.ts))}　<a href="https://www.google.com/maps/search/?api=1&query=${s.location.lat},${s.location.lng}" target="_blank" rel="noopener">在 Google Maps 開啟</a>` +
-        (s.route ? `　<a href="${s.route}" target="_blank" rel="noopener">最新行程路線</a>` : '')
-      : '尚未收到手機定位';
   } catch (e) { $('clock').textContent = 'Dashboard 連線中斷'; }
 }
 // M2 24 h history: small multiples, one series each (title names it)

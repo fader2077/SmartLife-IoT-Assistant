@@ -69,6 +69,7 @@ def validate(intent):
             return {"intent": k, "action": intent["action"]}
         fun = {"tarot": r"(daily|three)(:bulb)?", "horoscope": r"|\w{2,4}",
                "lucky": r"bulb|nobulb", "gacha": r"1|10", "bag": r"", "cat": r"",
+               "quiz": r"", "answer": r"[ABCD]",
                "meme": r"(cpu|study|bug|paper)|[^|]{0,40}\|[^|]{0,40}"}
         if k == "fun" and intent.get("action") in fun and re.fullmatch(
                 fun[intent["action"]], str(intent.get("value", ""))):

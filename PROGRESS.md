@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 12:26
+最後更新：2026-11-26 12:41
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -31,11 +31,21 @@
 - [x] 2. MusicPlayer：本機播放（11-23 PASS）、系統音量 `/pc_volume`、Spotify 背景控制 `/pc_media`（12:08）。
 - [x] 3. PC Monitor：CPU／RAM／磁碟／程序（11-25）、網路速度與連線最多的程式 `/pc_net`（12:08）。
 - [x] 4. Desktop Automation：通知、允許清單開程式、清理、下載整理、`/pc_ls` `/pc_cd`；讀書開始自動專注模式／結束還原（`PC_FOCUS_AUTO`，預設關，離線測試 PASS，真實情境 NOT_RUN）。
-- [ ] 5. Dashboard：新指令（媒體、音量、專注、清理預覽、網路）加到 Dashboard 按鈕。
+- [x] 5. Dashboard（12:41）：桌面控制卡、FunHub 卡（含最新圖片、抽卡券、每日問答）、網路速度；GPS 地圖卡移除。
 - [x] 6. FunHub（12:26）：新 IoTtalk 裝置＋塔羅、星座官方連結、幸運色→Bulb、梗圖、學習扭蛋、貓咪。下一步：每日問答（Open Trivia DB）、Dashboard 卡片。
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 
-## 2026-11-26 12:26 FunHub：塔羅、星座、幸運色、梗圖、學習扭蛋（最新）
+## 2026-11-26 12:41 Dashboard 第 5 階段＋每日問答＋真實 Spotify（最新）
+
+- 真實 Spotify PASS（使用者正在播放）：`media status` → Billie Eilish - lovely；`media next` → Hidden Citizens - Raise Your Flag；再查狀態一致。路徑 Dashboard → IoTtalk → PCAgent → Windows 媒體工作階段。
+- Dashboard（`web/dashboard.html`、`dashboard.py`）：
+  - 10 桌面控制：Spotify ⏮ ⏯ ⏭／正在播放／開啟 Spotify、系統音量與靜音、專注模式／還原、分心上限、允許清單開程式、清理預覽（pip、Temp、回收筒、下載重複檔；只預覽）、資料夾切換與列出。
+  - 11 FunHub：每日塔羅（Bulb）、三張牌、幸運色、貓咪、星座、梗圖、單抽／十連／收藏（顯示券數與保底）、每日問答 A–D；顯示最新一張 FunHub 圖片（`/fun_out/<檔名>.png`，只服務該資料夾的 png，路徑穿越回 404）。
+  - PC 卡加網路速度、網路與開機啟動按鈕；裝置活動改列 FunHub，移除 GPS／語音；移除 GPS 地圖卡與 Leaflet。
+- FunHub 每日問答：`/quiz`、`/quiz_answer`（Open Trivia DB，免金鑰，英文題目；一天一題、一次作答、累計答對率與連續天數）。
+- 測試：test_funhub（問答快取一整天、只能答一次、計分）、test_dashboard、test_assistant PASS。真實：Dashboard 按鈕「正在播放」「網路」「每日塔羅」實際點擊，3 則都經 IoTtalk 回到事件紀錄 PASS；問答出題與作答經 IoTtalk PASS（測試作答後已重設今天的題目給你玩）。
+
+## 2026-11-26 12:26 FunHub：塔羅、星座、幸運色、梗圖、學習扭蛋
 
 - IoTtalk（Browser MCP 操作 classgui，每步都讀回驗證）：
   - DF `FunResult-I_314833008`（IDF string，df_id 793）、`FunRequest-O_314833008`（ODF string，df_id 794），與 PCAgent 的 DF 同格式（Other、string、1 參數）。

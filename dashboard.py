@@ -9,6 +9,7 @@ Run: py dashboard.py
 """
 
 import json
+from pathlib import Path
 import time
 import logging
 
@@ -53,6 +54,34 @@ def pomodoro():
     return {"k": p["k"], "n": p["n"]} if p else None
 
 
+@app.get("/fun_out/<name>")
+def fun_image(name):
+    # FunHub images only (drawn locally); no other folder is served
+    if not name.endswith(".png") or "/" in name or "\\" in name:
+        abort(404)
+    return send_from_directory(st.BASE / "fun_out", name)
+
+
+def fun_state(db):
+    """Latest FunHub reply delivered through IoTtalk, quiz and gacha state."""
+    import summary
+    r = db.execute("SELECT body FROM timer_events WHERE source = 'fun' AND "
+                   "json_extract(body, '$.text') != '' AND received = 1 "
+                   "ORDER BY rowid DESC LIMIT 1").fetchone()
+    pic = db.execute("SELECT body FROM timer_events WHERE source = 'fun' AND "
+                     "json_extract(body, '$.files') IS NOT NULL AND received = 1 "
+                     "ORDER BY rowid DESC LIMIT 1").fetchone()
+    img = [p for p in json.loads(pic["body"]).get("files") or []
+           if p.endswith(".png")] if pic else []
+    fun = {"text": json.loads(r["body"])["text"],
+           "image": Path(img[0]).name if img else None} if r else None
+    g = json.loads(summary.kv_get("gacha") or "null")
+    q = json.loads(summary.kv_get("quiz") or "null")
+    return {"fun": fun,
+            "gacha": {"tickets": g.get("tickets", 0), "pity": 90 - g.get("p5", 0)} if g else None,
+            "quiz": q.get("shown") if q and q.get("day") == time.strftime("%Y-%m-%d") else None}
+
+
 @app.get("/api/state")
 def state():
     now = time.time()
@@ -94,6 +123,10 @@ def state():
             "SELECT body, created FROM timer_events WHERE source = 'pc' AND "
             "json_extract(body, '$.kind') = 'pc_stats' AND received = 1 "
             "ORDER BY rowid DESC LIMIT 1").fetchone()
+        media = db.execute(
+            "SELECT body FROM timer_events WHERE source = 'pc' AND "
+            "json_extract(body, '$.text') LIKE '🎵%' ORDER BY rowid DESC LIMIT 1").fetchone()
+        funs = fun_state(db)
         recent = db.execute(
             "SELECT body FROM timer_events WHERE created > ? "
             "ORDER BY rowid DESC LIMIT 1", (now - 6,)).fetchone()
@@ -143,6 +176,8 @@ def state():
         # None = no calendar configured; [] = nothing today/tomorrow
         "agenda": json.loads(pc["body"]).get("agenda") if pc else None,
         "pc_usage": pc_mod.usage_today(),
+        "media": json.loads(media["body"])["text"] if media else None,
+        **funs,
         "events": events,
         "last_seen": last_seen,
         "location": fix,

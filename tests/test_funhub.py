@@ -60,4 +60,15 @@ assert v({"intent": "fun", "action": "tarot", "value": "daily:bulb"})
 assert v({"intent": "fun", "action": "meme", "value": "a|b"})
 assert v({"intent": "fun", "action": "reward", "value": ""}) is None   # no free tickets
 assert v({"intent": "fun", "action": "gacha", "value": "100"}) is None
+# daily quiz: one question per day, one answer per day, score kept
+fake = lambda: {"q": "What does CPU stand for?", "category": "Computers",
+                "choices": ["A1", "Central Processing Unit", "C3", "D4"], "answer": "B"}
+q1 = f.quiz(fetch=fake)[0]
+assert "CPU" in q1 and "B. Central Processing Unit" in q1
+assert f.quiz(fetch=lambda: 1 / 0)[0].startswith(q1.split("\n")[0])   # cached all day
+assert "A、B、C 或 D" in f.answer("E")[0]
+assert "答對" in f.answer("b")[0] and "已經答過" in f.answer("A")[0]
+assert "1/1" in f.answer.__globals__["summary"].kv_get("quiz_score").replace('"right": 1, "total": 1', "1/1")
+assert v({"intent": "fun", "action": "answer", "value": "C"})
+assert v({"intent": "fun", "action": "answer", "value": "E"}) is None
 print("test_funhub: PASS")
