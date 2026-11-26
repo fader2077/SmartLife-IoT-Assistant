@@ -115,6 +115,29 @@ def rebind(dry_run=False, client=None):
     return bound, skipped
 
 
+def bind_bulb(name, client=None):
+    """Bind the project's Bulb block to the browser Bulb page called `name`
+    (e.g. '34c6.Bulb'). -> name it was bound to before (or None).
+    Only an exact name match is bound; other students' bulbs are never picked."""
+    c = client or Client()
+    if not c.login(password() or ""):
+        raise RuntimeError("IoTtalk 專案登入失敗")
+    for do_id, feats, d_id, shown in blocks(c.reload()):
+        if sorted(feats) != ["Color-O", "Luminance-O"]:
+            continue
+        hit = [(n, d) for n, _, d in c.candidates(do_id, feats) if n == name]
+        if not hit:
+            raise RuntimeError(f"IoTtalk 上找不到 {name}（Bulb 網頁還沒註冊？）")
+        if d_id == hit[0][1]:
+            return name                               # already this one
+        if d_id is not None:
+            c.unbind(do_id, shown, d_id)
+        c.bind(do_id, *hit[0])
+        c.restart()
+        return shown if d_id is not None else None
+    raise RuntimeError("專案裡沒有 Bulb 方塊（Color-O、Luminance-O）")
+
+
 def text(bound, skipped):
     names = sorted(set(bound))
     skipped = sorted(set(skipped))
@@ -134,5 +157,8 @@ if __name__ == "__main__":
         load_dotenv(Path(__file__).resolve().parent / ".env")
     except ImportError:
         pass
+    if "--bulb" in sys.argv:                      # py iottalk_rebind.py --bulb 34c6.Bulb
+        print("previous:", bind_bulb(sys.argv[sys.argv.index("--bulb") + 1]))
+        sys.exit()
     b, sk = rebind(dry_run="--dry-run" in sys.argv)
     print(("（試跑，未實際綁定）" if "--dry-run" in sys.argv else "") + text(b, sk))

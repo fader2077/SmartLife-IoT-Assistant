@@ -321,3 +321,13 @@
 
 - Per-tab full-viewport grids, #/tab routing, motion effects (reduced-motion aware); desktop pet subtitle() + typewriter rounded bubble.
 
+
+## 2026-11-26 — modular dashboard, proportional sizing, full demo video
+
+- Dashboard split into ES modules: `web/static/js/` (`core`, `tabs`, `pet`, `fx`, `main`, `cards/<tab>.js`, one `render(s)` per tab) and `web/static/css/` (`tokens`, `base`, `layout`, `components`, `motion`). The old `dashboard.js` / `dashboard.css` (overrides appended on top of each other) were removed.
+- Proportional sizing: everything in rem, root size `clamp(13px, .55vw + 4.5px, 22px)`; grids use fractions. Checked at 1280, 1920, 2560 and 390 wide.
+- Motion: boot sequence, background grid with data packets (burst on a sent command or a new IoTtalk event), numbers count to the new value, typewriter bubbles, CPU/RAM conic gauges, timer drain bar, chart lines draw in, bars grow, ripple, cursor light, tab slide direction. All off with reduced motion.
+- Fixes: cards shrank SVG charts to 10 px (flex children now never shrink); tile sheen stuck after its animation; pet bubble text could run 12 px past the bubble; watch list crashed after prices went empty and came back; emoji could be cut in half in subtitles.
+- `iottalk_rebind.bind_bulb(name)` / `py iottalk_rebind.py --bulb NAME`: binds the Bulb block to one exact Bulb page name (other students' bulbs never picked).
+- Installed the official `frontend-design` skill (anthropics/skills) in `.claude/skills/`.
+- `tools/record_demo.py`: opens its own IoTtalk Bulb page and binds it for the recording (restores the previous binding after), captures the desktop pet, and covers every Dashboard feature. Deletes only in `pc_test/`, window actions only on two test windows it opens.

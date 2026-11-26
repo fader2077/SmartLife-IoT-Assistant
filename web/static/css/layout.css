@@ -1,0 +1,58 @@
+/* Page frame: header + tabs fixed, the active tab fills the rest of the
+   screen. Columns are fractions of the width, rows share the height; long
+   content scrolls inside its card. */
+body { display: flex; flex-direction: column; min-height: 100vh; }
+#bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+
+header { flex: none; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+         padding: .9rem var(--pad); background: var(--panel); border-bottom: 1px solid var(--hair);
+         position: relative; }
+.power { width: .65rem; height: .65rem; border-radius: 50%; background: var(--signal); }
+.power.off { background: var(--hair); }
+header h1 { margin: 0; font-size: 1.15rem; font-weight: 500; letter-spacing: .02em; }
+header .sub { color: var(--gray); font-size: .87rem; }
+header .clock { margin-left: auto; color: var(--gray); font-size: .87rem; }
+
+nav[role=tablist] { flex: none; position: relative; display: flex; padding: 0 var(--pad);
+                    background: var(--panel); border-bottom: 1px solid var(--hair); overflow-x: auto; }
+nav[role=tablist] button { border: 0; border-radius: 0; padding: .8rem 1.1rem; min-height: 2.9rem;
+                           color: var(--gray); white-space: nowrap; background: transparent; }
+nav[role=tablist] button[aria-selected=true] { color: var(--ink); }
+nav[role=tablist] button:hover { color: var(--ink); }
+nav[role=tablist] .count { font: 400 .73rem var(--mono); margin-left: .4rem; color: var(--gray); }
+nav .ink { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--signal); }
+
+#alerts, #offline { flex: none; display: none; padding: .6rem var(--pad); font-size: .93rem; }
+#alerts { background: var(--signal); color: var(--on-signal); }
+#offline { background: var(--ink); color: var(--panel); }
+#alerts.on, #offline.on { display: block; }
+#alerts b { font-weight: 500; margin-right: .5rem; }
+
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+main [role=tabpanel] { flex: 1; display: grid; gap: 1px; margin: var(--gap);
+       background: color-mix(in srgb, var(--hair) 80%, transparent); border: 1px solid var(--hair);
+       grid-template-columns: repeat(2, 1fr); grid-auto-rows: auto; }
+.mod { background: color-mix(in srgb, var(--panel) 90%, transparent);
+       padding: 1.3rem var(--pad) var(--pad); min-width: 0;
+       display: flex; flex-direction: column; }
+.mod > * { flex-shrink: 0; }          /* card scrolls; children never squash */
+.wide { grid-column: 1 / -1; }
+
+/* desktop: each tab is an exact grid that fills the screen */
+@media (min-width: 1200px) {
+  body { height: 100vh; overflow: hidden; }
+  main [role=tabpanel] { min-height: 0; }
+  .mod { min-height: 0; overflow: auto; }
+  #overview { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: auto 1fr; }
+  #life     { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  #pc       { grid-template-columns: 1.1fr 1fr 1.1fr .9fr; grid-template-rows: 1fr; }
+  #fun      { grid-template-columns: 1.3fr 1fr 1fr; grid-template-rows: 1fr; }
+  #market   { grid-template-columns: .9fr 1.2fr 1.6fr; grid-template-rows: 1fr; }
+  #market > .wide { grid-column: auto; }
+  #logs     { grid-template-columns: 2fr 2fr 1fr; grid-template-rows: 1fr; }
+  #funimg, #mimg, #lifeimg { max-height: none; }
+}
+@media (max-width: 699px) {
+  main [role=tabpanel] { grid-template-columns: 1fr; margin: .5rem 0; }
+  :root { --pad: 1rem; }
+}

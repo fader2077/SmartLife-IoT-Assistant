@@ -254,12 +254,13 @@ class Pet:
         if text:
             self.typed = min(len(text), self.typed + TYPE_STEP)
             shown = text[:self.typed]
-            full = c.create_text(0, 0, text=text, anchor="nw", width=W - 44,
+            x1 = min(W - 4, self.head_x + 40)
+            wrap = x1 - 4 - 24                        # widest text that fits inside the bubble
+            full = c.create_text(0, 0, text=text, anchor="nw", width=wrap,
                                  font=BUBBLE_FONT, tags="bubble")
             fx0, fy0, fx1, fy1 = c.bbox(full)        # size of the finished line
             c.delete(full)
             bw, bh = fx1 - fx0 + 24, fy1 - fy0 + 16
-            x1 = min(W - 4, self.head_x + 40)
             x0 = max(4, x1 - bw)
             y1 = BUBBLE_H - 12                        # bottom just above the head
             y0 = max(2, y1 - bh)
@@ -269,7 +270,7 @@ class Pet:
             c.create_polygon(hx - 8, y1 - 1, hx + 8, y1 - 1, hx, y1 + 10,
                              fill=PANEL, outline=edge, width=2, tags="bubble")
             c.create_line(hx - 7, y1 - 1, hx + 7, y1 - 1, fill=PANEL, width=3, tags="bubble")
-            c.create_text(x0 + 12, y0 + 8, text=shown, anchor="nw", width=W - 44,
+            c.create_text(x0 + 12, y0 + 8, text=shown, anchor="nw", width=wrap,
                           font=BUBBLE_FONT, fill=INK, tags="bubble")
             c.tag_bind("bubble", "<Button-1>", lambda e: self.say("", 0))
         else:

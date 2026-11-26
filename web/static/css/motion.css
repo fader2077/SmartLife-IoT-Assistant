@@ -1,0 +1,87 @@
+/* Motion. One orchestrated moment (boot: the console powers on), plus motion
+   that answers something: a tab change, a sent command, new data, a new
+   IoTtalk event. Everything stops with prefers-reduced-motion. */
+@keyframes enter { from { opacity: 0; transform: translate(calc(var(--from, 0) * 2.5rem), .9rem) scale(.985); } }
+@keyframes boot { 0% { opacity: 0; filter: brightness(1.6) saturate(0); transform: scaleY(.04); }
+                  45% { opacity: 1; transform: scaleY(1.02); } 100% { opacity: 1; filter: none; transform: none; } }
+@keyframes scan { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(233, 106, 38, .55); } 50% { box-shadow: 0 0 0 .45rem rgba(233, 106, 38, 0); } }
+@keyframes flash { from { box-shadow: inset 0 0 0 999px var(--signal-a); } to { box-shadow: inset 0 0 0 999px transparent; } }
+@keyframes up { from { color: var(--up); text-shadow: 0 0 .6rem var(--up); } }
+@keyframes down { from { color: var(--down); text-shadow: 0 0 .6rem var(--down); } }
+@keyframes slidein { from { opacity: 0; transform: translateX(-.8rem); background: var(--signal-a); } }
+@keyframes travel { from { left: 0; opacity: 0; } 15%, 85% { opacity: 1; } to { left: calc(100% - .5rem); opacity: 0; } }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 1.1rem .1rem var(--glow, transparent); } 50% { box-shadow: 0 0 2.2rem .5rem var(--glow, transparent); } }
+@keyframes bob { 0%, 100% { translate: 0 0; } 30% { translate: 0 -.9rem; } 60% { translate: 0 0; } 75% { translate: 0 -.3rem; } }
+@keyframes sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes ripple { from { transform: translate(-50%, -50%) scale(0); opacity: .45; } to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes widen { from { width: 0; } }
+@keyframes reveal { from { opacity: 0; transform: scale(.96); filter: blur(6px); } }
+@keyframes tick { 50% { opacity: .55; } }
+
+/* boot: header rule scans across, cards power on like a CRT, staggered */
+body.boot header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+  background: var(--signal); transform-origin: left; animation: scan .7s var(--ease) both; }
+body.boot [role=tabpanel] > .mod { animation: boot .7s var(--ease) both; }
+body.boot [role=tabpanel] > .mod:nth-child(2) { animation-delay: .12s; }
+body.boot [role=tabpanel] > .mod:nth-child(3) { animation-delay: .24s; }
+body.boot [role=tabpanel] > .mod:nth-child(4) { animation-delay: .36s; }
+body.boot [role=tabpanel] > .mod:nth-child(5) { animation-delay: .48s; }
+body.boot [role=tabpanel] > .mod:nth-child(6) { animation-delay: .6s; }
+
+/* tab change: cards come in from the side of the chosen tab */
+body:not(.boot) [role=tabpanel].enter > .mod { animation: enter .45s var(--ease) both; }
+[role=tabpanel].enter > .mod:nth-child(2) { animation-delay: .05s; }
+[role=tabpanel].enter > .mod:nth-child(3) { animation-delay: .1s; }
+[role=tabpanel].enter > .mod:nth-child(4) { animation-delay: .15s; }
+[role=tabpanel].enter > .mod:nth-child(5) { animation-delay: .2s; }
+[role=tabpanel].enter > .mod:nth-child(6) { animation-delay: .25s; }
+nav .ink { transition: transform .35s var(--ease), width .35s var(--ease); }
+
+/* cursor light on cards */
+.mod { background-image: radial-gradient(circle 14rem at var(--mx, -50rem) var(--my, -50rem), var(--signal-a), transparent 70%);
+       transition: box-shadow .2s; }
+.mod:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+
+/* data changes */
+.power { animation: breathe 2.4s ease-in-out infinite; }
+.flash { animation: flash .9s ease-out; }
+.up { animation: up 1.6s ease-out; }
+.down { animation: down 1.6s ease-out; }
+li.new { animation: slidein .6s var(--ease); }
+.tile.flash::after { content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(100%);
+  background: linear-gradient(90deg, transparent, var(--signal-a), transparent); animation: sheen .8s ease-out; }
+.reveal { animation: reveal .6s var(--ease); }
+.bulb { --glow: transparent; animation: glow 2.6s ease-in-out infinite; transition: background .4s; }
+.pet.bounce { animation: bob .7s var(--ease); }
+.draw { stroke-dasharray: 1; animation: draw 1.4s var(--ease) both; }
+.grow { transform-box: fill-box; transform-origin: bottom; animation: grow .6s var(--ease) both; }
+.bar .fill { animation: widen .8s var(--ease) both; }
+.gauge { transition: --v .6s; }
+.gauge.hot { animation: breathe 1.2s ease-in-out infinite; }
+.drain span { transition: transform 1.9s linear; }
+.running #timer { animation: tick 2s steps(1) infinite; }
+
+/* IoTtalk flow: packets run along the arrows while an event is fresh */
+.flow .arrow::before { content: ""; position: absolute; top: -.2rem; width: .5rem; height: .5rem; border-radius: 50%;
+  background: var(--signal); box-shadow: 0 0 .5rem var(--signal); opacity: 0; }
+.flow.live .arrow::before { animation: travel 1s linear infinite; }
+.flow.back .arrow::before { animation-direction: reverse; }
+.flow.live .box { border-color: var(--signal); transition: border-color .3s; }
+
+/* controls */
+button { transition: background .1s, border-color .1s, transform .08s; }
+button:active { transform: scale(.96); }
+.swatch:hover { transform: scale(1.15); }
+.ripple { position: absolute; width: 16rem; height: 16rem; border-radius: 50%; pointer-events: none;
+  background: currentColor; animation: ripple .6s ease-out forwards; }
+#toast { transition: opacity .18s, transform .18s var(--ease); }
+
+@property --v { syntax: "<number>"; inherits: true; initial-value: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  #bg { display: none; }
+}

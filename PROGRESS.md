@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-26 15:45
+最後更新：2026-11-26 18:40
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -36,7 +36,22 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-26 15:45 Dashboard 吃滿螢幕＋動態效果、桌寵字幕（最新）
+## 2026-11-26 18:40 Dashboard 模組化、依螢幕比例縮放、全功能錄影（最新）
+
+- 模組化：`web/static/js/`（core、tabs、pet、fx、main，每個分頁一個 `cards/*.js`，各自 `render(s)`）與 `web/static/css/`（tokens、base、layout、components、motion）。舊的 dashboard.js／dashboard.css 已刪除。新增分頁：寫一個 `cards/名稱.js`，在 main.js 的 CARDS 加一行。
+- 比例：全部用 rem，根字級隨螢幕寬度（1280 → 13px、1920 → 15px、2560 → 18.6px，上限 22px）；欄寬用 fr 比例。QA：1280、1920、2560、390 寬，6 個分頁 console 0 錯誤、無水平捲動、桌面寬度剛好填滿。
+- 動態：開機序列、背景格線資料封包（送出命令或新 IoTtalk 事件時爆發）、數字滾動到新值、泡泡打字機、CPU／記憶體環形儀表、計時剩餘條、走勢線描繪、長條長出、按鈕漣漪、游標光、分頁依方向滑入。系統「減少動態」時全部停止。
+- 修正：SVG 圖表被卡片壓成 10px；數值掃光動畫結束後殘留；桌寵泡泡文字超出框 12px；行情清單價格清空再回來會當掉；字幕截斷切壞 emoji。
+- 桌寵已重啟（watchdog 自動重開，確認只有一隻），字幕實測正常（「✨ 獅子座 今日運勢」「C: 已用 87%，剩 120.4 GB」）。
+- 技能：依 codelove 文章，安裝官方 `frontend-design`（anthropics/skills）到 `.claude/skills/`。文章的 `npx @talisikai/claude-skills` 是第三方套件，未安裝。
+- `iottalk_rebind.py --bulb 名稱`：把 Bulb 方塊綁到指定 Bulb 網頁（只接受完全相同名稱）。實測：Dashboard 變藍、變白，無頭 Bulb 網頁跟著變色，之後還原綁定 9163.Bulb。
+- 錄影 `docs/SmartLife_Desktop_Demo.mp4`（8 分 29 秒，1920×900）：左 Dashboard 全功能；右上是錄影程式自己開的真實 IoTtalk Bulb 網頁（錄影時綁定，錄完還原 9163.Bulb）＋助理卡（與桌寵同一角色與字幕）；右下 Discord 訊息紀錄。刪除只在 pc_test（先放 2 組 ≥1 MB 測試複本：找到 2 個重複檔、移到回收筒、清空釋放 6 MB），視窗只動兩個測試視窗，Spotify 與系統音量只讀，Demo 待辦最後刪除。
+- 錄影過程的問題：前 3 次結尾跑了真的「睡前模式」，它會 30 秒後關螢幕（18:23、18:34、18:45 各一次）；已改成只預覽。桌寵改用 Dashboard 助理卡入鏡：直接擷取桌面時，透明的桌寵背後會露出使用者正在用的視窗。
+- 測試：離線 21/21 PASS；JS 模組語法檢查通過。
+- 需要本人示範（影片未含）：Discord 指令畫面、鎖定電腦、關螢幕、關閉程式（confirm）、Spotify 換歌與調音量、睡前模式（會關螢幕）、Webcam 姿態、真的清理 C 槽。
+- 注意：Chrome 目前沒開，9163.Bulb 網頁不在線。要看實體燈泡：開 https://class.iottalk.tw/da/Bulb/ ，記下標題的名稱，執行 `py iottalk_rebind.py --bulb 那個名稱`。
+
+## 2026-11-26 15:45 Dashboard 吃滿螢幕＋動態效果、桌寵字幕
 
 - 吃滿螢幕：桌面寬度（≥1200px）每個分頁固定網格，剛好填滿導覽列以下的整個視窗，長內容在卡片內捲動；700–1199px 兩欄、手機一欄。修正：body 改 flex 後導覽列被壓成 1px（overflow 元素 flex shrink），內容蓋住分頁按鈕；#overview 錨點讓瀏覽器自動捲動 → 改用 #/overview 路由。
 - 動態效果（系統「減少動態」時全部關閉）：分頁切換卡片依序浮現、底線滑動、數值變動閃爍與掃光、價格漲綠跌紅、Bulb 依顏色發光呼吸、電源燈呼吸、有新事件時 IoTtalk 資料流箭頭跑光點、桌寵跳一下、新紀錄滑入、按鈕按壓縮放、提示訊息滑入。

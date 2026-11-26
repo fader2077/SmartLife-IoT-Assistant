@@ -1,0 +1,23 @@
+/* SmartLife Desktop Dashboard — design tokens.
+   Concept: a Braun / Dieter Rams equipment faceplate. Quiet warm-gray panels,
+   hairline dividers, monospace readouts, one signal colour (orange) only on
+   functional things: power, primary keys, alerts, active tab, live data.
+
+   Everything is sized in rem, and the root size follows the screen width,
+   so the whole console scales with the monitor (13 px on a laptop, ~15 px
+   at 1920, ~19 px at 2560, capped at 22 px). */
+:root {
+  font-size: clamp(13px, calc(.55vw + 4.5px), 22px);
+  --ground: #e4e1dc; --panel: #f5f4f0; --ink: #191919; --gray: #5c5c5c;
+  --hair: #c9c6c0; --signal: #e96a26; --ok: #3f7d55; --on-signal: #fff;
+  --up: #1f9d55; --down: #d64545;
+  --signal-a: rgba(233, 106, 38, .22);
+  --sans: "IBM Plex Sans", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --gap: .8rem; --pad: 1.4rem; --r: .2rem;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ground: #161615; --panel: #20201e; --ink: #ecebe6; --gray: #9b9a94;
+          --hair: #3a3936; --ok: #6fbf8b; }
+}

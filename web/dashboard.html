@@ -7,7 +7,11 @@
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&family=Noto+Sans+TC:wght@400;500&display=swap">
-<link rel="stylesheet" href="/static/dashboard.css">
+<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="/static/css/base.css">
+<link rel="stylesheet" href="/static/css/layout.css">
+<link rel="stylesheet" href="/static/css/components.css">
+<link rel="stylesheet" href="/static/css/motion.css">
 </head>
 <body>
 <header>
@@ -23,6 +27,7 @@
   <button role="tab" id="tab-fun" aria-controls="fun" aria-selected="false" tabindex="-1">娛樂</button>
   <button role="tab" id="tab-market" aria-controls="market" aria-selected="false" tabindex="-1">行情</button>
   <button role="tab" id="tab-logs" aria-controls="logs" aria-selected="false" tabindex="-1">紀錄<span class="count" id="logcount"></span></button>
+  <span class="ink" aria-hidden="true"></span>
 </nav>
 <div id="offline" role="alert">Dashboard 連線中斷，資料可能不是最新（每 2 秒自動重試）</div>
 <div id="alerts" role="alert"></div>
@@ -49,7 +54,7 @@
       <div class="box">IoTtalk Join<br><code>TimerCommand-I</code></div><span class="arrow">→</span>
       <div class="box">裝置 ODF</div>
     </div>
-    <div class="flow back" style="margin-top:8px">
+    <div class="flow back" style="margin-top:0.53rem">
       <div class="box">Discord／通知</div><span class="arrow">←</span>
       <div class="box">IoTtalk Join<br><code>TimerNotify-O</code></div><span class="arrow">←</span>
       <div class="box">裝置 IDF</div>
@@ -81,13 +86,14 @@
   <section class="mod">
     <h2><span class="idx">11</span>M2 氣象站<span class="note">遠端量測，非本房間</span></h2>
     <div><span class="read" id="temp">--</span><span class="unit">°C</span></div>
-    <div id="wx" class="muted" style="margin-top:12px"></div>
-    <div id="wxh" style="margin-top:12px"></div>
-    <div id="wxtip" class="tag" style="min-height:1.4em;margin-top:4px"></div>
+    <div id="wx" class="muted" style="margin-top:0.8rem"></div>
+    <div id="wxh" style="margin-top:0.8rem"></div>
+    <div id="wxtip" class="tag" style="min-height:1.4em;margin-top:0.27rem"></div>
   </section>
   <section class="mod">
     <h2><span class="idx">12</span>專注計時器 SmartTimer</h2>
     <div class="read" id="timer">--</div>
+    <div class="drain" aria-hidden="true"><span></span></div>
     <div class="row">
       <input id="min" type="number" min="1" max="180" value="25" aria-label="分鐘">
       <button class="primary" onclick="act({intent:'timer', action:'study', minutes: min.value})">讀書模式</button>
@@ -104,7 +110,7 @@
     <div class="row" id="scenes"></div>
     <div class="row"><label class="muted"><input type="checkbox" id="scenedry" style="flex:none;min-height:0"> 只預覽（不執行）</label></div>
     <div class="muted grp">工作區（開啟並排列視窗，不關閉任何東西）</div>
-    <div class="row" style="margin-top:4px">
+    <div class="row" style="margin-top:0.27rem">
       <button onclick="act({intent:'scene', action:'workspace', value:'coding' + (scenedry.checked ? ':dry' : '')})">寫程式</button>
       <button onclick="act({intent:'scene', action:'workspace', value:'research' + (scenedry.checked ? ':dry' : '')})">查資料</button></div>
   </section>
@@ -137,17 +143,21 @@
 <section role="tabpanel" id="pc" aria-labelledby="tab-pc" hidden>
   <section class="mod">
     <h2><span class="idx">20</span>這台電腦 PC Monitor<span class="note">PCAgent 經 IoTtalk 回報</span></h2>
-    <div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px">
-      <span id="tscore" class="tag" style="font-size:20px">今日 --</span>
+    <div style="display:flex;gap:1.07rem;align-items:baseline;flex-wrap:wrap;margin-bottom:0.53rem">
+      <span id="tscore" class="tag" style="font-size:1.33rem">今日 --</span>
       <span id="tstats" class="muted"></span>
     </div>
-    <div id="ttip" class="muted" style="font-size:12px;margin-bottom:8px"></div>
+    <div id="ttip" class="muted" style="font-size:0.8rem;margin-bottom:0.53rem"></div>
+    <div class="gauges">
+      <div class="gauge" id="g_cpu" role="img" aria-label="CPU 使用率"><b class="num">--</b><span>CPU</span></div>
+      <div class="gauge" id="g_mem" role="img" aria-label="記憶體使用率"><b class="num">--</b><span>記憶體</span></div>
+    </div>
     <div id="pcstat" class="bubble loading">載入中…</div>
-    <div id="pcuse" class="muted" style="margin-top:8px"></div>
+    <div id="pcuse" class="muted" style="margin-top:0.53rem"></div>
     <div class="muted grp">很久沒用、可以關閉的程式（依記憶體排序）</div>
     <ul class="plain" id="pcidle"></ul>
     <div class="muted grp">近 7 天電腦使用時數</div>
-    <svg id="pcweek" viewBox="0 0 280 90" style="width:100%;height:90px;display:block"
+    <svg id="pcweek" viewBox="0 0 280 90" class="week"
          role="img" aria-label="近 7 天電腦使用時數長條圖"></svg>
     <div id="pcweektip" class="tag" style="min-height:1.4em"></div>
     <div class="row">
@@ -167,7 +177,7 @@
   <section class="mod">
     <h2><span class="idx">21</span>生活紀錄 LifeAnalytics<span class="note">只存程式名稱</span></h2>
     <div class="muted">今天的電腦時間（分類）</div>
-    <div class="bars" id="lifebars" style="margin-top:8px"><span class="loading">載入中…</span></div>
+    <div class="bars" id="lifebars" style="margin-top:0.53rem"><span class="loading">載入中…</span></div>
     <img id="lifeimg" class="img" alt="近 7 天分類長條圖" hidden>
     <div class="row"><button class="primary" onclick="act({intent:'pc', action:'life'})">近 7 天分類圖</button></div>
   </section>
@@ -183,36 +193,36 @@
       <button onclick="act({intent:'pc', action:'open', value:'spotify'})">開啟 Spotify</button>
     </div>
     <div class="muted grp">系統音量</div>
-    <div class="row" style="margin-top:4px"><input id="svol" type="range" min="0" max="100" value="50" aria-label="系統音量">
+    <div class="row" style="margin-top:0.27rem"><input id="svol" type="range" min="0" max="100" value="50" aria-label="系統音量">
       <button onclick="act({intent:'pc', action:'volume', value: svol.value})">設定</button>
       <button onclick="act({intent:'pc', action:'volume', value:'mute'})">靜音</button>
       <button onclick="act({intent:'pc', action:'volume', value:'unmute'})">取消靜音</button></div>
     <div class="muted grp">專注與分心</div>
-    <div class="row" style="margin-top:4px">
+    <div class="row" style="margin-top:0.27rem">
       <button class="primary" onclick="act({intent:'pc', action:'focus', value:'on'})">縮小聊天視窗</button>
       <button onclick="act({intent:'pc', action:'focus', value:'off'})">還原視窗</button>
       <button onclick="act({intent:'pc', action:'limit'})">分心上限</button></div>
     <div class="muted grp">開啟程式（允許清單）</div>
-    <div class="row" style="margin-top:4px">
+    <div class="row" style="margin-top:0.27rem">
       <select id="app" aria-label="程式"><option>notepad</option><option>calculator</option><option>explorer</option><option>vscode</option><option>terminal</option><option>edge</option><option>taskmgr</option></select>
       <button onclick="act({intent:'pc', action:'open', value: app.value})">開啟</button></div>
     <div class="muted grp">清理（只預覽；真的刪除請在 Discord 加 confirm）</div>
-    <div class="row" style="margin-top:4px">
+    <div class="row" style="margin-top:0.27rem">
       <button onclick="act({intent:'pc', action:'clean', value:'pip'})">pip 快取</button>
       <button onclick="act({intent:'pc', action:'clean', value:'temp'})">Temp</button>
       <button onclick="act({intent:'pc', action:'clean', value:'recycle'})">資源回收筒</button>
       <button onclick="act({intent:'pc', action:'downloads', value:''})">下載資料夾重複檔</button></div>
     <div class="muted grp">資料夾（只讀）</div>
-    <div class="row" style="margin-top:4px"><input id="cdpath" placeholder="例如 Downloads 或 .." maxlength="200" aria-label="資料夾路徑">
+    <div class="row" style="margin-top:0.27rem"><input id="cdpath" placeholder="例如 Downloads 或 .." maxlength="200" aria-label="資料夾路徑">
       <button onclick="act({intent:'pc', action:'cd', value: cdpath.value || '~'})">切換</button>
       <button onclick="act({intent:'pc', action:'ls', value: cdpath.value || '.'})">列出</button></div>
   </section>
   <section class="mod">
     <h2><span class="idx">23</span>姿態監測<span class="note">選配，本機推論，不上傳影像</span></h2>
-    <div class="row" style="align-items:center;gap:12px;margin-top:0">
-      <span id="pose_score" class="tag" style="font-size:20px">--</span>
+    <div class="row" style="align-items:center;gap:0.8rem;margin-top:0">
+      <span id="pose_score" class="tag" style="font-size:1.33rem">--</span>
       <svg id="pose_trend" viewBox="0 0 200 40" preserveAspectRatio="none"
-           style="flex:1;height:40px" aria-label="姿勢分數 10 分鐘趨勢">
+           style="flex:1;height:2.67rem" aria-label="姿勢分數 10 分鐘趨勢">
         <line x1="0" y1="20" x2="200" y2="20" stroke="var(--hair)" stroke-dasharray="2 3"/>
         <polyline fill="none" stroke="var(--signal)" stroke-width="2"/></svg>
     </div>
@@ -255,7 +265,7 @@
       <span id="tickets" class="tag"></span></div>
     <div class="muted grp">每日問答（Open Trivia DB，英文題目）</div>
     <div id="quiz" class="bubble">--</div>
-    <div class="row" style="margin-top:4px">
+    <div class="row" style="margin-top:0.27rem">
       <button onclick="act({intent:'fun', action:'quiz', value:''})">今日題目</button>
       <button onclick="act({intent:'fun', action:'answer', value:'A'})">A</button>
       <button onclick="act({intent:'fun', action:'answer', value:'B'})">B</button>
@@ -272,18 +282,18 @@
   </section>
   <section class="mod">
     <h2><span class="idx">41</span>幣安 Binance<span class="note">公開資料，非投資建議</span></h2>
-    <div class="row" style="margin-top:0"><input id="msym" value="BTC" maxlength="20" aria-label="交易對" style="max-width:110px">
+    <div class="row" style="margin-top:0"><input id="msym" value="BTC" maxlength="20" aria-label="交易對" style="max-width:7.33rem">
       <button class="primary" onclick="act({intent:'market', action:'price', value: msym.value})">查價</button>
       <button onclick="act({intent:'market', action:'history', value: msym.value + ':24'})">24 小時走勢</button>
       <button onclick="act({intent:'market', action:'watch', value: msym.value})">加入追蹤</button>
       <button onclick="act({intent:'market', action:'all', value:''})">全市場排行</button></div>
     <div class="muted grp">股市（預設台積電）</div>
-    <div class="row" style="margin-top:4px"><input id="ssym" value="2330" maxlength="12" aria-label="股票代號" style="max-width:110px">
+    <div class="row" style="margin-top:0.27rem"><input id="ssym" value="2330" maxlength="12" aria-label="股票代號" style="max-width:7.33rem">
       <button class="primary" onclick="act({intent:'market', action:'stock', value: ssym.value})">股價</button>
       <button onclick="act({intent:'market', action:'stock_history', value: ssym.value + ':30'})">30 天走勢</button>
       <button onclick="act({intent:'market', action:'stock_watch', value: ssym.value})">追蹤股票</button></div>
     <div class="muted grp">價格警示（觸發時 Discord＋Windows 通知）</div>
-    <div class="row" style="margin-top:4px"><select id="mkind" aria-label="種類"><option value="crypto">幣</option><option value="stock">股</option></select>
+    <div class="row" style="margin-top:0.27rem"><select id="mkind" aria-label="種類"><option value="crypto">幣</option><option value="stock">股</option></select>
       <select id="mop" aria-label="條件"><option value="above">漲破</option><option value="below">跌破</option></select>
       <input id="mprice" type="number" min="0" step="any" placeholder="價格" aria-label="價格">
       <button onclick="if(mprice.value>0) act({intent:'market', action:'alert', value: (mkind.value === 'stock' ? 'stock:' + ssym.value : msym.value) + ':' + mop.value + ':' + mprice.value})">設定警示</button>
@@ -310,11 +320,11 @@
     <h2><span class="idx">52</span>文字指令<span class="note">規則優先，AI 選配</span></h2>
     <div class="row" style="margin-top:0"><input id="say" placeholder="例如：開始讀書 25 分鐘" maxlength="100" aria-label="文字指令">
       <button class="primary" onclick="if(say.value){act({intent:'text', text: say.value}); say.value=''}">送出</button></div>
-    <div class="muted" style="margin-top:8px">結果回到 Discord 與上方紀錄</div>
+    <div class="muted" style="margin-top:0.53rem">結果回到 Discord 與上方紀錄</div>
   </section>
 </section>
 </main>
 <div id="toast" role="status"></div>
-<script src="/static/dashboard.js"></script>
+<script type="module" src="/static/js/main.js"></script>
 </body>
 </html>
