@@ -77,8 +77,8 @@ li.new { animation: slidein .6s var(--ease); }
 .flow.live .box { border-color: var(--signal); transition: border-color .3s; }
 
 /* controls */
-button { transition: background .1s, border-color .1s, transform .08s; }
-button:active { transform: scale(.96); }
+button { transition: background .1s, border-color .15s, transform .12s var(--ease), box-shadow .2s, filter .15s; }
+button:active { transform: translateY(1px) scale(.97); }
 .swatch:hover { transform: scale(1.15); }
 .ripple { position: absolute; width: 16rem; height: 16rem; border-radius: 50%; pointer-events: none;
   background: currentColor; animation: ripple .6s ease-out forwards; }

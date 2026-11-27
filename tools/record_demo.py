@@ -272,6 +272,8 @@ def dashboard(page, windows):
     cap(page, "M2 氣象站：遠端 M2 的溫溼度與 CO₂、24 小時走勢（不是這個房間）")
     show(page, "#temp", 3)
     show(page, "#wxh", 3)
+    cap(page, "M2 卡片下方是 IoTtalk 端運算：Join 30 函式判斷降雨、Join 31 算 M2 與氣象署溫差")
+    show(page, "#iotfx", 4)
     shot(page, "M2", "03_m2")
 
     cap(page, "SmartTimer 讀書模式：開始計時，Bulb 自動變藍")
@@ -410,6 +412,50 @@ def dashboard(page, windows):
     cap(page, "價格警示：列出已設定的警示（觸發時 Discord＋Windows 通知）")
     press(page, "列出警示", 5)
 
+    # ---------- 資訊 ----------
+    tab(page, "info")
+    cap(page, "InfoHub：新的 IoTtalk 裝置，查天氣、地震、匯率、新聞、臺鐵、高鐵、公車")
+    page.select_option("#wcounty", "臺北市")
+    page.wait_for_timeout(1500)
+    page.locator("#wdist").fill("大安區")
+    press(page, "查天氣", 6)
+    show(page, "#infotext", 2)
+    press(page, "最新地震", 6)
+    cap(page, "匯率與新聞：幣別、車站、股票代號都有下拉選單，也可以自己輸入")
+    press(page, "查匯率", 6)
+    press(page, "科技", 6)
+    cap(page, "交通部 TDX：臺鐵、高鐵班次與公車預估到站")
+    page.locator("#ttime").fill("18:00")
+    press(page, "查班次", 6)
+    page.select_option("#tmode", "hsr")
+    page.locator("#tto").fill("左營")
+    press(page, "查班次", 6)
+    press(page, "查公車", 6)
+    cap(page, "訂票只開官方網站，系統不代訂，因為要驗證碼、身分證和付款")
+    show(page, "a.btn", 3)
+    shot(page, "查詢結果", "12_info")
+
+    # ---------- IoTtalk ----------
+    tab(page, "iot", 4)
+    cap(page, "IoTtalk 分頁：專案真實接線圖，橘色虛線是正在傳資料的 Join")
+    show(page, "#iotmap", 4)
+    cap(page, "Bulb 實際收到：從 IoTtalk Monitor 讀 Color-O，不是 Dashboard 自己記的狀態")
+    show(page, "#iotbulb", 3)
+    cap(page, "Join 即時數值：輸入經過 IoTtalk 函式後送到輸出")
+    show(page, ".livetab", 4)
+    cap(page, "Simulation 示範：開啟模擬，只驅動沒綁定的 SimPanel 方塊")
+    page.click("#simbtn")
+    page.wait_for_timeout(9000)
+    cap(page, "Step 一次送一個隨機顏色：Join 32 送到右上的 Bulb 網頁")
+    page.wait_for_timeout(9000)
+    cap(page, "輸入降雨 80%：Join 33 的函式判定要帶傘，Discord 收到模擬提醒")
+    for _ in range(40):                           # wait for the demo to finish
+        if page.locator("#simbtn").is_enabled():
+            break
+        page.wait_for_timeout(1000)
+    cap(page, "關閉 Simulation，真實資料恢復，Bulb 回到原本顏色", 4)
+    shot(page, "Simulation", "13_sim")
+
     # ---------- 紀錄 ----------
     tab(page, "logs")
     cap(page, "文字指令：規則解析優先（不靠 AI）")
@@ -512,7 +558,8 @@ def main():
             card(page, "Demo 結束", ["所有操作都經過 IoTtalk IDF → Join → ODF",
                                      "刪除只在 pc_test 測試資料夾；視窗只動測試視窗",
                                      "需要本人示範：Discord 指令畫面、鎖定電腦、關螢幕、關閉程式、",
-                                     "Spotify 換歌與音量、睡前模式（會關螢幕）、Webcam 姿態、真的清理 C 槽"], 3,
+                                     "Spotify 換歌與音量、睡前模式（會關螢幕）、Webcam 姿態、真的清理 C 槽",
+                                     "實體燈泡需要硬體（IoTtalk Bulb 是網頁燈泡）"], 3,
                  say="Demo 結束。所有操作都經過 IoTtalk。刪除只在測試資料夾，視窗只動測試視窗。")
             voice(page, None)
             videos = [x.video.path() for x in (page, bulb, side, pet)]

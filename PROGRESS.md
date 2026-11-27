@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-27 05:25
+最後更新：2026-11-27 14:10
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -36,7 +36,14 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-27 05:25 IoTtalk 端運算：數值 IDF、IDF 函式、多輸入 Join 函式（最新）
+## 2026-11-27 14:10 IoTtalk 即時檢視、Simulation 示範、按鈕與下拉選單（最新）
+
+- Dashboard 新分頁「IoTtalk」：專案真實接線圖（從 IoTtalk 讀，正在傳資料的 Join 會動）、Bulb 實際收到的顏色（Monitor）、Join 即時數值、Simulation 示範按鈕。
+- Simulation：class.iottalk.tw 只模擬「沒綁定」的方塊，所以新增永遠不綁定的 SimPanel（Join 32 → Bulb、Join 33 → 降雨判斷）。實測：3 個隨機顏色送到 Bulb，降雨 80% 觸發模擬提醒（Discord 有 🧪 標示），結束後真實顏色恢復。
+- 按鈕、輸入框、下拉選單重新設計；車站、幣別、股票、區、分鐘等都有下拉清單（可選也可打字）。
+- 測試：離線 25/25 PASS（新增 test_iottalk_live）。
+
+## 2026-11-27 05:25 IoTtalk 端運算：數值 IDF、IDF 函式、多輸入 Join 函式
 
 - InfoHub 新增 `RainProb-I`（int）與 `OutdoorTemp-I`（float），地點 `.env` 的 `INFO_HOME`（預設臺北市中正區）。
 - Join 30（IDF 函式）：降雨機率 ≥60% 判定 RainAlert → WeatherReceiver → Discord 提醒（每 3 小時最多一次）。

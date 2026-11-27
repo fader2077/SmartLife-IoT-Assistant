@@ -184,6 +184,20 @@ def township_values(county, district):
             "feel": first("體感溫度", "AT")}
 
 
+_districts = {}
+
+
+def districts(county):
+    """Township names of a county (CWA), cached per process; [] without a key."""
+    if county not in COUNTIES or not cwa_key():
+        return []
+    if county not in _districts:
+        d = lower_keys(get(CWA + COUNTIES[county][0], params={"Authorization": cwa_key()}).json())
+        groups = d["records"].get("locations") or d["records"].get("location") or []
+        _districts[county] = [x["locationname"] for x in (groups[0].get("location", []) if groups else [])]
+    return _districts[county]
+
+
 # ---------- numeric IDFs (RainProb-I int, OutdoorTemp-I float) ----------
 HOME_DEFAULT = "臺北市中正區"
 _home = {"t": 0.0, "v": None}
@@ -226,7 +240,22 @@ def receive_derived(name, value):
     except (OSError, ValueError):
         state = {}
     now = time.time()
-    if name.startswith("temp"):
+    import iottalk_live
+    if iottalk_live.sim_active() and name.startswith("rain"):   # SimPanel rain (Join 33)
+        key = "rain"
+        old = state.get(key, {})
+        state[key] = {**old, "value": int(v), "timestamp": now,
+                      "sim": True, "alert": name.startswith("rainalert"), "place": home_place()}
+        if name.startswith("rainalert") and not old.get("sim_notified"):
+            state[key]["sim_notified"] = True
+            with st.database() as db:
+                r = db.execute("SELECT channel FROM timer_commands WHERE channel != '' "
+                               "ORDER BY created DESC LIMIT 1").fetchone()
+                ch = os.getenv("SMARTLIFE_CHANNEL_ID") or (r["channel"] if r else "")
+                if ch:
+                    st.notify_direct(db, ch, f"🧪 IoTtalk Simulation：模擬降雨 {int(v)}% → IoTtalk Join 函式判定"
+                                             "要帶傘（模擬資料，非真實天氣）。", "info", kind="rain_alert_sim")
+    elif name.startswith("temp"):
         state["temp_diff"] = {"value": round(v, 1), "timestamp": now}
     else:
         alert = name.startswith("rainalert")

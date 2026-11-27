@@ -20,6 +20,7 @@ export function showTab(id, focus) {
     if (on && focus) t.focus();
   });
   current = idx;
+  document.dispatchEvent(new CustomEvent('tab', {detail: id}));
   const ink = document.querySelector('nav .ink'), t = TABS[idx];
   if (ink) { ink.style.width = t.offsetWidth + 'px'; ink.style.transform = `translateX(${t.offsetLeft}px)`; }
   history.replaceState(null, '', '#/' + id);

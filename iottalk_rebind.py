@@ -48,6 +48,9 @@ def blocks(data):
     return out
 
 
+SIM_ONLY = {"SimPanel_314833008"}   # never bound: IoTtalk Simulation drives it
+
+
 def choose(candidates):
     """get_device_list device_info -> (d_name, d_id) of ours, or None.
     Ambiguous (two of ours) -> None: never guess."""
@@ -111,8 +114,8 @@ def rebind(dry_run=False, client=None):
         raise RuntimeError("IoTtalk 專案登入失敗")
     bound, skipped = [], []
     for do_id, feats, d_id, shown in blocks(c.reload()):
-        if d_id is not None:
-            continue                              # already bound
+        if d_id is not None or shown in SIM_ONLY:
+            continue                              # already bound / simulation only
         pick = choose(c.candidates(do_id, feats))
         if not pick:
             skipped.append(shown)                 # Bulb, GPS, or not registered yet

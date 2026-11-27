@@ -27,6 +27,7 @@
   <button role="tab" id="tab-fun" aria-controls="fun" aria-selected="false" tabindex="-1">娛樂</button>
   <button role="tab" id="tab-market" aria-controls="market" aria-selected="false" tabindex="-1">行情</button>
   <button role="tab" id="tab-info" aria-controls="info" aria-selected="false" tabindex="-1">資訊</button>
+  <button role="tab" id="tab-iot" aria-controls="iot" aria-selected="false" tabindex="-1">IoTtalk</button>
   <button role="tab" id="tab-logs" aria-controls="logs" aria-selected="false" tabindex="-1">紀錄<span class="count" id="logcount"></span></button>
   <span class="ink" aria-hidden="true"></span>
 </nav>
@@ -98,7 +99,7 @@
     <div class="read" id="timer">--</div>
     <div class="drain" aria-hidden="true"><span></span></div>
     <div class="row">
-      <input id="min" type="number" min="1" max="180" value="25" aria-label="分鐘">
+      <input id="min" type="number" min="1" max="180" value="25" aria-label="分鐘" list="dl-min">
       <button class="primary" data-act='{"intent": "timer", "action": "study"}' data-from="min" data-key="minutes">讀書模式</button>
       <button data-act='{"intent": "timer", "action": "break", "minutes": 5}'>休息 5 分</button>
       <button data-act='{"intent": "timer", "action": "pause"}'>暫停</button>
@@ -216,7 +217,7 @@
       <button data-act='{"intent": "pc", "action": "clean", "value": "recycle"}'>資源回收筒</button>
       <button data-act='{"intent": "pc", "action": "downloads", "value": ""}'>下載資料夾重複檔</button></div>
     <div class="muted grp">資料夾（只讀）</div>
-    <div class="row" style="margin-top:0.27rem"><input id="cdpath" placeholder="例如 Downloads 或 .." maxlength="200" aria-label="資料夾路徑">
+    <div class="row" style="margin-top:0.27rem"><input id="cdpath" placeholder="例如 Downloads 或 .." maxlength="200" aria-label="資料夾路徑" list="dl-dir">
       <button data-do="cd">切換</button>
       <button data-do="ls">列出</button></div>
   </section>
@@ -256,7 +257,7 @@
     <div class="row">
       <select id="sign" aria-label="星座"><option>牡羊</option><option>金牛</option><option>雙子</option><option>巨蟹</option><option>獅子</option><option>處女</option><option>天秤</option><option>天蠍</option><option>射手</option><option>摩羯</option><option>水瓶</option><option>雙魚</option></select>
       <button data-act='{"intent": "fun", "action": "horoscope"}' data-from="sign">星座運勢</button></div>
-    <div class="row"><input id="mtop" placeholder="梗圖上排" maxlength="40" aria-label="梗圖上排"><input id="mbot" placeholder="梗圖下排" maxlength="40" aria-label="梗圖下排">
+    <div class="row"><input id="mtop" placeholder="梗圖上排" maxlength="40" aria-label="梗圖上排" list="dl-memetop"><input id="mbot" placeholder="梗圖下排" maxlength="40" aria-label="梗圖下排" list="dl-memebot">
       <button data-do="meme">產生梗圖</button></div>
   </section>
   <section class="mod">
@@ -285,13 +286,13 @@
   </section>
   <section class="mod">
     <h2><span class="idx">41</span>幣安 Binance<span class="note">公開資料，非投資建議</span></h2>
-    <div class="row" style="margin-top:0"><input id="msym" value="BTC" maxlength="20" aria-label="交易對" style="max-width:7.33rem">
+    <div class="row" style="margin-top:0"><input id="msym" value="BTC" maxlength="20" aria-label="交易對" style="max-width:7.33rem" list="dl-coin">
       <button class="primary" data-act='{"intent": "market", "action": "price"}' data-from="msym">查價</button>
       <button data-act='{"intent": "market", "action": "history"}' data-from="msym" data-suffix=":24">24 小時走勢</button>
       <button data-act='{"intent": "market", "action": "watch"}' data-from="msym">加入追蹤</button>
       <button data-act='{"intent": "market", "action": "all", "value": ""}'>全市場排行</button></div>
     <div class="muted grp">股市（預設台積電）</div>
-    <div class="row" style="margin-top:0.27rem"><input id="ssym" value="2330" maxlength="12" aria-label="股票代號" style="max-width:7.33rem">
+    <div class="row" style="margin-top:0.27rem"><input id="ssym" value="2330" maxlength="12" aria-label="股票代號" style="max-width:7.33rem" list="dl-stock">
       <button class="primary" data-act='{"intent": "market", "action": "stock"}' data-from="ssym">股價</button>
       <button data-act='{"intent": "market", "action": "stock_history"}' data-from="ssym" data-suffix=":30">30 天走勢</button>
       <button data-act='{"intent": "market", "action": "stock_watch"}' data-from="ssym">追蹤股票</button></div>
@@ -314,15 +315,15 @@
   <section class="mod">
     <h2><span class="idx">60</span>天氣與地震<span class="note">中央氣象署（無金鑰時 Open-Meteo）</span></h2>
     <div class="row" style="margin-top:0"><select id="wcounty" aria-label="縣市"><option>臺北市</option><option>新北市</option><option>基隆市</option><option>桃園市</option><option>新竹市</option><option>新竹縣</option><option>苗栗縣</option><option>臺中市</option><option>彰化縣</option><option>南投縣</option><option>雲林縣</option><option>嘉義市</option><option>嘉義縣</option><option>臺南市</option><option>高雄市</option><option>屏東縣</option><option>宜蘭縣</option><option>花蓮縣</option><option>臺東縣</option><option>澎湖縣</option><option>金門縣</option><option>連江縣</option></select>
-      <input id="wdist" maxlength="8" placeholder="區（可空白）" aria-label="鄉鎮市區" style="max-width:8rem"></div>
+      <input id="wdist" maxlength="8" placeholder="區（可空白）" aria-label="鄉鎮市區" style="max-width:8rem" list="dl-dist"></div>
     <div class="row"><button class="primary" data-do="weather">查天氣</button>
       <button data-act='{"intent": "info", "action": "quake", "value": ""}'>最新地震</button></div>
   </section>
   <section class="mod" id="transit">
     <h2><span class="idx">61</span>交通時刻<span class="note">交通部 TDX</span></h2>
     <div class="row" style="margin-top:0"><select id="tmode" aria-label="鐵路"><option value="train">臺鐵</option><option value="hsr">高鐵</option></select>
-      <input id="tfrom" value="臺北" maxlength="8" aria-label="起站" style="max-width:6rem">
-      <input id="tto" value="新竹" maxlength="8" aria-label="迄站" style="max-width:6rem">
+      <input id="tfrom" value="臺北" maxlength="8" aria-label="起站" style="max-width:6rem" list="dl-station">
+      <input id="tto" value="新竹" maxlength="8" aria-label="迄站" style="max-width:6rem" list="dl-station">
       <input id="ttime" type="time" aria-label="出發時間" style="max-width:8rem"></div>
     <div class="row"><button class="primary" data-do="train">查班次</button></div>
     <div class="muted grp">公車預估到站（各縣市）</div>
@@ -336,7 +337,7 @@
   </section>
   <section class="mod">
     <h2><span class="idx">62</span>匯率與新聞<span class="note">每日中間價｜Google 新聞、中央社</span></h2>
-    <div class="row" style="margin-top:0"><input id="rcodes" value="USD,JPY,EUR" maxlength="30" aria-label="幣別" style="max-width:10rem">
+    <div class="row" style="margin-top:0"><input id="rcodes" value="USD,JPY,EUR" maxlength="30" aria-label="幣別" style="max-width:10rem" list="dl-cur">
       <button class="primary" data-act='{"intent": "info", "action": "rate"}' data-from="rcodes">查匯率</button></div>
     <div class="row">
       <button data-act='{"intent": "info", "action": "news", "value": "top"}'>焦點</button>
@@ -351,6 +352,32 @@
   </section>
 </section>
 
+<section role="tabpanel" id="iot" aria-labelledby="tab-iot" hidden>
+  <section class="mod" id="iotwire">
+    <h2><span class="idx">70</span>IoTtalk 接線圖<span class="note">SmartLife_314833008 實際設定，每 3 秒更新</span></h2>
+    <div id="iotstate" class="chips"><span class="chip">載入中…</span></div>
+    <div id="iotmap" class="iotmap"></div>
+  </section>
+  <section class="mod">
+    <h2><span class="idx">71</span>Bulb 實際收到<span class="note">IoTtalk Monitor（Join 2 ／ 32 輸出）</span></h2>
+    <div class="row" style="margin-top:0;align-items:center;gap:1.2rem">
+      <div id="iotbulb" class="bulb big" aria-label="IoTtalk 送到 Bulb 的顏色"></div>
+      <div id="iotbulbtxt">等待 Monitor…</div></div>
+    <p class="muted small">這是 IoTtalk 伺服器真的送給 Bulb Color-O 的值，不是 Dashboard 自己記的目標狀態。</p>
+  </section>
+  <section class="mod">
+    <h2><span class="idx">72</span>Join 即時數值<span class="note">輸入 → 輸出（含 IoTtalk 函式運算）</span></h2>
+    <table class="livetab"><thead><tr><th>Join</th><th>IDF 輸入</th><th>送到 ODF</th><th>時間</th></tr></thead>
+      <tbody id="iotlive"></tbody></table>
+  </section>
+  <section class="mod">
+    <h2><span class="idx">73</span>Simulation 示範<span class="note">只驅動未綁定的 SimPanel 方塊</span></h2>
+    <p class="muted small">開啟 IoTtalk Simulation → SimPanel 用 Step 送 3 個隨機顏色（Join 32 → Bulb）→ 輸入降雨 80%（Join 33 函式判定要帶傘 → Discord）→ 關閉 Simulation，真實資料恢復。M2 真實數值不會被模擬值覆蓋。</p>
+    <div class="row"><button class="primary" id="simbtn">開始 Simulation 示範</button></div>
+    <ul class="plain scroll" id="simlog"></ul>
+  </section>
+</section>
+
 <section role="tabpanel" id="logs" aria-labelledby="tab-logs" hidden>
   <section class="mod span2">
     <h2><span class="idx">50</span>Discord 訊息紀錄<span class="note">bot 實際貼到 #iottalk 的訊息</span></h2>
@@ -362,13 +389,15 @@
   </section>
   <section class="mod">
     <h2><span class="idx">52</span>文字指令<span class="note">規則優先，AI 選配</span></h2>
-    <div class="row" style="margin-top:0"><input id="say" placeholder="例如：開始讀書 25 分鐘" maxlength="100" aria-label="文字指令">
+    <div class="row" style="margin-top:0"><input id="say" placeholder="例如：開始讀書 25 分鐘" maxlength="100" aria-label="文字指令" list="dl-say">
       <button class="primary" data-do="say">送出</button></div>
     <div class="muted" style="margin-top:0.53rem">結果回到 Discord 與上方紀錄</div>
   </section>
 </section>
 </main>
 <div id="toast" role="status"></div>
+<!-- pick-or-type lists for the inputs above -->
+<datalist id="dl-min"><option value="15"><option value="25"><option value="30"><option value="45"><option value="50"><option value="60"><option value="90"></datalist><datalist id="dl-dir"><option value="Downloads"><option value="Documents"><option value="Desktop"><option value="Pictures"><option value="D:\iot\SmartLife\pc_test"></datalist><datalist id="dl-memetop"><option value="期末專題 Demo"><option value="IoTtalk 全部接好了"><option value="我以為只是改一行"><option value="教授問進度"></datalist><datalist id="dl-memebot"><option value="IoTtalk 全部接好了"><option value="結果整個 Join 都重拉"><option value="明天一定寫完"><option value="全部都在模擬"></datalist><datalist id="dl-coin"><option value="BTC" label="比特幣"><option value="ETH" label="以太幣"><option value="SOL" label="Solana"><option value="BNB" label="BNB"><option value="XRP" label="XRP"><option value="DOGE" label="狗狗幣"><option value="ADA" label="Cardano"></datalist><datalist id="dl-stock"><option value="2330" label="台積電"><option value="2317" label="鴻海"><option value="2454" label="聯發科"><option value="2308" label="台達電"><option value="2881" label="富邦金"><option value="2603" label="長榮"><option value="0050" label="元大台灣50"><option value="0056" label="元大高股息"></datalist><datalist id="dl-cur"><option value="USD,JPY,EUR" label="美元、日圓、歐元"><option value="USD" label="美元"><option value="JPY" label="日圓"><option value="EUR" label="歐元"><option value="CNY" label="人民幣"><option value="KRW" label="韓元"><option value="HKD" label="港幣"><option value="GBP" label="英鎊"><option value="AUD" label="澳幣"><option value="SGD" label="新加坡幣"></datalist><datalist id="dl-say"><option value="現在溫度多少"><option value="開始讀書 25 分鐘"><option value="燈光變藍"><option value="關燈"><option value="播放音樂"><option value="新增待辦 寫報告"><option value="今天電腦用多久"></datalist><datalist id="dl-station"><option value="臺北"><option value="板橋"><option value="桃園"><option value="中壢"><option value="新竹"><option value="竹南"><option value="苗栗"><option value="臺中"><option value="彰化"><option value="嘉義"><option value="臺南"><option value="高雄"><option value="屏東"><option value="宜蘭"><option value="花蓮"><option value="臺東"><option value="基隆"><option value="松山"><option value="南港"><option value="萬華"><option value="樹林"><option value="鶯歌"><option value="楊梅"><option value="湖口"><option value="竹北"><option value="豐原"><option value="員林"><option value="斗六"><option value="新營"><option value="新左營"><option value="鳳山"><option value="羅東"><option value="瑞芳"></datalist><datalist id="dl-dist"></datalist>
 <script type="module" src="/static/js/main.js"></script>
 </body>
 </html>

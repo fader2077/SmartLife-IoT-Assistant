@@ -12,9 +12,10 @@ import * as pc from './cards/pc.js';
 import * as fun from './cards/fun.js';
 import * as market from './cards/market.js';
 import * as info from './cards/info.js';
+import * as iottalk from './cards/iottalk.js';
 import * as logs from './cards/logs.js';
 
-const CARDS = {overview, life, pc, fun, market, info, logs};
+const CARDS = {overview, life, pc, fun, market, info, iottalk, logs};
 
 window.act = act;                                // for tools/record_demo.py
 

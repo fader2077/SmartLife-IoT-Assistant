@@ -17,11 +17,22 @@ exec_interval = 1  # IDF/ODF interval
 
 
 
+def _sim_demo():
+    # Dashboard IoTtalk Simulation demo running (iottalk_live.SIM_FLAG): pause the
+    # 1 s re-send so Join 2 does not paint the real colour over the simulated one
+    import json, os, time
+    from pathlib import Path
+    f = Path(os.getenv("SMARTLIFE_DATA", Path(__file__).resolve().parent.parent)) / "iottalk_sim.json"
+    try:
+        return json.loads(f.read_text("utf-8")).get("until", 0) > time.time()
+    except (OSError, ValueError):
+        return False
+
 def DiscordBrightness_I_314833008():
-    return safuncs.DiscordBrightness_I_314833008()
+    return None if _sim_demo() else safuncs.DiscordBrightness_I_314833008()
 
 def DiscordColor_I_314833008():
-    return safuncs.DiscordColor_I_314833008()
+    return None if _sim_demo() else safuncs.DiscordColor_I_314833008()
 
 
 

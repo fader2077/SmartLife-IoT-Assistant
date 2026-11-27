@@ -312,6 +312,34 @@ def phone_ok():
     return bool(PHONE_TOKEN) and hmac.compare_digest(sent, PHONE_TOKEN)
 
 
+@app.get("/api/iottalk")
+def iottalk_view():
+    """Project wiring + live Monitor values (server side login, see iottalk_live)."""
+    import iottalk_live as il
+    try:
+        topo = il.topology()
+        return jsonify({**topo, "live": il.live(), "demo": il.demo, "sim_guard": il.sim_active()})
+    except Exception as e:                       # IoTtalk down: say so, keep the page alive
+        return jsonify({"error": type(e).__name__, "demo": il.demo}), 503
+
+
+@app.get("/api/districts")
+def districts():
+    """Township names for the 資訊 tab's district list (county must be one of 22)."""
+    import info
+    try:
+        return jsonify(info.districts(request.args.get("county", "")))
+    except Exception:
+        return jsonify([])
+
+
+@app.post("/api/iottalk/sim")
+def iottalk_sim():
+    """Start the scripted Simulation demo (fixed steps; nothing user-supplied)."""
+    import iottalk_live as il
+    return jsonify({"started": il.sim_demo()})
+
+
 @app.get("/api/weather_history")
 def weather_history():
     """Last 24 h of M2 readings, averaged into 10-minute buckets."""
