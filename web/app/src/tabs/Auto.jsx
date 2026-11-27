@@ -14,7 +14,7 @@ const hhmm = v => String(v).padStart(4, '0').replace(/(\d\d)(\d\d)/, '$1:$2');
 const show = (k, v) => k === 'hhmm' ? hhmm(v) : SEL[k] ? (SEL[k].find(x => x[0] === String(v)) || [0, v])[1] : v;
 const blank = k => SEL[k] ? SEL[k][0][0] : k === 'hhmm' ? '07:30' : '';
 
-function CondRow({c, ctx, ops, set, remove}) {
+export function CondRow({c, ctx, ops, set, remove}) {
   const [k, op, v] = c, unit = ctx[k][1];
   return (
     <div className="row cond">

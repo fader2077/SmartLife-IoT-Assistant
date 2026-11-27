@@ -199,5 +199,45 @@ assert "已在執行" not in au.execute("flow", "demo:dry")
 assert "規則" in au.execute("rules", "") and "沒有執行中" in au.execute("stop", "")
 _, steps = au.plan("leave")
 assert steps[5].endswith("（條件）") and "亮度 100% → 10%" in steps
+
+# custom flows: validation clamps values and only allows DO_MENU actions
+bad = [{"name": "x", "steps": [{"do": "rm -rf"}]}, {"name": "x", "steps": [{"exec": "x"}]},
+       {"name": "", "steps": [{"say": "a"}]}, {"name": "x", "steps": []},
+       {"name": "x", "steps": [{"light": "abc"}]}, {"name": "x", "steps": [{"event": "boom"}]},
+       {"name": "x", "steps": [{"until": [["nope", ">", 1]]}]}, {"name": "x", "steps": [{"say": "a"}] * 21},
+       {"name": "x", "steps": [{"say": "a", "when": [["co2", ">", "high"]]}]}]
+assert all(au.clean_flow(b) is None for b in bad)
+f = au.clean_flow({"name": " 晚安 ", "steps": [
+    {"light": [300, -5, 10], "brightness": 2}, {"wait": 99999}, {"do": "music_stop"},
+    {"ramp": [1, 0], "steps": 50, "every": 0}, {"say": "晚安", "when": [["hhmm", ">=", "2200"]]},
+    {"event": "study_done", "timeout": 1}]})
+assert f["name"] == "晚安" and f["steps"][0] == {"light": [255, 0, 10], "brightness": 1.0}
+assert f["steps"][1] == {"wait": 3600} and f["steps"][3] == {"ramp": [1.0, 0.0], "steps": 10, "every": 1}
+assert f["steps"][4]["when"] == [["hhmm", ">=", 2200]] and f["steps"][5]["timeout"] == 10
+fid = au.save_flow(f)
+key = f"c{fid}"
+assert key in au.flows() and au.plan(key)[1][2] == "停止本機音樂"
+assert au.flows()[key][1][2]["do"] == ("music", "stop")
+assert au.save_flow(f, 999) is None and au.save_flow({**f, "name": "晚安2"}, fid) == fid
+rule = au.clean_rule({"name": "用自訂流程", "conds": [["co2", ">", 1]], "flow": key})
+assert rule and au.clean_rule({"name": "x", "conds": [["co2", ">", 1]], "flow": "c999"}) is None
+rid = au.add_rule(rule)
+assert au.delete_flow(fid) == 1 and key not in au.flows()
+assert not next(r for r in au.rules() if r["id"] == rid)["enabled"]       # its rule is disabled
+assert "用自訂流程 → " + key in au.execute("rules", "")                     # dangling flow still listed
+
+# live status as IoTtalk DF aliases: only on change, never blocking
+sent = []
+import requests
+requests.get = lambda url, params=None, timeout=None: sent.append((url, params["name"])) or \
+    type("R", (), {"raise_for_status": lambda self: None})()
+au.ALIAS = ("https://srv", "dev")
+au.set_alias("Context-I_314833008", "CO₂ 800・待命")
+au.set_alias("Context-I_314833008", "CO₂ 800・待命")
+time.sleep(0.3)
+assert sent == [("https://srv/set_alias/dev/Context-I_314833008/alias", "Context-I_314833008｜CO₂ 800・待命")], sent
+import iottalk_rebind
+assert iottalk_rebind.feature(sent[0][1]) == "Context-I_314833008"
+au.ALIAS = None
 stop.set()
 print("PASS test_automation")

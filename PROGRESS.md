@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-27 16:50
+最後更新：2026-11-28 06:10
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -36,7 +36,18 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-27 16:50 進階化：IoTtalk 3 輸入 Join、預測式規則、Discord 按鈕、專案快照比對、一句話建規則（最新）
+## 2026-11-28 06:10 進階化第二輪：流程編輯器、習慣學習、IoTtalk 方塊即時狀態（最新）
+
+- 參考：Node-RED（拖拉式流程）、Home Assistant（script 與自動化建議）、IoTtalk DAN／csmapi 的 `set_alias`（用 agent-reach 查 GitHub IoTtalk 專案與手冊）。
+- 流程編輯器（Dashboard 新分頁「流程設計」）：自己組多步驟流程（Discord 訊息、Windows 通知、Bulb 顏色／記住／還原、亮度漸變、等待、等到條件、等待裝置事件、裝置動作），每步可加條件、可上下移。裝置動作只能從固定清單選（`automation.DO_MENU`），伺服器端驗證並夾住所有數值。存好的流程（key `c<id>`）可被規則選用、可手動執行；刪除流程時用到它的規則會自動停用。
+- 習慣學習（`habits.py`）：從近 28 天紀錄找「同一時段 ≥ 3 天」的模式並建議規則——讀書（≥ 5 分鐘）常開始的時段 → 提前 10 分鐘提醒；M2 CO₂／溫度／濕度常超標的小時 → 提前半小時處理。附證據（幾天、哪個時段），可「採用」（變成規則，由 Join 34 判斷）或「忽略」。目前真實資料不夠（讀書紀錄多是 Demo），卡片會照實說明。
+- IoTtalk 方塊即時狀態：AutoEngine 用 IoTtalk 的 DF alias 把狀態寫在專案畫面的方塊名稱上，例如「Context-I_314833008｜CO₂ 409・待命」「RuleFired-O_314833008｜0/5 條成立」「FlowCommand-O_314833008｜執行中：…」。只在變化時送出、在背景執行緒送；讀方塊名稱的程式（重新綁定、專案快照）會去掉「｜」後面的狀態。
+- 修正：專案快照原本會把 Bulb 每天換的名稱（b9bb.Bulb）當成差異；現在比對時改成「Bulb」。基準已重新存（只有 Bulb 名稱改變），比對結果 33 條 Join 與基準相同。
+- 真實驗證（2026-11-28 05:55–06:05）：Dashboard 存自訂流程 → /api/action → bot → IoTtalk Join 35 → AutoEngine 跑 7/7 步（InfoHub 天氣經 IoTtalk 回報、Bulb 變色後還原白色）；規則選用自訂流程 → Join 34 判斷成立 → 自動執行 7/7 步（測試規則已刪）；alias 在 IoTtalk 上看到「執行中：自訂流程測試」→「待命」。
+- 注意：05:00 平台重置後 Bulb 目前沒有綁定（專案快照看到 Bulb 方塊未綁定），請重新整理 Bulb 網頁後在 IoTtalk GUI 點一下 Bulb 方塊。
+- 測試：離線 29/29 PASS（新增 test_habits；test_automation、test_snapshot 擴充）。
+
+## 2026-11-27 16:50 進階化：IoTtalk 3 輸入 Join、預測式規則、Discord 按鈕、專案快照比對、一句話建規則
 
 - 參考：IoTtalk 手冊（Join 連線點寫 Python 函式）、GitHub 上的 IoTtalk 專案（IoTtalk_Bridge、IoTBot、iottalk-py），用 agent-reach 讀取。
 - Join 37（新）：M2 溫度＋濕度＋CO₂ → Join 函式 `comfort_314833008`（fn 1001，氣象署溫濕指數＋CO₂ 扣分）→ WeatherReceiver。實測輸出 100（溫濕指數 25.3、CO₂ 424）；參數順序用數值驗證過。

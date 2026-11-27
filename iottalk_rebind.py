@@ -36,13 +36,18 @@ def password():
     return f.read_text("utf-8").strip() if f.exists() else None
 
 
+def feature(name):
+    """GUI feature name without a live-status alias ("Context-I_314833008｜CO₂ 820")."""
+    return name.split("｜")[0]
+
+
 def blocks(data):
     """reload_data -> [(do_id, [features], bound_d_id or None, shown_name)]"""
     out = []
     for side, feats, key in (("in_device", "p_idf_list", "in_do_id"),
                              ("out_device", "p_odf_list", "out_do_id")):
         for o in data.get(side, []):
-            names = [f[0] if isinstance(f, list) else f for f in o[feats]]
+            names = [feature(f[0] if isinstance(f, list) else f) for f in o[feats]]
             shown, d_id = o["p_dm_name"][0], o["p_dm_name"][1]
             out.append((str(o[key]), names, d_id, shown))
     return out

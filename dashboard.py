@@ -345,12 +345,52 @@ def iottalk_view():
 def auto_view():
     """AutoEngine: rules, IoTtalk's latest verdict + context, flows, recent runs."""
     import automation as au
+    import habits
     au.init()
     # not jsonify: it sorts keys, and the context / flow order matters on screen
     return app.response_class(json.dumps({
         "now": time.time(), "ctx": au.CTX, "ops": au.OPS,
-        "flows": {k: au.plan(k) for k in au.FLOWS}, "rules": au.rules(),
+        "flows": {k: au.plan(k) for k in au.flows()}, "rules": au.rules(),
+        "custom": au.custom_flows(), "menu": {"do": {k: v[0] for k, v in au.DO_MENU.items()}, "events": au.EVENTS},
+        "habits": habits.suggestions(),
         "state": au.read_state(), "runs": au.runs(5)}, ensure_ascii=False), mimetype="application/json")
+
+
+@app.post("/api/auto/flow")
+def auto_flow():
+    """Save a custom flow (validated: fixed step kinds, DO_MENU actions only),
+    or delete one by id (rules that used it are disabled)."""
+    import automation as au
+    au.init()
+    body = request.get_json(silent=True) or {}
+    fid = body.get("id")
+    if fid is not None:
+        try:
+            fid = int(fid)
+        except (TypeError, ValueError):
+            abort(400)
+        if body.get("delete"):
+            return jsonify({"changed": au.delete_flow(fid)})
+    f = au.clean_flow(body)
+    if not f:
+        abort(400)
+    saved = au.save_flow(f, fid)
+    if not saved:
+        abort(404)
+    return jsonify({"id": saved, "key": f"c{saved}"})
+
+
+@app.post("/api/auto/habit")
+def auto_habit():
+    """Adopt (-> rule) or dismiss a habit suggestion by key."""
+    import habits
+    body = request.get_json(silent=True) or {}
+    key = str(body.get("key", ""))[:60]
+    if body.get("dismiss"):
+        habits.dismiss(key)
+        return jsonify({"dismissed": True})
+    rid = habits.adopt(key)
+    return jsonify({"id": rid}) if rid else (jsonify({"error": "not found"}), 404)
 
 
 @app.post("/api/auto/parse")

@@ -27,8 +27,15 @@ Flows (multi-step automation)
   Runs are stored in SQLite (auto_runs) for the Dashboard. A run that was
   in progress when this process stopped is marked interrupted (not resumed).
 
-Flows only contain fixed, safe actions from this file; the Dashboard and
-rules can pick a flow but never define device actions.
+Flows only contain fixed, safe actions from this file. Custom flows (built
+in the Dashboard flow editor, stored in auto_flows) may combine the same
+step kinds, but a "do" step can only name an entry of DO_MENU, so no new
+device action can be defined from outside.
+
+DF aliases: the IoTtalk GUI shows a device feature's alias as its name.
+This device sets its own aliases (csmapi set_alias) to a live status, e.g.
+"Context-I_314833008｜CO₂ 820・讀書中"; code reading feature names from
+the GUI strips everything after "｜" (iottalk_rebind.feature).
 """
 import json
 import os
@@ -193,6 +200,23 @@ FLOWS = {
 
 # (name, conditions, flow, cooldown s, enabled, seed version): a rule is added
 # once, when the stored seed version is lower (deleted rules stay deleted)
+# safe device actions a custom flow may use: key -> (label, do step)
+DO_MENU = {
+    "study25": ("開始讀書 25 分", ("timer", "study", None, {"seconds": 1500})),
+    "break5": ("開始休息 5 分", ("timer", "break", None, {"seconds": 300})),
+    "timer_stop": ("停止計時", ("timer", "stop")),
+    "music_play": ("播放本機音樂", ("music", "play", None)),
+    "music_stop": ("停止本機音樂", ("music", "stop")),
+    "spotify_pause": ("Spotify 暫停", ("pc", "media", "pause:spotify")),
+    "scene_study": ("讀書情境", ("scene", "scene", "study")),
+    "scene_rest": ("休息情境", ("scene", "scene", "rest")),
+    "weather": ("查住家天氣", ("info", "weather", "@home")),
+    "news": ("查今日新聞", ("info", "news", "")),
+    "pc_status": ("回報電腦狀態", ("pc", "status")),
+}
+EVENTS = {"study_done": "讀書時間結束", "break_done": "休息時間結束"}
+STEP_KINDS = ("say", "notify", "light", "ramp", "wait", "until", "event", "do")
+
 DEFAULT_RULES = [
     ("CO₂ 偏高又在讀書", [["co2", ">", 1000], ["mode", "==", "study"]], "air", 1800, 1, 1),
     ("早上會下雨", [["hhmm", ">=", 700], ["hhmm", "<", 900], ["rain", ">=", 60]], "rain_alert", 43200, 1, 1),
@@ -215,6 +239,9 @@ def init():
         CREATE TABLE IF NOT EXISTS auto_runs (
             id TEXT PRIMARY KEY, flow TEXT, source TEXT, status TEXT,
             steps TEXT, started REAL, updated REAL);
+        CREATE TABLE IF NOT EXISTS auto_flows (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+            steps TEXT NOT NULL, updated REAL);
         """)
         cols = {r[1] for r in db.execute("PRAGMA table_info(auto_rules)")}
         if "snooze_until" not in cols:
@@ -238,22 +265,134 @@ def clean_rule(body):
         conds = body.get("conds")
         flow = str(body.get("flow"))
         cooldown = max(60, min(86400, int(body.get("cooldown", 1800))))
-        if not name or flow not in FLOWS or not isinstance(conds, list) or not 0 < len(conds) <= 5:
+        out = _clean_conds(conds)
+        if not name or flow not in flows() or not out:
             return None
-        out = []
-        for k, op, v in conds:
-            if k not in CTX or op not in OPS:
-                return None
-            v = str(v).strip()[:30]
-            try:
-                v = float(v) if "." in v else int(v)
-            except ValueError:
-                if op not in ("==", "!="):
-                    return None
-            out.append([k, op, v])
         return {"name": name, "conds": out, "flow": flow, "cooldown": cooldown}
     except (TypeError, ValueError, AttributeError):
         return None
+
+
+def _clean_conds(conds):
+    """1-5 [key, op, value] with known keys and operators, or None."""
+    if not isinstance(conds, list) or not 0 < len(conds) <= 5:
+        return None
+    out = []
+    for k, op, v in conds:
+        if k not in CTX or op not in OPS:
+            return None
+        v = str(v).strip()[:30]
+        try:
+            v = float(v) if "." in v else int(v)
+        except ValueError:
+            if op not in ("==", "!=") or not v:
+                return None
+        out.append([k, op, v])
+    return out
+
+
+# ---------- custom flows (Dashboard flow editor) ----------
+
+def clean_flow(body):
+    """Validated custom flow {"name", "steps"} from the Dashboard, or None.
+    Every value is clamped; "do" must be a DO_MENU key, "event" an EVENTS key."""
+    try:
+        name = str(body.get("name", "")).strip()[:30]
+        steps = body.get("steps")
+        if not name or not isinstance(steps, list) or not 0 < len(steps) <= 20:
+            return None
+        out = []
+        for s in steps:
+            kind = next((k for k in STEP_KINDS if k in s), None)
+            if kind is None:
+                return None
+            v, o = s[kind], {}
+            if kind in ("say", "notify"):
+                v = str(v).strip()[:200]
+                if not v:
+                    return None
+                o[kind] = v
+            elif kind == "light":
+                if v in ("save", "restore"):
+                    o["light"] = v
+                else:
+                    if not isinstance(v, list) or len(v) != 3:
+                        return None
+                    o["light"] = [max(0, min(255, int(x))) for x in v]
+                    if s.get("brightness") not in (None, ""):
+                        o["brightness"] = max(0.0, min(1.0, float(s["brightness"])))
+            elif kind == "ramp":
+                if not isinstance(v, list) or len(v) != 2:
+                    return None
+                o = {"ramp": [max(0.0, min(1.0, float(x))) for x in v],
+                     "steps": max(1, min(10, int(s.get("steps", 3)))),
+                     "every": max(1, min(30, int(s.get("every", 2))))}
+            elif kind == "wait":
+                o["wait"] = max(1, min(3600, int(v)))
+            elif kind == "until":
+                c = _clean_conds(v)
+                if not c:
+                    return None
+                o = {"until": c, "timeout": max(10, min(3600, int(s.get("timeout", 300))))}
+            elif kind == "event":
+                if v not in EVENTS:
+                    return None
+                o = {"event": v, "timeout": max(10, min(7200, int(s.get("timeout", 1800))))}
+            elif kind == "do":
+                if v not in DO_MENU:
+                    return None
+                o["do"] = v
+            if s.get("when"):
+                c = _clean_conds(s["when"])
+                if not c:
+                    return None
+                o["when"] = c
+            out.append(o)
+        return {"name": name, "steps": out}
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def custom_flows():
+    with st.database() as db:
+        rows = db.execute("SELECT * FROM auto_flows ORDER BY id").fetchall()
+    return [{"id": r["id"], "key": f"c{r['id']}", "name": r["name"], "steps": json.loads(r["steps"])}
+            for r in rows]
+
+
+def save_flow(f, fid=None):
+    with st.database() as db:
+        if fid:
+            n = db.execute("UPDATE auto_flows SET name = ?, steps = ?, updated = ? WHERE id = ?",
+                           (f["name"], json.dumps(f["steps"], ensure_ascii=False), time.time(), fid)).rowcount
+            return fid if n else None
+        return db.execute("INSERT INTO auto_flows (name, steps, updated) VALUES (?, ?, ?)",
+                          (f["name"], json.dumps(f["steps"], ensure_ascii=False), time.time())).lastrowid
+
+
+def delete_flow(fid):
+    """Rules that used the flow are disabled (not deleted: the user may repoint them)."""
+    with st.database() as db:
+        db.execute("UPDATE auto_rules SET enabled = 0 WHERE flow = ?", (f"c{fid}",))
+        return db.execute("DELETE FROM auto_flows WHERE id = ?", (fid,)).rowcount
+
+
+def _resolve(s):
+    """Stored custom step -> runnable step (DO_MENU key -> do tuple + label)."""
+    if isinstance(s.get("do"), str):
+        if s["do"] not in DO_MENU:
+            return {"say": f"⚠️ 已移除的動作 {s['do']}"}
+        label, do = DO_MENU[s["do"]]
+        return {**s, "do": do, "label": label}
+    return s
+
+
+def flows():
+    """Built-in FLOWS plus custom flows ("c<id>")."""
+    out = dict(FLOWS)
+    for f in custom_flows():
+        out[f["key"]] = (f["name"], [_resolve(s) for s in f["steps"]])
+    return out
 
 
 def rules(enabled_only=False):
@@ -435,7 +574,49 @@ def next_context():
         print("[AutoEngine context]", repr(e), flush=True)
         return None
     _out["payload"] = p
+    try:
+        c = json.loads(p)["ctx"]
+        mode = {"study": "讀書中", "break": "休息中"}.get(c.get("mode"), "待命")
+        co2 = f"CO₂ {c['co2']:.0f}" if isinstance(c.get("co2"), (int, float)) else "CO₂ —"
+        set_alias("Context-I_314833008", f"{co2}・{mode}")
+    except (ValueError, KeyError, TypeError):
+        pass
     return p
+
+
+# ---------- live status as IoTtalk DF aliases (shown on the project GUI) ----------
+
+ALIAS = None          # (server URL, device id), set by SA.py; None = off (tests, Dashboard)
+_alias = {}           # df -> last alias sent
+
+
+def set_alias(df, status):
+    """Show `status` next to this device's feature name on the IoTtalk GUI.
+    Sent only when it changes, in a thread (never blocks the DA loop)."""
+    if not ALIAS:
+        return
+    text = f"{df}｜{status}"[:60]
+    if _alias.get(df) == text:
+        return
+    _alias[df] = text
+
+    def go():
+        import requests
+        try:
+            r = requests.get(f"{ALIAS[0]}/set_alias/{ALIAS[1]}/{df}/alias", params={"name": text}, timeout=10)
+            r.raise_for_status()
+        except Exception as e:
+            _alias.pop(df, None)             # retry on the next change / sample
+            print("[AutoEngine alias]", df, repr(e)[:120], flush=True)
+    threading.Thread(target=go, daemon=True).start()
+
+
+def flow_alias():
+    with _lock:
+        names = [r["flow"] for r in _running.values()]
+    fl = flows()
+    set_alias("FlowCommand-O_314833008",
+              "執行中：" + "、".join(fl.get(n, (n,))[0] for n in names) if names else "待命")
 
 
 def channel():
@@ -486,8 +667,11 @@ def receive_verdict(data, now=None):
     except ValueError:
         ctx = {}
     write_state({"t": now, "sent": sent, "true": sorted(hold), "n": v.get("n"), "ctx": ctx})
+    set_alias("RuleFired-O_314833008", f"{len(hold)}/{v.get('n', '?')} 條成立")
     for r in fired:
-        label = FLOWS[r["flow"]][0]
+        if r["flow"] not in (fl := flows()):
+            continue
+        label = fl[r["flow"]][0]
         rid = start(r["flow"], f"規則：{r['name']}")
         # Discord buttons (bot renders them; a click goes back through IoTtalk)
         buttons = ([["停止這次流程", f"stop:{rid}"]] if rid else []) + [
@@ -507,6 +691,8 @@ def describe(step):
         return "Discord：" + step["say"][:30]
     if "notify" in step:
         return "Windows 通知：" + step["notify"][:30]
+    if "label" in step:
+        return step["label"]
     if "do" in step:
         t, a = step["do"][:2]
         v = step["do"][2] if len(step["do"]) > 2 else None
@@ -528,7 +714,7 @@ def describe(step):
 
 
 def plan(name):
-    label, steps = FLOWS[name]
+    label, steps = flows()[name]
     return label, [describe(s) + (" （條件）" if s.get("when") else "") for s in steps]
 
 
@@ -548,7 +734,7 @@ def _save(rid, flow, source, status, steps, started):
 
 
 def start(name, source="手動", sync=False):
-    if name not in FLOWS:
+    if name not in flows():
         return None
     with _lock:
         if any(r["flow"] == name for r in _running.values()):
@@ -628,11 +814,12 @@ def _light(color=None, brightness=None):
 
 
 def run_flow(rid, name, source):
-    label, steps = FLOWS[name]
+    label, steps = flows()[name]
     log = [[describe(s), "wait", ""] for s in steps]
     started = time.time()
     saved, mark = {}, started
     _save(rid, name, source, "running", log, started)
+    flow_alias()
     status = "done"
     try:
         for i, s in enumerate(steps):
@@ -704,6 +891,7 @@ def run_flow(rid, name, source):
         with _lock:
             _running.pop(rid, None)
         _save(rid, name, source, status, log, started)
+        flow_alias()
     marks = {"ok": "✓", "skip": "⏭", "fail": "✗", "timeout": "⌛", "stop": "■", "wait": "·", "run": "…"}
     word = {"done": "完成", "partial": "部分失敗", "stopped": "已停止", "error": "出錯"}[status]
     announce(f"🤖 流程「{label}」{word}（{source}）：" + " ".join(marks[x[1]] for x in log))
@@ -808,7 +996,7 @@ def parse_rule(text):
         return None, ["條件最多 5 個"]
     flow = next((f for ws, f in FLOW_WORDS if any(w in then for w in ws)), "remind")
     head = re.sub(r"^(如果|當|假如|要是)", "", raw.split("就")[0]).strip()
-    name = (f"{head}：{raw.split('就', 1)[1].strip()}" if flow == "remind" else f"{head}→{FLOWS[flow][0]}")[:40]
+    name = (f"{head}：{raw.split('就', 1)[1].strip()}" if flow == "remind" else f"{head}→{flows()[flow][0]}")[:40]
     return clean_rule({"name": name, "conds": conds, "flow": flow, "cooldown": 1800}), []
 
 
@@ -817,8 +1005,8 @@ def parse_rule(text):
 def execute(action, value):
     name, _, mode = str(value or "").partition(":")
     if action == "flow":
-        if name not in FLOWS:
-            return "可用流程：" + "、".join(f"{k}（{v[0]}）" for k, v in FLOWS.items())
+        if name not in flows():
+            return "可用流程：" + "、".join(f"{k}（{v[0]}）" for k, v in flows().items())
         label, steps = plan(name)
         if mode == "dry":
             return f"🤖 {label}（預覽，未執行）：" + " → ".join(steps)
@@ -845,15 +1033,16 @@ def execute(action, value):
             return "🤖 沒有建立規則：" + "；".join(notes)
         rid = add_rule(rule)
         cond = " 且 ".join(f"{CTX[k][0]} {o} {v}" for k, o, v in rule["conds"])
-        return (f"🤖 已新增規則 #{rid}「{rule['name']}」：{cond} → {FLOWS[rule['flow']][0]}"
+        return (f"🤖 已新增規則 #{rid}「{rule['name']}」：{cond} → {flows()[rule['flow']][0]}"
                 f"（IoTtalk Join 34 下一次判斷就生效）" + ("；" + "；".join(notes) if notes else ""))
     if action == "flows":
-        return "🤖 流程：" + "；".join(f"{k}（{v[0]}，{len(v[1])} 步）" for k, v in FLOWS.items())
+        return "🤖 流程：" + "；".join(f"{k}（{v[0]}，{len(v[1])} 步）" for k, v in flows().items())
     if action == "rules":
         st_ = read_state()
         hold = set(st_.get("true", []))
+        fl = flows()
         lines = [f"{'🟢' if r['id'] in hold else '⚪'}{'' if r['enabled'] else '（停用）'} {r['name']} → "
-                 f"{FLOWS[r['flow']][0]}" for r in rules()]
+                 f"{fl.get(r['flow'], (r['flow'],))[0]}" for r in rules()]
         when = time.strftime("%H:%M:%S", time.localtime(st_["t"])) if st_.get("t") else "尚未"
         return f"⚙️ 規則（IoTtalk 最近判斷 {when}）：\n" + "\n".join(lines)
     return f"不支援的自動化指令：{action}"

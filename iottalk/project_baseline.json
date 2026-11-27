@@ -1,5 +1,11 @@
 {
  "devices": {
+  "Bulb": {
+   "out": [
+    "Color-O",
+    "Luminance-O"
+   ]
+  },
   "GPS": {
    "in": [
     "Geolocation"
@@ -37,12 +43,6 @@
    "out": [
     "FlowCommand-O_314833008",
     "RuleFired-O_314833008"
-   ]
-  },
-  "b9bb.Bulb": {
-   "out": [
-    "Color-O",
-    "Luminance-O"
    ]
   },
   "discordbridge314833008": {
@@ -334,7 +334,7 @@
    },
    "join_fn": null,
    "odf": [
-    "b9bb.Bulb.Color-O"
+    "Bulb.Color-O"
    ],
    "odf_info": [
     11,
@@ -534,7 +534,7 @@
    },
    "join_fn": null,
    "odf": [
-    "b9bb.Bulb.Luminance-O"
+    "Bulb.Luminance-O"
    ],
    "odf_info": [
     984
@@ -603,7 +603,7 @@
    },
    "join_fn": null,
    "odf": [
-    "b9bb.Bulb.Color-O"
+    "Bulb.Color-O"
    ],
    "odf_info": [
     11,
@@ -789,5 +789,5 @@
   }
  },
  "project": "1227",
- "taken": 1795768456.604883
+ "taken": 1795817036.421268
 }

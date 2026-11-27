@@ -28,7 +28,8 @@ class Fake:
         self.data = {"in_device": [
             {"p_idf_list": [["Temperature_314833008", 11], ["CO2_314833008", 12]], "p_dm_name": ["m2hw7314833008", 5, False], "in_do_id": 1},
             {"p_idf_list": [["RainProb-I_314833008", 13]], "p_dm_name": ["infohub314833008", 6, False], "in_do_id": 2}],
-            "out_device": [{"p_odf_list": [["message-o-314833008-v2", 21]], "p_dm_name": ["weatherreceiver314833008_v2", 7, False], "out_do_id": 3}],
+            "out_device": [{"p_odf_list": [["message-o-314833008-v2", 21]], "p_dm_name": ["weatherreceiver314833008_v2", 7, False], "out_do_id": 3},
+                           {"p_odf_list": [["Color-O", 22]], "p_dm_name": ["b9bb.Bulb", 8, False], "out_do_id": 4}],
             "join": [[100, "Join 37", 36], [101, "Join 30", 29]]}
         self.stage = {100: {"all_idfo_id": [12, 11], "all_idf_info": [["sample"], ["sample"]], "all_idf_fn_id": [-1, -1],
                             "join_fn_id": 1001, "join_index": [2, 1], "odf_info": [11]},
@@ -54,6 +55,7 @@ s = snap.snapshot(f)
 j = s["joins"]["Join 37"]
 assert j["inputs"]["m2hw7314833008.Temperature_314833008"]["arg"] == 1 and j["join_fn"]["code"] == CODE[1001]
 assert s["joins"]["Join 30"]["inputs"]["infohub314833008.RainProb-I_314833008"]["fn"]["sha"]
+assert s["devices"]["Bulb"] == {"out": ["Color-O"]}
 assert "pass" not in json.dumps(s) and s["devices"]["m2hw7314833008"]["in"] == ["CO2_314833008", "Temperature_314833008"]
 
 assert "尚未建立基準" in snap.check(f)["changes"][0]
@@ -67,6 +69,8 @@ CODE[1002] = "def run(*args):\n    return 'edited'\n"
 g.stage[100] = {**g.stage[100], "join_fn_id": 1002, "join_index": [1, 2]}
 g.data["join"] = [[100, "Join 37", 36]]
 g.data["out_device"][0]["p_dm_name"][1] = 99
+g.data["out_device"][1]["p_dm_name"][0] = "1cfa.Bulb"                 # Bulb page reloaded: new prefix
+g.data["in_device"][0]["p_idf_list"][0][0] = "Temperature_314833008｜CO₂ 800"   # live alias
 ch = snap.check(g)["changes"]
 assert ch[0].startswith("❌ Join 30 不見了"), ch
 assert "⚠️ Join 37 Join 函式被改了" in ch and any("參數順序 1 → 2" in c for c in ch), ch

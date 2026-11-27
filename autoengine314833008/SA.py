@@ -26,6 +26,7 @@ exec_interval = 1  # IDF/ODF interval
 smart_timer.init_db()
 automation.init()
 automation.recover()
+automation.ALIAS = (ServerURL, device_id)   # live status on the IoTtalk GUI (DF aliases)
 
 
 # IDF: context snapshot + enabled rules -> Join 34 IDF function (rule evaluator)
@@ -51,4 +52,6 @@ def FlowCommand_O_314833008(data):
 
 
 def on_register(r):
+    automation._alias.clear()                 # (re)registered: aliases may be reset, send again
+    automation.flow_alias()
     print(f'Device name: {r["d_name"]}')

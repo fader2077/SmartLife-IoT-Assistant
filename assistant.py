@@ -90,7 +90,7 @@ def validate(intent):
             return {"intent": k, "action": intent["action"],
                     "value": str(intent.get("value", "")).strip()}
         if k == "auto" and intent.get("action") in ("flow", "stop", "flows", "rules") and re.fullmatch(
-                r"([a-z_]{1,20}(:dry)?)?", str(intent.get("value", ""))):
+                r"([a-z0-9_]{1,20}(:dry)?)?", str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"], "value": str(intent.get("value", ""))}
         if k == "market" and intent.get("action") in mk and re.fullmatch(
                 mk[intent["action"]], str(intent.get("value", ""))):

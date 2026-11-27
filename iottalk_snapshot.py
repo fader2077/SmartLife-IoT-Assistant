@@ -19,6 +19,7 @@ The watchdog runs check() once a day after the 05:00 reset and posts the
 result to Discord; the Dashboard IoTtalk tab shows the latest result.
 """
 import hashlib
+import re
 import json
 import sys
 import time
@@ -52,11 +53,12 @@ def snapshot(c=None):
     devices = {}
     for side, feats, key in (("in", "p_idf_list", "in_do_id"), ("out", "p_odf_list", "out_do_id")):
         for o in d[f"{side}_device"]:
-            model = o["p_dm_name"][0] if o["p_dm_name"][1] is None else o["p_dm_name"][0]
-            fs = sorted(f[0] for f in o[feats])
+            # bound platform devices show "b9bb.Bulb" (new prefix every page load): compare as "Bulb"
+            model = re.sub(r"^[0-9a-z]{4}\.(?=\w+$)", "", o["p_dm_name"][0])
+            fs = sorted(rb.feature(f[0]) for f in o[feats])
             devices.setdefault(model, {})[side] = fs
             for f in o[feats]:
-                names[f[1]] = f"{model}.{f[0]}"
+                names[f[1]] = f"{model}.{rb.feature(f[0])}"
     cache, joins = {}, {}
     for na, jname, _idx in d["join"]:
         m = c.post("/get_monitor_info", {"na_id": na}).json()

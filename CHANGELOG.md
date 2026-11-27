@@ -396,3 +396,12 @@
 - Rule notices carry buttons; the bot accepts only `stop:<run>`, `snooze:<rule>:<s>`, `disable:<rule>` and sends the click through IoTtalk. `auto_rules.snooze_until`.
 - `iottalk_snapshot.py` + `iottalk/project_baseline.json`: project as code; daily drift check after the 05:00 reset (watchdog), on demand from the Dashboard. Function source fetched with classgui `/get_function_info`.
 - `automation.parse_rule`: rule-based sentence parser (times, weekdays, timer mode, metrics with comparison words, idle minutes); unknown clauses are refused, never guessed. Discord / Dashboard text -> `auto_rule` intent -> IoTtalk -> AutoEngine `rule_add`; Dashboard `/api/auto/parse` previews into the form. New `remind` flow speaks the rule's own text.
+
+## 2026-11-28 — Flow editor, habit suggestions, live status as IoTtalk DF aliases
+
+- Custom flows (`auto_flows`, key `c<id>`): built in the new Dashboard tab 流程設計 from the same step kinds as the built-in flows. `automation.clean_flow` validates server side: known step kinds only, values clamped, a `do` step must name a `DO_MENU` entry (11 fixed device actions), `event` must be in `EVENTS`, conditions use the rule validator. `automation.flows()` merges built-in and custom flows; every place that looked up `FLOWS` now uses it. Deleting a flow disables the rules that used it. `/api/auto/flow`; `/api/auto` adds `custom`, `menu`, `habits`. The `auto` intent now accepts digits in the flow key.
+- `habits.py`: suggestions from the last 28 days (study sessions >= 5 min starting in the same 30-minute slot on >= 3 days, split weekday / weekend; M2 hours over a threshold on >= 3 days). Each comes with its evidence; adopt goes through `clean_rule`; dismissed keys in `kv`. `/api/auto/habit`.
+- AutoEngine sets DF aliases (csmapi `/set_alias`, the same call DAN.set_alias makes) so the IoTtalk GUI shows live status on its blocks: context (CO2, timer mode), rules true / sent, running flows. Sent only on change, in a thread; re-sent after registration. `iottalk_rebind.feature()` strips the status (after "｜") wherever feature names are read from the GUI.
+- `iottalk_snapshot`: bound platform devices are compared by model ("b9bb.Bulb" -> "Bulb"); before, every Bulb page reload showed as drift although the docstring said bound names were ignored. Baseline re-saved (Bulb names only).
+- Real E2E: custom flow run from the Dashboard and from a rule decided by Join 34 (7/7 steps both times, Bulb restored), aliases read back from the server. `tests/test_habits.py`; test_automation and test_snapshot extended. 29/29 PASS.
+
