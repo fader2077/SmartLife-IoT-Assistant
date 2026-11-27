@@ -127,24 +127,54 @@ def page(title, notes, dark=False):
 
 # 1 title ---------------------------------------------------------------
 s = page(None, "開場：專題名稱與一句話介紹。", dark=True)
-text(s, 0.9, 1.7, 11.5, 1.0, "SmartLife IoT Assistant", 48, WHITE, True)
-text(s, 0.9, 2.75, 11.5, 0.8, "基於 IoTtalk 的多模態智慧生活、學習與環境管理系統",
+text(s, 0.9, 1.7, 11.5, 1.0, "SmartLife Desktop", 48, WHITE, True)
+text(s, 0.9, 2.75, 11.5, 0.8, "基於 IoTtalk 的 Windows 智慧電腦管理與自動化系統",
      26, MINT)
-for i, (lbl, t) in enumerate([("D", "Discord"), ("V", "語音"),
-                              ("W", "Dashboard")]):
-    badge(s, 0.9 + i * 2.3, 4.15, lbl, TEAL if i != 1 else AMBER)
-    text(s, 1.6 + i * 2.3, 4.2, 1.6, 0.6, t, 16, WHITE)
+for i, (lbl, t) in enumerate([("D", "Discord"), ("W", "Dashboard"),
+                              ("I", "IoTtalk 自動化")]):
+    badge(s, 0.9 + i * 2.6, 4.15, lbl, TEAL if i != 2 else AMBER)
+    text(s, 1.6 + i * 2.6, 4.2, 1.9, 0.6, t, 16, WHITE)
 text(s, 0.9, 5.6, 11.5, 0.9, ["物聯網應用設計與實作　｜　國立陽明交通大學",
                               "學號 314833008　｜　IoTtalk Project：SmartLife_314833008"],
      16, MINT)
 
+
+def table(s, x, y, widths, rows, h=0.5, fs=14):
+    tbl = s.shapes.add_table(len(rows), len(widths), Inches(x), Inches(y),
+                             Inches(sum(widths)), Inches(h * len(rows))).table
+    for c, wdt in enumerate(widths):
+        tbl.columns[c].width = Inches(wdt)
+    for r, row in enumerate(rows):
+        for c, val in enumerate(row):
+            cell = tbl.cell(r, c)
+            cell.fill.solid()
+            cell.fill.fore_color.rgb = DARK if r == 0 else (LIGHT if r % 2 else WHITE)
+            cell.text_frame.paragraphs[0].text = ""
+            run = cell.text_frame.paragraphs[0].add_run()
+            run.text = val
+            col = WHITE if r == 0 else {"PASS": GREEN, "NOT_RUN": AMBER, "BLOCKED": AMBER}.get(val, INK)
+            font(run, fs, col, r == 0 or val in ("PASS", "NOT_RUN", "BLOCKED"))
+            cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+
+
+def grid(s, items, cols=3, y0=1.5, h=2.5, gap=0.25):
+    w = (12.1 - gap * (cols - 1)) / cols
+    for i, (ic, hd, b) in enumerate(items):
+        x = 0.6 + (i % cols) * (w + gap)
+        y = y0 + (i // cols) * (h + gap)
+        card(s, x, y, w, h)
+        text(s, x + 0.3, y + 0.25, 0.8, 0.7, ic, 26)
+        text(s, x + 1.05, y + 0.3, w - 1.3, 0.6, hd, 20, DARK, True)
+        text(s, x + 0.3, y + 1.0, w - 0.6, h - 1.1, b.split("\n"), 14)
+
+
 # 2 motivation ------------------------------------------------------------
-s = page("動機：把生活助理做成「真的經過 IoTtalk」",
-         "參考 NTTU Hikari 專題，但不買硬體，所有功能都要讓資料流經 IoTtalk。")
-cards = [("不另購硬體", "使用課程 Cyber Device、既有 M2、電腦 Webcam／麥克風／喇叭與手機"),
-         ("IoTtalk 實際參與", "每個命令與裝置事件都經 Join 轉送，不是一般的 Discord Bot"),
-         ("多模態入口", "Discord、中文語音、Web Dashboard 共用同一個控制器"),
-         ("隱私與安全", "影像與語音在本機處理；定位只有本人可見；攝影機明確啟停")]
+s = page("動機：電腦是每天用最久的「IoT 裝置」",
+         "參考 NTTU Hikari 專題，但不買硬體；2026-11-26 範圍調整為以 Windows 電腦為核心，語音與 GPS 取消。")
+cards = [("不另購硬體", "使用課程 Cyber Device、既有 M2 氣象站、IoTtalk Bulb 與電腦本身"),
+         ("IoTtalk 實際參與", "每個命令與裝置事件都經 Join 轉送；規則與舒適度直接在 IoTtalk 函式中計算"),
+         ("以電腦為中心", "讀書、休息、分心、資源使用都發生在電腦上，最值得自動化"),
+         ("安全優先", "破壞性操作預設只預覽，需 Discord confirm:True；測試只動 pc_test 資料夾")]
 for i, (h, b) in enumerate(cards):
     x = 0.6 + (i % 2) * 6.15
     y = 1.6 + (i // 2) * 2.7
@@ -160,26 +190,26 @@ pic = s.shapes.add_picture(str(DOCS / "architecture.png"), Inches(0.6),
 pic.left = int((prs.slide_width - pic.width) / 2)
 
 # 4 numbers -----------------------------------------------------------------
-s = page("IoTtalk 實作規模", "數字皆為實際 Project 內容與 bot 註冊數。")
-stats = [("11", "Device Models"), ("14", "Joins"), ("47", "Slash Commands"),
-         ("6", "離線測試套件 PASS")]
+s = page("IoTtalk 實作規模", "數字皆為實際 Project 內容（專案快照）與 bot 註冊數。")
+stats = [("19", "裝置物件"), ("33", "Joins"), ("100", "Slash Commands（上限）"),
+         ("28", "離線測試檔 PASS")]
 for i, (n, l) in enumerate(stats):
     x = 0.6 + i * 3.05
     card(s, x, 1.7, 2.8, 2.3, MINT)
     text(s, x, 1.85, 2.8, 1.3, n, 60, DARK, True, PP_ALIGN.CENTER)
     text(s, x, 3.15, 2.8, 0.6, l, 16, MUTED, align=PP_ALIGN.CENTER)
 text(s, 0.6, 4.4, 12.1, 2.6, [
-    [("自建裝置：", {"bold": True}), ("DiscordBridge、M2、WeatherReceiver_v2、TimerBridge、SmartTimer、"
-                                     "MusicPlayer、PoseMonitor、TripLogger、VoiceAssistant", {})],
-    [("平台裝置：", {"bold": True}), ("Bulb、GPS（手機頁面）", {})],
-    [("命令匯流：", {"bold": True}), ("TimerCommand-I → TimerControl-O／MusicControl-O／PoseControl-O／VoiceControl-O", {})],
-    [("事件回流：", {"bold": True}), ("TimerEvent-I、MusicStatus-I、Posture-I、VoiceCommand-I → TimerNotify-O", {})]],
+    [("電腦端裝置：", {"bold": True}), ("TimerBridge、SmartTimer、MusicPlayer、PCAgent、FunHub、"
+                                      "MarketWatch、SceneController、InfoHub、AutoEngine", {})],
+    [("既有裝置：", {"bold": True}), ("DiscordBridge → Bulb、M2 → WeatherReceiver_v2（Join 2／3／5／6／7 不動）", {})],
+    [("命令匯流：", {"bold": True}), ("TimerCommand-I → *Control-O／*Request-O／FlowCommand-O", {})],
+    [("事件回流：", {"bold": True}), ("各裝置 *-I → TimerNotify-O → Discord／Dashboard", {})]],
      16, bullet=True)
 
 # 5 protocol ------------------------------------------------------------------
 s = page("命令／事件協定：一定經過 IoTtalk",
          "只有 TimerBridge ODF 收到（received=1）的事件才會通知 Discord，因此每個通知都證明資料走過 IoTtalk。")
-steps = ["Discord／語音／網頁", "SQLite 命令佇列", "TimerCommand-I", "Join → *Control-O",
+steps = ["Discord／網頁／流程", "SQLite 命令佇列", "TimerCommand-I", "Join → *-O",
          "裝置執行", "*-I → TimerNotify-O", "Discord 通知"]
 for i, st in enumerate(steps):
     x = 0.6 + i * 1.78
@@ -196,158 +226,122 @@ for i, (h, b) in enumerate(guar):
     text(s, x + 0.3, 3.9, 3.3, 0.6, h, 20, TEAL, True)
     text(s, x + 0.3, 4.55, 3.3, 1.6, b, 16)
 
-# 6 light & weather -----------------------------------------------------------
-s = page("燈光控制與 M2 環境資訊", "亮度問題的修正是本專題重要的除錯經驗。")
-card(s, 0.6, 1.5, 5.9, 5.4)
-text(s, 0.9, 1.7, 5.4, 0.6, "Discord／語音 → Bulb", 22, DARK, True)
-text(s, 0.9, 2.4, 5.4, 4.3, [
-    "/light red、/brightness 50、/off、/on 實測 PASS",
-    "IoTtalk 對 Luminance-O 依 Min/Max 縮放：同樣送 0.5，三次觀察到 0.0、99、0.298",
-    "修正：Join 3 改用 lum_full_314833008（固定 100），亮度改由 DiscordBridge 乘進 RGB",
-    "結果：50% 呈暗紅、/off 為 rgb(0,0,0)"], 15, bullet=True)
-card(s, 6.85, 1.5, 5.9, 5.4)
-text(s, 7.15, 1.7, 5.4, 0.6, "M2 → WeatherReceiver → /weather", 22, DARK, True)
-text(s, 7.15, 2.4, 5.4, 4.3, [
-    "Join 5／6／7 以 IDF 函式加上 DF 名稱，送到 string ODF",
-    "超過 30 秒未更新即標示「資料已過期」（M2 斷流期間實測 PASS）",
-    "實測數值例：25.94 °C、61.71 %、459 ppm",
-    "一律註明「遠端量測，非本房間」，不作健康判斷"], 15, bullet=True)
+# 6 timer & life ----------------------------------------------------------------
+s = page("SmartTimer、音樂與燈光", "所有計時與音樂命令都經 IoTtalk；音樂只播放合法來源。")
+grid(s, [("⏱", "專注／休息", "/study /break /pomodoro\n藍燈 → 綠燈；離開電腦自動暫停"),
+         ("🔔", "提醒", "/remind /water /alarm\n台灣時區；每日／每週總結"),
+         ("✅", "待辦與行事曆", "/todo_*、/calendar\n重啟後資料仍在"),
+         ("🎵", "本機音樂", "播放、暫停、上下首、音量\n先回已送出，再回已執行"),
+         ("🎧", "Spotify", "官方歌單連結＋Windows 媒體控制\n不用 Web API、不轉播"),
+         ("💡", "燈光與 M2", "Bulb 顏色亮度；M2 過期 30 秒即標示\n註明為遠端量測")])
 
-# 7 study & life ----------------------------------------------------------------
-s = page("學習與生活：計時、提醒、待辦、音樂", "所有計時與音樂命令都經 IoTtalk；音樂只播放合法來源。")
-items = [("⏱", "專注／休息", "/study /break /timer /stop\n到期藍燈→綠燈"),
-         ("🔔", "提醒", "/remind /water /alarm\n鬧鐘使用台灣時區"),
-         ("✅", "待辦", "/todo_add list done delete\n依使用者隔離"),
-         ("🎵", "本機音樂", "播放、暫停、上下首、音量\n曲終自動下一首"),
-         ("🎧", "Spotify", "/spotify 官方歌單連結\n不做語音控制"),
-         ("🌙", "/sleep", "關燈、停止計時與喝水提醒\n保留鬧鐘並列出待辦")]
-for i, (ic, h, b) in enumerate(items):
-    x = 0.6 + (i % 3) * 4.1
-    y = 1.5 + (i // 3) * 2.75
-    card(s, x, y, 3.85, 2.5)
-    text(s, x + 0.3, y + 0.25, 0.8, 0.7, ic, 26)
-    text(s, x + 1.05, y + 0.3, 2.6, 0.6, h, 20, DARK, True)
-    text(s, x + 0.3, y + 1.05, 3.3, 1.3, b.split("\n"), 15)
+# 7 pc ------------------------------------------------------------------
+s = page("PC Monitor 與 Desktop Controller", "破壞性操作必須明確授權；Dashboard 只能預覽或操作測試資料夾。")
+grid(s, [("📊", "監控", "CPU、RAM、磁碟、網路、程序\n吃滿 CPU、連續使用太久會提醒"),
+         ("📵", "防分心", "分心網站／程式統計與每日上限\n讀書時自動專注模式（選用）"),
+         ("🖥", "控制", "音量、通知、允許清單開程式\n鎖定、關螢幕"),
+         ("🧹", "清理", "預設只預覽；confirm:True 才刪除\n測試只操作 pc_test/"),
+         ("📸", "關閉前截圖", "關閉視窗前在本機存截圖\n不上傳"),
+         ("🩺", "/health", "服務、IoTtalk、網路、裝置往返秒數\n一次檢查")])
 
-# 8 pose ------------------------------------------------------------------
-s = page("Webcam 姿態辨識（MediaPipe，本機推論）",
-         "使用者在鏡頭前完成校準、姿勢提醒、久坐 30 秒、離席、回座、停止的實測。")
-states = [("UNKNOWN", GRAY), ("PRESENT", GREEN), ("POSTURE_WARNING", AMBER), ("AWAY", TEAL)]
-for i, (st, c) in enumerate(states):
-    x = 0.6 + i * 3.1
-    sh = card(s, x, 1.6, 2.8, 0.9, c)
-    text(s, x, 1.6, 2.8, 0.9, st, 16, WHITE, True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE)
-text(s, 0.6, 2.9, 6.0, 4.0, [
-    "visibility < 0.5 → UNKNOWN，不硬判",
-    "肩膀傾斜 > 0.18，或頭高低於校準值 70% → 姿勢提醒（冷卻 60 秒）",
-    "離席需持續 5 秒；久坐門檻可設（Demo 30 秒），每次只提醒一次",
-    "/posture_snapshot：只在下指令時拍原圖與骨架圖"], 16, bullet=True)
-card(s, 7.0, 2.9, 5.7, 3.9, MINT)
-text(s, 7.3, 3.1, 5.2, 3.6, [
-    [("實測 PASS", {"bold": True, "color": DARK, "size": 20})],
-    "校準完成 → 姿勢提醒 → 久坐提醒",
-    "偵測到離席 → 偵測到回座",
-    "/posture_stop 後攝影機可被其他程式重新開啟（確認已釋放）",
-    "影像不儲存、不上傳、不經 IoTtalk"], 16)
+# 8 hubs -------------------------------------------------------------------
+s = page("FunHub、MarketWatch、InfoHub", "三個新 IoTtalk 裝置，各有自己的命令 ODF 與結果 IDF。")
+grid(s, [("🔮", "FunHub", "塔羅、星座官方連結、梗圖\n幸運色 → Bulb、學習扭蛋、每日問答"),
+         ("💹", "MarketWatch", "幣安公開行情、台股\n走勢圖、價格警示（不交易）"),
+         ("🌦", "InfoHub", "天氣、地震、匯率、新聞\n臺鐵／高鐵／公車、官方訂票連結")], h=3.0)
+text(s, 0.6, 4.9, 12.1, 2.0, [
+    "Join 22／23、24／25、28／29：TimerCommand-I → 裝置 ODF；結果 IDF → TimerNotify-O",
+    "資料來源：中央氣象署、Open-Meteo、TDX、幣安、臺灣證交所等公開 API",
+    "行情與運勢僅供參考或娛樂，不構成建議"], 16, bullet=True)
 
-# 9 gps -------------------------------------------------------------------
-s = page("手機 GPS 行程與地理圍欄",
-         "平台 GPS 頁面每次重新整理都會換名稱，需要重新綁定，這列在系統限制。")
-flow = ["手機 GPS 頁面\n（授權定位）", "Geolocation\n[lat, lng]", "Join 18\nlatlng 字串函式",
-        "TripLogger\n過濾・距離・圍欄", "Discord\n（僅本人可見）"]
-for i, f in enumerate(flow):
-    x = 0.6 + i * 2.5
-    card(s, x, 1.6, 2.15, 1.4, MINT if i in (0, 4) else LIGHT)
-    text(s, x, 1.6, 2.15, 1.4, f.split("\n"), 14, DARK, True, PP_ALIGN.CENTER,
-         MSO_ANCHOR.MIDDLE, space=2)
-    if i < 4:
-        arrow(s, x + 2.17, 2.15, 0.3)
-text(s, 0.6, 3.5, 12.1, 3.3, [
-    "實測：手機 → IoTtalk → TripLogger 每秒收到定位（最後定位 0.2 秒前）",
-    "過濾開頁時的 0,0、超出範圍、> 50 m/s 跳點；< 5 m 抖動不計距離；Haversine 計算",
-    "地理圍欄 1.2 倍遲滯；進入時觸發 TTS「歡迎回家」",
-    "Google Maps URL（不需 API key）：目前位置與步行路線；Leaflet + OSM 本機地圖",
-    "座標不寫入紀錄檔，Dashboard 只綁定 127.0.0.1"], 16, bullet=True)
+# 9 iottalk compute ------------------------------------------------------------
+s = page("在 IoTtalk 上運算：IDF 函式與多輸入 Join",
+         "本機只送資料；判斷寫在 IoTtalk 的函式裡，改函式就能改行為。")
+rows = [("Join", "輸入", "函式", "輸出"),
+        ("30", "降雨機率 RainProb-I", "IDF 函式 rainalert", "≥60% → 帶傘提醒"),
+        ("31", "M2 溫度＋室外溫度", "Join 函式 tempdiff", "室內外溫差"),
+        ("34", "情境快照 Context-I", "IDF 函式 autorules", "成立的規則 → RuleFired-O"),
+        ("37", "M2 溫度＋濕度＋CO₂", "Join 函式 comfort", "舒適度 0–100"),
+        ("32／33", "SimPanel（不綁定）", "Simulation 示範", "Bulb 顏色、降雨提醒")]
+table(s, 0.6, 1.5, [1.2, 3.6, 3.4, 3.9], rows, 0.62, 15)
+text(s, 0.6, 5.5, 12.1, 1.5, [
+    "每天 05:00 平台重置：自動重新綁定並開啟專案",
+    "05:20 專案快照：與 Git 中的基準比對 Join、函式原始碼、參數順序，有差異才通知"], 16, bullet=True)
 
-# 10 voice + scenes ------------------------------------------------------------
-s = page("語音助理與情境自動化",
-         "語音與情境都只送出白名單命令；Spotify 依開發者政策不接受語音控制。")
-card(s, 0.6, 1.5, 5.3, 5.4)
-text(s, 0.9, 1.7, 4.8, 0.6, "中文語音助理", 22, DARK, True)
-text(s, 0.9, 2.4, 4.8, 4.3, [
-    "STT：faster-whisper small（本機 CPU）",
-    "TTS：Windows 系統語音 Yating／Zhiwei（離線）",
-    "規則式意圖：燈光、溫度、讀書、音樂、待辦、晚安、拍照",
-    "「用 Spotify 播放…」→ 拒絕並引導 /spotify",
-    "角色：一般、熱血教練、科技發表（原創風格）"], 15, bullet=True)
-rows = [("讀書模式", "計時＋藍燈＋專注音樂＋姿態＋TTS", "PASS"),
-        ("專注結束", "綠燈＋休息曲＋TTS", "PASS"),
-        ("睡前", "關燈＋停音樂＋釋放攝影機＋TTS 晚安", "PASS"),
-        ("久坐／姿勢", "TTS 提醒", "NOT_RUN"),
-        ("回家（圍欄）", "TTS 歡迎回家", "NOT_RUN")]
-tbl = s.shapes.add_table(len(rows) + 1, 3, Inches(6.2), Inches(1.5),
-                         Inches(6.5), Inches(4.6)).table
-for c, wdt in enumerate((1.6, 3.6, 1.3)):
-    tbl.columns[c].width = Inches(wdt)
-for r, row in enumerate([("情境", "連動", "實測")] + rows):
-    for c, val in enumerate(row):
-        cell = tbl.cell(r, c)
-        cell.fill.solid()
-        cell.fill.fore_color.rgb = DARK if r == 0 else (LIGHT if r % 2 else WHITE)
-        cell.text_frame.paragraphs[0].text = ""
-        run = cell.text_frame.paragraphs[0].add_run()
-        run.text = val
-        col = WHITE if r == 0 else (GREEN if val == "PASS" else
-                                    (AMBER if val == "NOT_RUN" else INK))
-        font(run, 14, col, r == 0 or c == 2)
-        cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+# 10 autoengine ----------------------------------------------------------------
+s = page("AutoEngine：主動情境規則＋多步驟流程",
+         "規則在 IoTtalk Join 34 判斷；流程只能用 automation.py 內固定的安全步驟。")
+steps = ["情境快照\n每 15 秒", "Context-I", "Join 34\n判斷規則", "RuleFired-O", "多步驟流程", "Discord＋按鈕"]
+for i, st in enumerate(steps):
+    x = 0.6 + i * 2.08
+    card(s, x, 1.5, 1.8, 1.2, MINT if i in (2, 4) else LIGHT)
+    text(s, x, 1.5, 1.8, 1.2, st.split("\n"), 14, DARK, True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE, space=2)
+    if i < len(steps) - 1:
+        arrow(s, x + 1.8, 1.95, 0.28)
+text(s, 0.6, 3.1, 6.0, 3.9, [
+    [("規則", {"bold": True, "color": DARK, "size": 18})],
+    "條件：CO₂、溫濕度、降雨、時間、星期、讀書中、CPU、閒置、公車、舒適度",
+    "預測：CO₂ 趨勢、30 分鐘後預測、異常程度",
+    "上升邊緣觸發＋冷卻＋暫停，不會重複轟炸",
+    "一句中文建規則：「如果濕度超過 95 就提醒我開除濕機」"], 15)
+text(s, 6.85, 3.1, 5.9, 3.9, [
+    [("流程（9 種）", {"bold": True, "color": DARK, "size": 18})],
+    "提醒、通風、下雨、離開、早晨、深度工作、CPU 過熱…",
+    "每步經 IoTtalk 送出並等待裝置回應，失敗重試一次",
+    "燈光暫存與還原、漸變、等待事件、條件跳過",
+    "Discord 按鈕：停止流程／暫停 1 小時／停用規則"], 15)
 
 # 11 dashboard -------------------------------------------------------------
-s = page("Web Dashboard（Flask，本機）",
-         "網頁按鈕只送白名單意圖給 bot，由同一個控制器經 IoTtalk 執行，避免兩套控制邏輯互相衝突。")
-tiles = ["燈泡狀態與顏色", "M2（過期標示）", "專注計時器", "本機音樂", "待辦",
-         "姿態監測", "裝置近期活動", "GPS 地圖", "系統事件紀錄"]
+s = page("Web Dashboard（React＋Tailwind CSS）",
+         "網頁按鈕只送白名單意圖給 bot，由同一個控制器經 IoTtalk 執行。")
+tiles = ["總覽", "生活", "電腦", "娛樂", "行情", "資訊", "IoTtalk", "自動化", "紀錄", "設定"]
 for i, t in enumerate(tiles):
-    x = 0.6 + (i % 3) * 2.45
-    y = 1.5 + (i // 3) * 1.75
-    card(s, x, y, 2.25, 1.5, MINT if i in (0, 2, 7) else LIGHT)
-    text(s, x, y, 2.25, 1.5, t, 15, DARK, True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE)
-text(s, 8.2, 1.5, 4.5, 5.3, [
-    [("運作方式", {"bold": True, "size": 20, "color": DARK})],
-    "每 2 秒輪詢 /api/state",
-    "按鈕 → ui_requests 表 → bot 執行 → IoTtalk → 裝置",
-    "結果同步回 Discord 並 TTS 播報",
-    [("實測", {"bold": True, "size": 20, "color": DARK})],
-    "「停止並釋放攝影機」「⏹」→ Discord 收到裝置回報（PASS）"], 15)
+    x = 0.6 + (i % 5) * 1.55
+    y = 1.6 + (i // 5) * 1.35
+    card(s, x, y, 1.4, 1.15, MINT if t in ("IoTtalk", "自動化", "設定") else LIGHT)
+    text(s, x, y, 1.4, 1.15, t, 16, DARK, True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE)
+text(s, 0.6, 4.5, 7.6, 2.5, [
+    "IoTtalk 分頁：classgui 資料畫出實際接線圖、Bulb 實際收到的顏色、Join 即時數值",
+    "自動化分頁：IoTtalk 判斷結果、情境快照、流程逐步進度",
+    "設定分頁：住家地區、安靜時段、音樂；淺色／深色主題"], 15, bullet=True)
+text(s, 8.6, 1.6, 4.1, 5.3, [
+    [("安全", {"bold": True, "size": 20, "color": DARK})],
+    "只綁定 127.0.0.1",
+    "CSP script-src 'self'",
+    "白名單 API、數值範圍檢查",
+    [("技術", {"bold": True, "size": 20, "color": DARK})],
+    "React 19、Vite 7、Tailwind 4",
+    "Flask 提供 API 與建置後的網頁",
+    "舊版介面保留在 /classic"], 15)
 
 # 12 tests -----------------------------------------------------------------
-s = page("測試結果", "只列實際測試；不提供辨識率或延遲數據，因為沒有系統性量測。")
-for i, (n, l, c) in enumerate([("6/6", "離線測試套件 PASS", GREEN),
-                               ("15", "真實端到端項目 PASS", GREEN),
-                               ("3", "NOT_RUN（待真人實測）", AMBER)]):
+s = page("測試結果", "只列實際測試；不提供延遲或準確率統計，因為沒有系統性量測。")
+for i, (n, l, c) in enumerate([("28/28", "離線測試檔 PASS", GREEN),
+                               ("40/40", "端到端項目 PASS（11/26）", GREEN),
+                               ("8", "進階功能真實驗證 PASS（11/27）", GREEN)]):
     x = 0.6 + i * 4.1
     card(s, x, 1.5, 3.85, 1.9, MINT)
     text(s, x, 1.55, 3.85, 1.1, n, 48, c, True, PP_ALIGN.CENTER)
     text(s, x, 2.7, 3.85, 0.5, l, 15, MUTED, align=PP_ALIGN.CENTER)
 text(s, 0.6, 3.8, 6.0, 3.2, [
-    [("端到端 PASS 例", {"bold": True, "color": DARK, "size": 18})],
-    "燈光 4 指令、/weather 與過期、計時與鬧鐘",
-    "音樂 8 指令、姿態全流程、手機 GPS",
-    "語音意圖與 TTS、讀書模式、睡前、Dashboard"], 15)
+    [("PASS 例", {"bold": True, "color": DARK, "size": 18})],
+    "Bulb、M2、計時、音樂、電腦 7 項、桌面 8 項",
+    "FunHub 7 項、行情 6 項、情境 4 項",
+    "AutoEngine 往返、11 步流程、Discord 按鈕、Join 37",
+    "Demo 錄影 13:27，67 段旁白（本機 Qwen3-TTS）"], 15)
 text(s, 6.85, 3.8, 5.9, 3.2, [
-    [("NOT_RUN", {"bold": True, "color": AMBER, "size": 18})],
-    "真人語音辨識率、F8 熱鍵、角色切換",
-    "實際走路的行程距離、圍欄進出、回家 TTS",
-    "Discord 斷線重連（程式有防護）"], 15)
+    [("NOT_RUN／BLOCKED", {"bold": True, "color": AMBER, "size": 18})],
+    "讀書自動專注模式：離線 PASS，真實情境未測",
+    "每日重置後 Bulb 自動綁定：平台網頁需手動"], 15)
 
 # 13 problems -------------------------------------------------------------
 s = page("技術問題與修正", "這些問題都在實作中真實遇到並解決。")
-probs = [("DA 下載被拆成 IDF／ODF 兩份", "合併為單一 DA，每個裝置只保留一個 UUID"),
-         ("執行兩天後裝置變成未綁定", "重新綁定；Bulb／GPS 網頁重新整理會換名稱"),
-         ("Luminance 數值被縮放", "Join 3 固定 100，亮度乘進 RGB；GPS 改傳字串"),
-         ("多裝置共用命令佇列", "target／source 分流＋claim_command 驗證"),
-         ("WeatherReceiver 收不到", "SA.py 直接實作 ODF 回呼，不依賴生成的空函式"),
-         ("音樂授權", "不從 YouTube 下載；使用 Internet Archive 公有領域錄音")]
+probs = [("Luminance 數值被縮放", "Join 3 固定 100，亮度乘進 RGB"),
+         ("每天 05:00 平台重置、專案被停止", "自動重新綁定＋開啟專案＋每日設定比對"),
+         ("DM 網頁只存到 IDF", "classgui /save_device_model 存完整 DM"),
+         ("多輸入 Join 參數順序", "明確指定 join_index，用已知輸出 100 驗證"),
+         ("規則冷卻後不再觸發", "只有觸發或已成立時才保持「成立」狀態"),
+         ("多裝置共用命令佇列", "target／source 分流＋claim_command 驗證")]
 for i, (p_, f) in enumerate(probs):
     x = 0.6 + (i % 2) * 6.15
     y = 1.5 + (i // 2) * 1.8
@@ -360,17 +354,16 @@ for i, (p_, f) in enumerate(probs):
 s = page("結論與未來展望", "謝謝聆聽，歡迎提問。", dark=True)
 text(s, 0.9, 1.6, 6.0, 4.8, [
     [("完成", {"bold": True, "color": AMBER, "size": 22})],
-    "不另購硬體，以 IoTtalk 串起 11 種裝置模型、14 條 Join",
-    "Discord、語音、網頁共用單一控制器",
+    "不另購硬體，以 IoTtalk 串起 19 個裝置物件、33 條 Join",
+    "規則、舒適度、降雨、溫差在 IoTtalk 函式中運算",
     "命令與事件具去重、過期與確認",
-    "影像、語音、定位皆以隱私優先"], 17, WHITE, space=10)
+    "平台每日重置後自動恢復並比對設定"], 17, WHITE, space=10)
 text(s, 7.2, 1.6, 5.4, 4.8, [
     [("未來", {"bold": True, "color": AMBER, "size": 22})],
-    "喚醒詞與 LLM 結構化工具呼叫（仍限白名單）",
-    "Bulb／GPS 固定 ID，免重新綁定",
+    "Bulb 固定 ID，免每日重新綁定",
     "每個裝置獨立的命令佇列",
-    "系統性量測辨識率與延遲",
-    "離席時自動暫停專注計時"], 17, WHITE, space=10)
+    "系統性量測延遲與規則誤觸發率",
+    "跨 IoTtalk 伺服器交換資料"], 17, WHITE, space=10)
 text(s, 0.9, 6.5, 11.5, 0.6, "Q & A", 24, MINT, True)
 
 prs.save(OUT)
