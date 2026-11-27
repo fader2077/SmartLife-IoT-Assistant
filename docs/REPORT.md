@@ -1,110 +1,83 @@
-# 基於 IoTtalk 的多模態智慧生活、學習與環境管理系統（SmartLife IoT Assistant）
+# SmartLife Desktop：基於 IoTtalk 的 Windows 智慧電腦管理與自動化系統
 
 - 課程：物聯網應用設計與實作（國立陽明交通大學）
 - 學號：314833008
 - IoTtalk Project：SmartLife_314833008（https://class.iottalk.tw）
-- 完成日期：2026-11-24
+- 完成日期：2026-11-27
 
-> 本報告只列出實際完成與實測的功能。每項測試都標記為 PASS、FAIL、NOT_RUN 或 BLOCKED。「離線測試」指以程式模擬 IoTtalk 轉送，不等於真實端到端測試；兩者在文中分開標示。
+> 本報告只列出實際完成與實測的功能，每項測試都標記為 PASS、FAIL、NOT_RUN 或 BLOCKED。「離線測試」指以程式模擬 IoTtalk 轉送，不等於真實端到端測試，兩者在文中分開標示。
 
 ---
 
 ## 1. 摘要
 
-本專題以 IoTtalk 為中介，整合 Discord Bot、M2 微氣象站、電腦 Webcam、麥克風、喇叭與手機 GPS，做成一套多模態智慧生活助理，不另外購買硬體。主要功能：
+本專題以 IoTtalk 為中介，把一台 Windows 電腦、Discord Bot、Web Dashboard、M2 微氣象站與 IoTtalk Bulb 串成一套智慧電腦管理與自動化系統，不另外購買硬體。所有控制命令與裝置事件都經過 IoTtalk Join 轉送；部分運算（降雨提醒、室內外溫差、舒適度、自動化規則判斷）直接在 IoTtalk 的 IDF／Join 函式中執行。
 
-- Discord 與語音控制 IoTtalk 燈泡。
-- 查詢 M2 氣象資料，並判斷資料是否過期。
-- 專注計時、提醒、喝水、鬧鐘與待辦。
-- 本機音樂播放器。
-- Webcam 姿態辨識與久坐提醒。
-- 手機 GPS 行程紀錄、地理圍欄、Google Maps 連結。
-- 中文語音助理（本機 STT 與 TTS）。
-- 情境自動化（讀書模式、休息、睡前）與本機 Web Dashboard。
+主要功能：
 
-所有控制命令與裝置事件都經過 IoTtalk 的 Join 轉送，共使用 11 種 Device Model、14 條 Join。
+- SmartTimer：讀書、休息、番茄鐘、暫停／繼續、待辦、提醒、喝水、鬧鐘、睡前模式。
+- MusicPlayer 與系統音量；Spotify 只用官方歌單連結與 Windows 媒體控制。
+- PC Monitor 與 Desktop Controller：CPU、RAM、磁碟、網路、程序監控，專注／休息模式、通知、允許清單開程式、清理（破壞性操作需明確授權）。
+- FunHub（娛樂與學習扭蛋）、MarketWatch（幣安與股市公開行情）、InfoHub（天氣、地震、匯率、新聞、臺鐵／高鐵／公車）。
+- AutoEngine：規則由 IoTtalk Join 34 判斷，成立時執行多步驟自動化流程；可用一句中文建立規則。
+- Web Dashboard（React＋Tailwind CSS）為主控台，Discord 為第二操作介面。
+
+專案共有 19 個裝置物件、33 條 Join，離線測試 28 個檔案全部 PASS，真實端到端測試 40 項 PASS（2026-11-26），自動化引擎另有真實往返驗證（2026-11-27）。
 
 ## 2. 專題動機
 
-參考 NTTU 2024 年的 Hikari 專題（https://github.com/kk98033/NTTU-IoT-Project-2024）。該專題以 ESP32、Arduino、Node-RED 實作語音助理、燈光、GPS、久坐提醒與鬧鐘。
+參考 NTTU 2024 年的 Hikari 專題（https://github.com/kk98033/NTTU-IoT-Project-2024），該專題以 ESP32、Arduino、Node-RED 實作語音助理、燈光、GPS、久坐提醒與鬧鐘。
 
 本專題保留「生活助理」的構想，但改變做法：
-- 不另購感測器，改用課程提供的 IoTtalk Cyber Device、既有 M2，以及電腦與手機的內建周邊。
-- 遠端操作改用 Discord。
+
+- 不另購感測器，改用課程提供的 IoTtalk Cyber Device、既有 M2 與電腦本身。
+- 2026-11-26 起範圍調整為以 Windows 電腦為核心：電腦是每天使用最久的裝置，讀書、休息、分心、資源使用都發生在這裡。
 - 每個功能都必須讓資料實際流經 IoTtalk，而不是只做一個普通的 Discord Bot。
+- 手機 GPS、語音助理、STT／TTS 在範圍調整後取消（程式保留，預設不啟動）。
 
 ## 3. 需求分析
 
 | 需求 | 對應功能 |
 |---|---|
-| 遠端與語音控制照明 | /light、/brightness、/on、/off，語音「燈光變藍」 |
-| 掌握環境資訊並避免誤判 | /weather，超過 30 秒未更新即標示過期，並註明 M2 是遠端量測、不是使用者房間 |
-| 讀書節奏管理 | /study、/break、/timer、/stop、/study_mode |
-| 生活提醒 | /remind、/water、/alarm（台灣時區）、待辦 CRUD |
-| 專注音樂 | MusicPlayer（播放、暫停、上下首、音量），Spotify 只提供官方連結 |
-| 健康 | Webcam 離席、回座、姿勢、久坐提醒 |
-| 出門與回家 | 手機 GPS 行程、距離、地理圍欄 |
-| 免動手操作 | 中文語音助理（F8 或 /voice_listen） |
-| 整體檢視 | Web Dashboard |
-| 隱私 | 影像與語音只在本機處理；定位只以 ephemeral 回覆；攝影機與 GPS 需明確啟停 |
+| 讀書節奏管理 | /study、/break、/pomodoro、/pause、/resume；離開電腦自動暫停 |
+| 生活提醒 | /remind、/water、/alarm（台灣時區）、待辦、行事曆、每日／每週總結 |
+| 環境資訊 | M2 溫濕度與 CO₂（超過 30 秒未更新即標示過期，註明為遠端量測）；舒適度 |
+| 電腦狀態 | CPU、RAM、磁碟、網路、程序、Defender 狀態（只讀） |
+| 減少分心 | 分心網站／程式統計與每日上限、專注模式、連續使用休息提醒 |
+| 電腦操作 | 音量、Spotify 背景控制、通知、允許清單開程式、清理、下載整理 |
+| 安全 | 破壞性操作預設只預覽；只有 Discord 指令加 `confirm:True` 才執行；Dashboard 只能操作測試資料夾 `pc_test/` |
+| 生活資訊 | 天氣、地震、匯率、新聞、臺鐵／高鐵／公車時刻、官方訂票連結（不代訂） |
+| 主動提醒 | 情境規則（CO₂ 預測、下雨、時間、讀書中…）自動執行流程 |
+| 整體檢視 | Web Dashboard、桌面寵物 |
 
 ## 4. 相關應用及技術
 
-- IoTtalk：IDF/ODF、Join Function、Python DA（DAI.py、DAN.py、SA.py，MQTT 模式）。
-- Discord：discord.py 2.7.1 的 Slash Commands；用 tasks.loop 做非阻塞事件通知。
-- SQLite：命令佇列、事件佇列、排程、待辦、行程。全部使用參數化 SQL。
-- 本機音樂：pygame 2.6.1 mixer。
-- 姿態辨識：MediaPipe Pose Landmarker lite 1.2.3、OpenCV 5.1，在本機 CPU 推論。
-- 語音：faster-whisper small（STT，本機 CPU int8）；Windows OneCore 中文系統語音 Yating、Zhiwei（TTS，透過 WinRT 離線合成）。
-- 地圖：Leaflet 1.9.4、OpenStreetMap 圖磚、Google Maps URLs（不需要 API key）。
-- Dashboard：Flask 3.1.3。
+- IoTtalk：IDF/ODF、IDF 函式、多輸入 Join 函式、Simulation、Monitor；Python DA（DAI.py、DAN.py、SA.py）；classgui HTTP API（自動重新綁定、即時檢視、專案快照）。
+- Discord：discord.py 2.7.1 Slash Commands、按鈕（View）、tasks.loop 非阻塞通知。
+- SQLite：命令佇列、事件佇列、排程、待辦、M2 歷史、自動化規則與執行紀錄，全部使用參數化 SQL。
+- Windows：psutil、Windows 媒體工作階段（GlobalSystemMediaTransportControls）、WinRT 通知。
+- 本機音樂：pygame mixer。
+- Dashboard：Flask 3.1.3 後端；React 19、Vite 7、Tailwind CSS 4 前端；CSP `script-src 'self'`，只綁定本機。
+- 公開資料：中央氣象署開放資料、Open-Meteo、匯率（臺灣銀行、ExchangeRate-API）、新聞 RSS、TDX（臺鐵／高鐵／公車）、幣安公開行情、臺灣證交所與 Yahoo Finance 股價。
+- 選配：MediaPipe Pose Landmarker（獨立 `.venv-pose`）。
+- Demo 旁白：Qwen3-TTS 在本機 GPU 離線產生（只用於錄影，不是系統功能）。
 
 ## 5. 系統架構
 
 ```mermaid
-flowchart LR
-  subgraph Inputs
-    D[Discord Slash Commands]
-    V[麥克風 / F8 語音]
-    W[Web Dashboard]
-    M2[M2 氣象站 MQTT]
-    CAM[Webcam]
-    PH[手機 GPS 頁面]
-  end
-  subgraph Bot["bot.py（唯一控制器）"]
-    A[assistant 意圖解析]
-    S[scenes 情境規則]
-    Q[(smartlife.db\n命令／事件佇列)]
-  end
-  subgraph IoTtalk["IoTtalk SmartLife_314833008"]
-    J((Joins))
-  end
-  D --> Bot
-  W -->|ui_requests| Bot
-  V --> VA[VoiceAssistant DA] -->|VoiceCommand-I| J
-  Bot --> Q -->|TimerCommand-I| TB[TimerBridge DA] --> J
-  J -->|TimerControl-O| ST[SmartTimer DA]
-  J -->|MusicControl-O| MP[MusicPlayer DA → 喇叭]
-  J -->|PoseControl-O| PM[PoseMonitor DA ← Webcam]
-  J -->|VoiceControl-O| VA2[VoiceAssistant DA → TTS 喇叭]
-  ST & MP & PM -->|*-I 事件| J -->|TimerNotify-O| TB --> Q --> Bot --> D
-  Bot -->|bulb_state.json| DB[DiscordBridge DA] -->|Color-I / Brightness-I| J -->|Color-O / Luminance-O| BULB[IoTtalk Bulb]
-  M2 --> M2DA[M2 DA] -->|CO2/Humidity/Temperature| J -->|message-o| WR[WeatherReceiver DA] --> Bot
-  PH -->|Geolocation| J -->|Location-O| TL[TripLogger DA] --> Q
+architecture
 ```
 
 設計重點：
 
-1. 單一控制器：燈泡狀態只由 bot 寫入。Discord、語音、Dashboard 共用同一個 `assistant.execute`，避免多條 Join 互搶同一個 ODF。
+1. 單一控制器：燈泡狀態只由 bot 寫入。Discord、Dashboard、自動化流程共用同一個 `assistant.execute`，避免多條 Join 互搶同一個 ODF。
 2. 命令與事件分離：
-   - 命令寫入 `timer_commands`。TimerBridge IDF 會持續推送尚未確認的命令。
-   - 各裝置 ODF 用 `claim_command()` 驗證命令（是否存在、是否過期、是否被竄改、是否已處理），只接受指定給自己的 target。
-   - 執行結果寫入 `timer_events`，由各裝置的 IDF 送回 TimerBridge ODF。只有 received=1（真的經過 IoTtalk）的事件才會通知 Discord。
-3. 去重與過期：
-   - 命令 120 秒過期、事件 300 秒過期。
-   - 同一個命令或事件即使被重複送達，也只處理一次。
-   - 超過 120 秒的過期事件不會觸發燈光或情境。
-4. 第二個 Python 環境：MediaPipe 放在 `.venv-pose`，語音放在 `.venv-voice`，不破壞原本 DA 的執行環境。
+   - 命令寫入 `timer_commands`，TimerBridge IDF `TimerCommand-I` 推送尚未確認的命令，再由各條 Join 送到各裝置 ODF。
+   - 各裝置用 `claim_command()` 驗證命令（是否存在、過期、被竄改、已處理），只接受指定給自己的 target。
+   - 執行結果由各裝置 IDF 送回 TimerBridge ODF `TimerNotify-O`。只有真的經過 IoTtalk 的事件（received=1）才會通知 Discord。
+3. 去重與過期：命令 120 秒過期、事件 300 秒過期；重複送達只處理一次。
+4. IoTtalk 端運算：Join 30、31、33、34、37 的判斷寫在 IoTtalk 的 IDF／Join 函式中，本機只負責送資料與執行結果。
+5. 維運：class.iottalk.tw 每天 05:00 重置，watchdog 會自動重新綁定並開啟專案；05:20 再把專案設定與 Git 中的基準比對，有差異才通知。
 
 ## 6. IoTtalk DF、DM、Join
 
@@ -113,155 +86,188 @@ flowchart LR
 | Device Model | Device Name | DF |
 |---|---|---|
 | DiscordBridge_314833008 | discordbridge314833008 | DiscordColor-I、DiscordBrightness-I |
-| Bulb（平台） | 每次開頁產生（例如 1cfa.Bulb） | Color-O、Luminance-O |
+| Bulb（平台） | 每次開頁產生（目前 b9bb.Bulb） | Color-O、Luminance-O |
 | M2_314833008 | m2hw7314833008 | CO2、Humidity、Temperature_314833008 |
 | WeatherReceiver_314833008_v2 | weatherreceiver314833008_v2 | message-o-314833008-v2 |
 | TimerBridge_314833008 | timerbridge314833008 | TimerCommand-I、TimerNotify-O |
 | SmartTimer_314833008 | smarttimer314833008 | TimerEvent-I、TimerControl-O |
 | MusicPlayer_314833008 | musicplayer314833008 | MusicStatus-I、MusicControl-O |
-| PoseMonitor_314833008 | posemonitor314833008 | Posture-I、PoseControl-O |
-| GPS（平台） | 手機開頁產生（例如 cf6b.GPS） | Geolocation |
-| TripLogger_314833008 | triplogger314833008 | Location-O |
-| VoiceAssistant_314833008 | voiceassistant314833008 | VoiceCommand-I、VoiceControl-O |
+| PCAgent_314833008 | pcagent314833008 | PCStatus-I、PCControl-O |
+| FunHub_314833008 | funhub314833008 | FunResult-I、FunRequest-O |
+| MarketWatch_314833008 | marketwatch314833008 | MarketEvent-I、MarketRequest-O |
+| SceneController_314833008 | scenecontroller314833008 | SceneResult-I、SceneCommand-O |
+| InfoHub_314833008 | infohub314833008 | InfoResult-I、InfoRequest-O、RainProb-I、OutdoorTemp-I |
+| AutoEngine_314833008 | autoengine314833008 | Context-I、FlowResult-I、RuleFired-O、FlowCommand-O |
+| SimPanel_314833008 | 永不綁定（只給 Simulation 用） | DiscordColor-I、RainProb-I |
+| PoseMonitor_314833008（選配） | posemonitor314833008 | Posture-I、PoseControl-O |
 
-除平台內建 DF 外，自建 DF 一律為 string、1 個參數，內容是 JSON 或文字。
+另有已取消功能留下的 VoiceAssistant、GPS、PhoneGPS、TripLogger 物件（Join 16–18、21），保留為歷史，預設不啟動。自建 DF 除 RainProb-I（int）、OutdoorTemp-I（float）外，一律為 string、1 個參數，內容是 JSON 或文字。
 
 ### 6.2 Join
 
 | Join | IDF → ODF | Function |
 |---|---|---|
-| 2 | DiscordColor-I → Color-O | x1→y1（RGB） |
-| 3 | DiscordBrightness-I → Luminance-O | ODF：lum_full_314833008（return 100），見 11.4 |
-| 5／6／7 | CO2／Humidity／Temperature → message-o-314833008-v2 | IDF 函式加上 DF 名稱前綴；sample |
-| 10 | TimerEvent-I → TimerNotify-O | x1 |
-| 11 | TimerCommand-I → TimerControl-O | x1 |
-| 12 | TimerCommand-I → MusicControl-O | x1 |
-| 13 | MusicStatus-I → TimerNotify-O | x1 |
-| 14 | TimerCommand-I → PoseControl-O | x1 |
-| 15 | Posture-I → TimerNotify-O | x1 |
-| 16 | TimerCommand-I → VoiceControl-O | x1 |
-| 17 | VoiceCommand-I → TimerNotify-O | x1 |
-| 18 | Geolocation → Location-O | ODF：latlng_314833008（輸出 "lat,lng" 字串） |
+| 2／3 | DiscordColor-I → Color-O；DiscordBrightness-I → Luminance-O | x1→y1；Join 3 ODF 固定 100（見 11.1） |
+| 5／6／7 | M2 CO2／Humidity／Temperature → message-o | IDF 函式加 DF 名稱前綴 |
+| 10／11 | TimerEvent-I → TimerNotify-O；TimerCommand-I → TimerControl-O | x1 |
+| 12／13 | TimerCommand-I → MusicControl-O；MusicStatus-I → TimerNotify-O | x1 |
+| 14／15 | PoseMonitor 命令與事件 | x1 |
+| 19／20 | TimerCommand-I → PCControl-O；PCStatus-I → TimerNotify-O | x1 |
+| 22／23 | FunHub 命令與結果 | x1 |
+| 24／25 | MarketWatch 命令與事件 | x1 |
+| 26／27 | SceneController 命令與結果 | x1 |
+| 28／29 | InfoHub 命令與結果 | x1 |
+| 30 | RainProb-I → message-o | IDF 函式 `rainalert_314833008`：≥60% 輸出 RainAlert |
+| 31 | M2 Temperature＋OutdoorTemp-I → message-o | Join 函式 `tempdiff_314833008`：室內外溫差 |
+| 32／33 | SimPanel → Bulb Color-O／message-o | Simulation 示範用 |
+| 34 | Context-I → RuleFired-O | IDF 函式 `autorules_314833008`：判斷所有自動化規則 |
+| 35／36 | TimerCommand-I → FlowCommand-O；FlowResult-I → TimerNotify-O | x1 |
+| 37 | M2 Temperature＋Humidity＋CO2 → message-o | Join 函式 `comfort_314833008`：舒適度（THI＋CO₂ 扣分） |
 
 ## 7. 各模組設計
 
 | 模組 | 檔案 | 重點 |
 |---|---|---|
-| 主程式 | bot.py | 原本的 7 個指令，並註冊各模組，共 47 個 Slash Commands |
-| 計時與提醒 | smart_timer.py | 命令／事件佇列、排程（focus/water/alarm/reminder）、待辦 CRUD；用 due 時間戳記持久化，重啟後可接續 |
-| 音樂 | music.py | 曲目目錄 `music\`、依檔名播放、曲終自動下一首；Discord 先回「已送出命令」，播放器實際執行後才回「播放器已執行」 |
-| 姿態 | pose.py | MediaPipe 關鍵點判斷 AWAY、UNKNOWN（visibility<0.5）、POSTURE_WARNING（肩傾斜>0.18，或頭高低於校準值的 70%）、PRESENT；去抖動（離席 5 秒）；姿勢提醒冷卻 60 秒；久坐門檻可設定；/posture_snapshot 拍原圖與骨架圖 |
-| GPS | gps.py | 過濾 0,0 與超出範圍的座標、超過 50 m/s 的跳點、小於 5 m 的抖動；Haversine 距離；地理圍欄 1.2 倍遲滯；Leaflet 地圖、Google Maps 連結 |
-| 語音 | speech.py、voice.py、assistant.py | STT 與 TTS 都在本機；規則式白名單意圖，不執行任意程式；Spotify 語音請求一律拒絕 |
-| 情境 | scenes.py | 依事件的 kind 觸發（study_done、break_done、sleep、sedentary、posture_warning、fence_enter） |
-| Dashboard | dashboard.py、web/dashboard.html | 只綁定 127.0.0.1；白名單意圖寫入 ui_requests，由 bot 執行 |
+| 主程式 | bot.py | 註冊各模組，共 100 個 Slash Commands（Discord 上限），新功能併入既有指令 |
+| 計時與提醒 | smart_timer.py | 命令／事件佇列、排程、番茄鐘、暫停；用 due 時間戳記持久化，重啟後接續；Discord 按鈕處理 |
+| 音樂 | music.py | 本機播放；先回「已送出命令」，播放器實際執行後才回「播放器已執行」 |
+| 電腦 | pc.py、pctools.py、desktop.py | 監控、分心統計、清理（預覽／授權）、開程式白名單、關閉前本機截圖 |
+| 娛樂與行情 | funhub.py、market.py | 塔羅、星座官方連結、幸運色→Bulb、梗圖、扭蛋、每日問答；幣安與股市查價、走勢圖、警示 |
+| 情境 | scene.py、scenes.py | 讀書／休息／離開等情境，預覽與實際執行分開 |
+| 生活資訊 | info.py | 天氣、地震、匯率、新聞、交通時刻；降雨機率與室外溫度送到 IoTtalk 運算 |
+| 自動化 | automation.py | 情境快照每 15 秒送 Context-I；Join 34 回傳成立的規則；上升邊緣觸發、冷卻、暫停；流程只能用固定的安全步驟 |
+| 分析 | automation.py | CO₂ 最小平方法趨勢、30 分鐘預測、6 小時 z-score 異常程度 |
+| 意圖解析 | assistant.py | 規則式白名單意圖；一句中文轉規則；LLM 只作選配 `/ask` |
+| 設定 | settings.py | 住家地區、安靜時段、專注／休息音樂等；驗證後整批儲存 |
+| 維運 | watchdog.py、iottalk_rebind.py、iottalk_snapshot.py | 服務重啟、IoTtalk 自動重新綁定、每日專案設定比對、資料庫備份 |
+| Dashboard | dashboard.py、web/app | React＋Tailwind；10 個分頁；白名單 API；只綁定本機 |
 
-## 8. Discord Bot 指令（47 個）
+### 7.1 AutoEngine（進階自動化）
 
-- 系統與燈光：/ping /light /brightness /on /off /status
-- 環境：/weather
-- 計時與提醒：/study /break /timer /stop /remind /water /alarm /sleep /study_mode
-- 待辦：/todo_add /todo_list /todo_done /todo_delete
-- 音樂：/music_play /music_pause /music_resume /music_stop /music_next /music_previous /music_volume /music_status /playlist /spotify
-- 姿態：/posture_start /posture_stop /posture /posture_snapshot /sedentary
-- GPS：/location /trip_start /trip_stop /trip_status /trip_history /geofence_set /geofence_clear /trip_delete
-- 語音：/voice_listen /voice_text /voice_say /voice_persona
+- 可用條件：CO₂、溫濕度、降雨、室外溫度、時間、星期、讀書模式、CPU、記憶體、閒置時間、前景程式、公車到站、舒適度、CO₂ 趨勢／30 分鐘預測／異常程度。
+- 規則全部條件成立才觸發，最多 5 個條件；只在「由不成立變成立」時觸發一次，並有冷卻時間與暫停。
+- 流程共 9 種（示範、提醒、離開、早晨、深度工作、通風、下雨、CPU 過熱、ping）。每一步經 IoTtalk 送出並等待裝置回應，失敗重試一次；可設定燈光暫存與還原、漸變、等待事件、條件跳過。
+- 一句中文建立規則：例如「如果濕度超過 95 就提醒我開除濕機」，解析後填入表單，使用者確認才儲存；看不懂的子句直接拒絕，不猜。
+- Discord 通知附按鈕：停止這次流程、暫停此規則 1 小時、停用此規則。按鈕只接受白名單格式，並經 IoTtalk 送到 AutoEngine。
+
+## 8. 操作介面
+
+### 8.1 Discord Bot（100 個 Slash Commands）
+
+- 燈光與環境：/light /brightness /on /off /status /weather
+- 計時與提醒：/study /break /timer /stop /pause /resume /pomodoro /remind /water /alarm /sleep /todo_*
+- 音樂：/music_* /playlist /spotify
+- 電腦：/pc /pc_usage /pc_net /pc_disk /pc_clean /pc_close /pc_volume /pc_media /pc_lock /pc_screen_off /pc_guard …
+- 娛樂、行情、資訊：/fun 系列、/market 系列、/info（kind 選項）
+- 情境與自動化：/scene（含自動化流程、規則清單、停止）
+- 系統：/health /iottalk_status /daily_summary /weekly_summary /calendar /backup_status /ask
+
+### 8.2 Web Dashboard
+
+分頁：總覽、生活、電腦、娛樂、行情、資訊、IoTtalk、自動化、紀錄、設定。
+
+- IoTtalk 分頁：由 classgui 資料畫出的實際接線圖、Bulb 實際收到的顏色（Monitor）、Join 即時數值、Simulation 示範、專案設定比對。
+- 自動化分頁：規則清單（IoTtalk 判斷結果）、一句話建規則、目前情境快照、流程執行步驟。
+- 設定分頁：下拉選單設定、淺色／深色主題。
 
 ## 9. 操作情境
 
-1. 讀書模式：下 /study_mode 或說「開始讀書二十五分鐘」，系統會開始計時、燈變藍、播放專注音樂、啟動姿態監測，並以語音告知。
-2. 休息：專注計時到期後，SmartTimer 發出事件，系統把燈改成綠色、改播休息曲，並以語音提醒。
-3. 久坐：PoseMonitor 判斷連續在座超過門檻，在 Discord 通知並以 TTS 提醒。
-4. 回家：手機 GPS 進入地理圍欄，在 Discord 通知並以 TTS 說「歡迎回家」。
-5. 睡前：下 /sleep 或說「晚安」，系統會關燈、停止計時與喝水提醒、停止音樂、停止姿態監測並釋放攝影機、列出待辦，並以語音說晚安。
-6. 環境資訊：M2 資料經 IoTtalk 送到 WeatherReceiver，可在 Discord、語音或 Dashboard 查詢。資料過期時明確標示，也一律註明這是遠端量測。
+1. 讀書模式：下 /study 或在 Dashboard 按鈕，系統開始計時、燈變藍、播放專注音樂、開啟專注模式；離開電腦自動暫停，回座繼續。
+2. 休息：計時到期後 SmartTimer 經 IoTtalk 發出事件，燈改綠色、改播休息曲、Windows 通知。
+3. 空氣不好之前先通風：M2 的 CO₂ 趨勢預測 30 分鐘後超過 1000 ppm，Join 34 判斷規則成立，自動執行「通風」流程並在 Discord 附按鈕。
+4. 出門前下雨：InfoHub 送出降雨機率，Join 30 判斷 ≥60% 時提醒帶傘；也可設成早上 7–9 點的規則。
+5. 睡前：/sleep 關燈、停止計時與音樂、列出待辦、保留明日鬧鐘。
+6. 環境資訊：M2 經 IoTtalk 到 WeatherReceiver；Join 37 算出舒適度；資料過期時明確標示，並註明為遠端量測。
 
 ## 10. 實作與測試結果
 
-### 10.1 離線單元測試（tests\）
+### 10.1 離線單元測試（tests\，2026-11-27）
 
-| 測試 | 內容 | 結果 |
+28 個測試檔全部 PASS（`test_pose` 在 `.venv-pose` 執行；終端機需 UTF-8 輸出，`PYTHONIOENCODING=utf-8`）。
+
+| 範圍 | 測試 | 結果 |
 |---|---|---|
-| test_smart_timer | 命令去重、竄改拒絕、到期事件、喝水重複、睡前、事件過期、台灣時區鬧鐘、待辦 CRUD 與擁有者隔離 | PASS |
-| test_music | 實際用 pygame 播放、暫停、繼續、音量、上下首、停止、錯誤編號；計時命令不會被音樂裝置誤收 | PASS |
-| test_pose | 規則、狀態機（校準、離席、回座、姿勢、久坐只提醒一次）、MediaPipe 處理影片檔、快照、攝影機開啟失敗 | PASS |
-| test_gps | 解析、過濾、Haversine、行程、地理圍欄進出、Google Maps 路線、刪除 | PASS |
-| test_assistant | 23 種中文說法的意圖與參數、中文數字、M2 過期 | PASS |
-| test_dashboard | 白名單、數值範圍、400 拒絕、state API、讀書模式命令順序、情境反應、過期事件 | PASS |
+| 計時與提醒 | test_smart_timer、test_calendar、test_summary | PASS |
+| 音樂 | test_music | PASS |
+| 電腦 | test_pc、test_pctools、test_autostart | PASS |
+| 娛樂、行情、資訊 | test_funhub、test_market、test_info | PASS |
+| 情境與自動化 | test_scene、test_automation、test_assistant | PASS |
+| Dashboard | test_dashboard、test_dashboard_security、test_settings | PASS |
+| IoTtalk 維運 | test_rebind、test_iottalk_live、test_snapshot、test_watchdog、test_health | PASS |
+| 其他 | test_dbbackup、test_discord_log、test_logs、test_pet、test_split_host、test_gps、test_pose | PASS |
 
-### 10.2 真實端到端測試（Discord + IoTtalk + 實際裝置，2026-11-23～24）
+### 10.2 真實端到端測試（Discord／Dashboard＋IoTtalk＋實際裝置）
+
+2026-11-26 15:31 全功能端到端測試（`tools/full_e2e.py`）：40 項全部 PASS，每項都有 `received=1`（經過 IoTtalk）證據，詳見 `docs/SmartLife_Desktop_功能測試報告.docx`。
+
+| 模組 | 項目數 | 結果 | 例子 |
+|---|---|---|---|
+| Bulb | 2 | PASS | 燈變藍、還原白色，約 1 秒 |
+| M2 | 1 | PASS | 最新讀值 0 秒前 |
+| SmartTimer | 3 | PASS | 休息 1 分鐘、停止計時 |
+| MusicPlayer | 1 | PASS | 播放器回報狀態 |
+| PC Monitor | 7 | PASS | 電腦狀態、今日使用、網路、磁碟、體檢、Defender |
+| Desktop | 8 | PASS | Spotify 狀態、音量、清理預覽、Windows 通知 |
+| FunHub | 7 | PASS | 塔羅、梗圖、扭蛋、每日問答 |
+| MarketWatch | 6 | PASS | BTC、台積電、走勢圖 |
+| SceneController | 4 | PASS | 讀書預覽、休息實際執行 |
+| 其他 | 1 | PASS | 生活分類統計 |
+
+2026-11-27 進階功能真實驗證：
 
 | 項目 | 結果 | 證據 |
 |---|---|---|
-| /light red、/brightness 50、/off、/on | PASS | Bulb 網頁依序為紅、暗紅、rgb(0,0,0)、rgb(252,0,0) |
-| /status、/ping | PASS | Discord 回覆 |
-| /weather | PASS | 3/3 有效，例如 25.94 °C、61.71 %、459 ppm；M2 斷流期間正確顯示「資料已過期」 |
-| /study 15 秒 | PASS | 開始與到期通知都送達；bulb_state 由藍變綠 |
-| /break /timer /stop /remind /water /alarm /sleep、待辦 4 項指令 | PASS | Discord 訊息；鬧鐘在 23:31:00 觸發 |
-| 音樂 8 個指令、自動下一首、/playlist、/spotify | PASS | MusicPlayer 紀錄 |
-| 姿態：校準、姿勢提醒、久坐提醒（30 秒）、離席、回座、停止並釋放攝影機 | PASS | 使用者在鏡頭前實測，Discord 有紀錄 |
-| /posture_snapshot | PASS | 使用者觸發，Discord 附上原圖與骨架圖 |
-| 手機 GPS → IoTtalk → TripLogger | PASS | TripLogger 每秒收到資料，最後定位 0.2 秒前 |
-| 語音：/voice_text 播放蕭邦、查溫度、Spotify 拒絕 | PASS | Discord 與 MusicPlayer 紀錄 |
-| 語音：TTS 播報 | PASS | speak 命令全部 acknowledged |
-| 語音：/voice_listen（無人說話） | PASS | 整條路徑走完，回覆「沒有聽到聲音」 |
-| 情境：/study_mode → 到期 → 綠燈＋休息曲＋TTS | PASS | bot log 有 [Scene] study_done |
-| 情境：/sleep → 關燈、音樂停止、攝影機釋放、TTS 晚安 | PASS | Bulb 網頁 rgb(0,0,0)、[Scene] sleep、攝影機可被其他程式重新開啟 |
-| Dashboard 按鈕（停止姿態、停止音樂） | PASS | Discord 出現「🖥️ Dashboard：…」並收到裝置回報 |
-| 真人說話的語音辨識率、F8 熱鍵、角色切換 | NOT_RUN | |
-| 行程距離實走、地理圍欄進出、回家 TTS | NOT_RUN | 程式已通過離線測試 |
-| Discord 斷線重連後通知 loop 不重複 | NOT_RUN | 程式以 is_running() 防護 |
+| AutoEngine 往返（Context-I → Join 34 → RuleFired-O） | PASS | Dashboard 顯示「IoTtalk 判斷 N 秒前」、成立規則數 |
+| Dashboard 新增規則，由 Join 34 觸發流程 | PASS | 執行紀錄與 Discord 通知 |
+| 示範流程 11 步 | PASS | 11/11 步完成，燈光事件經 Join 36 回報；Bulb 變色後還原 |
+| Discord 按鈕「停用此規則」 | PASS | 經 Join 35 停用，Dashboard 規則變灰 |
+| Join 37 舒適度 | PASS | 輸出 100，確認參數順序（溫度、濕度、CO₂） |
+| 一句中文建規則（Dashboard 與 Discord 文字指令） | PASS | 規則經 IoTtalk 新增 |
+| 專案設定比對 | PASS | 33 條 Join 與基準相同 |
+| Simulation 示範（SimPanel → Join 32／33） | PASS | Bulb 收到 3 個隨機顏色；降雨 80% 觸發帶傘提醒 |
+| 讀書自動進入專注模式（`PC_FOCUS_AUTO`） | NOT_RUN | 離線測試 PASS，真實情境未測 |
+| 每日 05:00 重置後 Bulb 自動重新綁定 | BLOCKED | 平台 Bulb 網頁需要手動重新整理並綁定 |
 
-除了 10.3 的合成資料評估之外，本報告不提供真人辨識準確率或端到端延遲數據，因為沒有做過這類量測。
+本報告不提供端到端延遲統計或準確率數據，因為沒有做過系統性量測；表中秒數為單次觀察值。
 
-### 10.3 合成資料評估（非真人）
+### 10.3 Demo 錄影
 
-| 評估 | 方法 | 結果 |
-|---|---|---|
-| 語音意圖（Windows 3 種系統聲線 × 21 句，各分乾淨與 SNR 10 dB 噪音） | TTS → faster-whisper → 意圖解析 | 改善前 71–86%；加入詞彙提示與同音字校正後 95–100%（校正表針對同一組句子，可能過擬合） |
-| Qwen3-TTS 清晰度（3 角色 × 6 句） | Qwen 語音 → STT → 意圖 | 意圖 18/18 正確；數字參數有誤（例：「二十五」辨識成「一十五」）；每句合成 1.4–6.5 秒（RTX 4090） |
-| 姿態（公有領域正面照片組成的影片） | 真實 MediaPipe 管線 | 校準、久坐、離席、回座、姿勢提醒全部觸發；背後拍攝或側面照片判定為 AWAY 或 UNKNOWN |
-| 手機 GPS（PhoneGPS 固定 ID） | API → PhoneGPS → IoTtalk → TripLogger | 約 1 秒送達 |
-| 容器 | docker build + 容器內測試 | 4 個核心測試 PASS；image 206 MB |
-
+`docs/SmartLife_Desktop_Demo.mp4`：13 分 27 秒、1920×900、67 段中文旁白。旁白以 Qwen3-TTS 在本機產生（內建聲音，沒有模仿真人）。錄影只操作測試資料夾 `pc_test/` 與測試視窗，錄完後確認燈泡、待辦、規則都已還原。
 
 ## 11. 技術問題及修正方法
 
-1. M2 Wrapper 名稱不一致：新 Project 的 DF 名稱與 HW7 不同。只修改 SA.py 的 wrapper，對應到 safuncs 實際存在的函式名稱，不全域取代。
-2. WeatherReceiver 收不到資料：DeviceTalk 產生的 safuncs ODF wrapper 沒有實作。改在 SA.py 直接寫 `message_o_314833008_v2()`，負責解析、驗證並原子寫入 JSON。
-3. DA Generator 下載被拆成「只有 IDF」與「只有 ODF」兩份，UUID 也不同。把兩份合併成同一個 DA，各裝置只保留一個 UUID。
-4. 燈泡與 M2 停擺：裝置連續執行兩天後，Project 中 DiscordBridge、M2、Bulb 變成未綁定。重新綁定後恢復。另外，平台 Bulb 與 GPS 網頁每次重新整理都會產生新名稱，需要重新綁定。
-5. 亮度縮放：IoTtalk 會依 Min/Max 對 Luminance-O 做縮放，同樣送出 0.5，三次觀察到 0.0、99.0、0.298；Color-O 則原值直通。Bulb 網頁的公式是 `rgb*lum/100`。修正方式：
-   - Join 3 改用 `lum_full_314833008`，固定回傳 100。
-   - DiscordBridge 改為送出 color×brightness。
-   - bulb_state.json 的格式不變。
-6. GPS 數值：為避免同樣的縮放問題，Join 18 用 ODF 函式把座標轉成 "lat,lng" 字串，再送到 string ODF。
-7. 多裝置共用一條命令佇列：命令與事件加上 target 和 source 欄位，`claim_command()` 只接受指定給自己的命令，同時拒絕過期、竄改與重複的命令。
-8. 音樂來源與授權：Wikimedia Commons 對校園 IP 回應 429（請求過多被擋），改用 Internet Archive 的公有領域錄音（Public Domain Mark 1.0 或 CC0），授權記錄在 `music\LICENSES.md`。不從 YouTube 下載。
-9. 姿態側面誤判：側面坐姿時兩肩在畫面上幾乎重疊，傾斜比值被算成 143 而誤判為姿勢異常。修正：肩寬小於畫面寬度的 6% 時判定為 UNKNOWN。
-10. GUI 操作失誤：只有單一 DF 的 DM 在 Model 選單每點一次就會加入一個物件，因此多出 2 個 TripLogger 物件。刪除前確認它們未綁定、也沒有 Join，再刪除。
+1. 亮度縮放：IoTtalk 會依 Min/Max 縮放 Luminance-O，同樣送 0.5 觀察到 0.0、99.0、0.298。Join 3 改用固定回傳 100 的 ODF 函式，DiscordBridge 改送 color×brightness。
+2. WeatherReceiver 收不到資料：DeviceTalk 產生的 ODF wrapper 沒有實作。改在 SA.py 直接寫 `message_o_314833008_v2()` 解析並原子寫入 JSON。
+3. 每日 05:00 平台重置：綁定遺失、專案被停止（classgui 回 "Exec" 代表停止）。寫了 `iottalk_rebind.py` 自動重新綁定並開啟專案，再加上每日設定比對，Join 函式或參數順序被改時通知。
+4. DM 頁面只存 IDF：AutoEngine 的 DM 在網頁上只存到 IDF。改用 classgui `/save_device_model` 帶 dm_id 存完整 DM 後再加入專案。
+5. 多輸入 Join 參數順序：Join 37 的三個輸入順序由 join_index 決定，和畫面上的連線順序不同。以 `save_connection_configuration` 明確指定，並用輸出 100 的已知值驗證。
+6. 規則在冷卻期間被標成成立，冷卻結束後永遠不再觸發。改為只有真的觸發或已在成立中才保持成立狀態。
+7. 流程等待事件時，比步驟更早到達的事件會被漏掉。改用上一個命令步驟開始的時間作為起點。
+8. Tailwind 斷點排序：自訂 1200px 斷點和 48rem 混用時排序錯誤，改用 `75rem`。
+9. 一句話建規則按「理解」時讀到 React 舊的 state：改讀輸入框的實際值。
+10. 多裝置共用一條命令佇列：命令與事件加上 target 和 source，`claim_command()` 只接受指定給自己的命令，並拒絕過期、竄改與重複的命令。
 
 ## 12. 系統限制
 
-- Bulb 網頁每次重新整理都需要重新綁定。手機 GPS 已改用固定 ID 的 PhoneGPS 裝置，不必重新綁定；手機需要透過 Tailscale HTTPS 連線。
-- 計時、音樂、姿態、語音共用單一 FIFO 命令佇列：某個裝置沒有執行時，送給它的命令最多會延誤後面的命令 120 秒。
-- M2 是遠端氣象站，資料不能代表使用者房間的空氣品質，也不能作為健康安全判斷。
-- 平台 GPS 頁面沒有提供精度與時間戳；手機鎖定螢幕後不保證能持續定位。
-- 單一 Webcam 的姿態判斷是估計值；信心不足時輸出 UNKNOWN，不作醫療判斷。
-- Spotify 只提供官方歌單連結。依 Spotify Developer Policy 不做語音控制，也不轉播音訊。
-- 語音意圖採規則式，說法超出規則就無法理解；STT 在噪音環境下的辨識率尚未評估。
-- 專案目前不是 Git repository，備份放在 `backup\`。
+- Bulb 網頁每次重新整理都會產生新名稱，需要手動重新綁定。
+- 多個裝置共用單一 FIFO 命令佇列：某個裝置沒在執行時，送給它的命令最多延誤後面的命令 120 秒。
+- M2 是遠端氣象站，資料不能代表使用者房間的空氣品質，也不作健康安全判斷；舒適度與 CO₂ 預測是參考值。
+- Discord 斜線指令已到 100 個上限，新功能只能併入既有指令。
+- 一句話建規則採規則式解析，說法超出規則就拒絕。
+- Spotify 只提供官方連結與 Windows 媒體控制，不使用 Web API、不轉播音訊。
+- 破壞性電腦操作只能經 Discord `confirm:True` 執行，Dashboard 只能預覽或操作 `pc_test/`。
+- 行情資料僅供參考，不交易、不構成投資建議。
 
 ## 13. 結論與未來展望
 
-本專題在不另購硬體的條件下，以 IoTtalk 串起 11 種 Device Model、14 條 Join，把 Discord、語音、網頁三種輸入與燈泡、音樂、攝影機、手機定位、喇叭等輸出整合成同一套生活助理，並以統一的命令／事件協定處理去重、過期與確認。
+本專題在不另購硬體的條件下，以 IoTtalk 串起 19 個裝置物件、33 條 Join，把 Discord 與 Web Dashboard 兩種輸入和燈泡、電腦、音樂、生活資訊等輸出整合成同一套系統。統一的命令／事件協定處理去重、過期與確認；規則判斷、舒適度、降雨與溫差等運算直接在 IoTtalk 函式中執行；每日自動重新綁定與設定比對讓系統在平台重置後仍能維持運作。
 
 未來可以：
-- 加入喚醒詞（openWakeWord）與 LLM 結構化工具呼叫，但仍只允許白名單動作。
-- 讓 Bulb 與 GPS 使用固定 ID，避免重新綁定。
+
+- 讓 Bulb 使用固定 ID，避免每天手動重新綁定。
 - 為每個裝置分別建立命令佇列。
-- 系統性量測 STT 辨識率與端到端延遲。
-- 姿態監測偵測到離席時自動暫停專注計時。
+- 系統性量測端到端延遲與自動化規則的誤觸發率。
+- 跨 IoTtalk 伺服器交換資料（例如與其他組的專案互通）。
 
 ## 14. 參考文獻
 
@@ -270,11 +276,13 @@ flowchart LR
 3. discord.py Application Commands：https://discordpy.readthedocs.io/en/stable/interactions/api.html
 4. discord.ext.tasks：https://discordpy.readthedocs.io/en/latest/ext/tasks/
 5. Python sqlite3：https://docs.python.org/3/library/sqlite3.html
-6. MediaPipe Pose Landmarker：https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/python
-7. MDN Geolocation watchPosition：https://developer.mozilla.org/en-US/docs/Web/API/Geolocation/watchPosition
-8. faster-whisper：https://github.com/SYSTRAN/faster-whisper
-9. Spotify Developer Policy：https://developer.spotify.com/policy
-10. Google Maps URLs：https://developers.google.com/maps/documentation/urls/get-started
-11. Leaflet：https://leafletjs.com/；OpenStreetMap：https://www.openstreetmap.org/copyright
-12. 參考專題 Hikari：https://github.com/kk98033/NTTU-IoT-Project-2024
-13. 音樂來源：Internet Archive（見 music/LICENSES.md）
+6. psutil：https://psutil.readthedocs.io/
+7. React：https://react.dev/；Tailwind CSS：https://tailwindcss.com/；Vite：https://vite.dev/
+8. 中央氣象署開放資料平臺：https://opendata.cwa.gov.tw/
+9. TDX 運輸資料流通服務：https://tdx.transportdata.tw/；Open-Meteo：https://open-meteo.com/
+10. Binance 公開行情 API：https://developers.binance.com/docs/binance-spot-api-docs
+11. Spotify Developer Policy：https://developer.spotify.com/policy
+12. MediaPipe Pose Landmarker：https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/python
+13. Qwen3-TTS：https://github.com/QwenLM/Qwen3-TTS
+14. 參考專題 Hikari：https://github.com/kk98033/NTTU-IoT-Project-2024
+15. 音樂來源：Internet Archive（見 music/LICENSES.md）
