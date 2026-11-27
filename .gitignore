@@ -37,3 +37,5 @@ Client Secret.txt
 tdcpass.txt
 eduac.txt
 outdoor_state.json
+auto_state.json
+.auto_seeded

@@ -185,11 +185,22 @@ def register_scene(bot):
         await i.response.send_message("已送出命令至 IoTtalk，等待 SceneController 回應…",
                                       ephemeral=True)
 
-    @bot.tree.command(name="scene", description="生活情境：讀書、實驗、會議、遊戲、休息、睡前（一次控制計時、Bulb、音量、視窗、音樂）")
+    @bot.tree.command(name="scene", description="生活情境與自動化流程（讀書、睡前…；下班、早安、通風…；rules 看規則、stop 停止流程）")
     async def scene_cmd(i: discord.Interaction,
-                        name: Literal["study", "lab", "meeting", "game", "rest", "sleep"],
+                        name: Literal["study", "lab", "meeting", "game", "rest", "sleep",
+                                      "leave", "morning", "deepwork", "air", "rain_alert",
+                                      "cpu_hot", "demo", "ping", "rules", "stop"],
                         preview: bool = False):
-        await send(i, "scene", name + (":dry" if preview else ""))
+        import automation                    # flows run on the AutoEngine device
+        if name in automation.FLOWS:
+            await asyncio.to_thread(st.submit, "flow", i.channel_id, target="auto",
+                                    value=name + (":dry" if preview else ""))
+            await i.response.send_message("已送出命令至 IoTtalk，等待 AutoEngine 回應…", ephemeral=True)
+        elif name in ("rules", "stop"):
+            await asyncio.to_thread(st.submit, name, i.channel_id, target="auto", value="")
+            await i.response.send_message("已送出命令至 IoTtalk，等待 AutoEngine 回應…", ephemeral=True)
+        else:
+            await send(i, "scene", name + (":dry" if preview else ""))
 
     @bot.tree.command(name="workspace", description="工作區：開啟並排列視窗（coding、research）")
     async def workspace_cmd(i: discord.Interaction, name: Literal["coding", "research"],

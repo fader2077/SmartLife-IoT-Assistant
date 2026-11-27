@@ -323,6 +323,39 @@ def iottalk_view():
         return jsonify({"error": type(e).__name__, "demo": il.demo}), 503
 
 
+@app.get("/api/auto")
+def auto_view():
+    """AutoEngine: rules, IoTtalk's latest verdict + context, flows, recent runs."""
+    import automation as au
+    au.init()
+    # not jsonify: it sorts keys, and the context / flow order matters on screen
+    return app.response_class(json.dumps({
+        "now": time.time(), "ctx": au.CTX, "ops": au.OPS,
+        "flows": {k: au.plan(k) for k in au.FLOWS}, "rules": au.rules(),
+        "state": au.read_state(), "runs": au.runs(5)}, ensure_ascii=False), mimetype="application/json")
+
+
+@app.post("/api/auto/rule")
+def auto_rule():
+    """Add a rule (validated: known context keys, operators and flows only),
+    or enable / disable / delete one by id. Running flows goes through
+    /api/action -> bot -> IoTtalk like every other command."""
+    import automation as au
+    au.init()
+    body = request.get_json(silent=True) or {}
+    if "id" in body:
+        try:
+            rid = int(body["id"])
+        except (TypeError, ValueError):
+            abort(400)
+        n = au.set_rule(rid, enabled=bool(body.get("enabled")), delete=bool(body.get("delete")))
+        return jsonify({"changed": n})
+    rule = au.clean_rule(body)
+    if not rule:
+        abort(400)
+    return jsonify({"id": au.add_rule(rule)})
+
+
 @app.get("/api/districts")
 def districts():
     """Township names for the 資訊 tab's district list (county must be one of 22)."""

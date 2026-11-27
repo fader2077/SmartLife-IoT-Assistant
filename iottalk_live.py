@@ -29,7 +29,7 @@ import time
 import smart_timer as st
 
 SIM_FLAG = st.DATA / "iottalk_sim.json"
-WATCH = ("Join 2", "Join 3", "Join 7", "Join 30", "Join 31", "Join 32", "Join 33")   # joins shown live
+WATCH = ("Join 2", "Join 3", "Join 7", "Join 30", "Join 31", "Join 32", "Join 33", "Join 34")   # joins shown live
 _lock = threading.Lock()
 _c = {"client": None, "topo": None, "topo_t": 0.0, "live": {}, "live_t": 0.0, "stages": {}}
 demo = {"running": False, "log": [], "t": 0.0}

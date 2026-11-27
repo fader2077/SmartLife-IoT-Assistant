@@ -823,6 +823,13 @@ def register_timer(bot, state, save_state):
                         state["color"] = color
                     state["brightness"] = level
                     save_state()
+                # AutoEngine fades: brightness alone (0-1), or with a colour
+                b = event.get("brightness")
+                if isinstance(b, (int, float)) and not isinstance(b, bool) and (
+                    time.time() - event["timestamp"] < COMMAND_TTL
+                ):
+                    state["brightness"] = max(0.0, min(1.0, float(b)))
+                    save_state()
 
                 if not event.get("text") and not event.get("files"):
                     raise _Silent()   # e.g. TTS done ack: nothing to post

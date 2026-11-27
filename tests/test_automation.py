@@ -1,0 +1,134 @@
+"""AutoEngine offline: IoTtalk rule function, edge firing, flow runner.
+Run: py tests\\test_automation.py
+"""
+import json
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import smart_timer as st
+real_sleep = time.sleep
+
+tmp = Path(tempfile.mkdtemp())
+st.DB, st.DATA, st.BASE = tmp / "test.db", tmp, tmp
+st.init_db()
+import automation as au
+au.STATE = tmp / "auto_state.json"
+au.channel = lambda: "42"
+au.ACK_TIMEOUT = 1
+au.init()
+au.init()                                                   # seeding happens once
+assert len(au.rules()) == len(au.DEFAULT_RULES)
+
+# the exact function uploaded to IoTtalk Join 34
+ns = {}
+exec(au.RULE_FN, ns)
+run = ns["run"]
+out = json.loads(run(json.dumps({"t": 5, "ctx": {"co2": 1200, "mode": "study", "hhmm": 730, "app": "Code.exe"},
+                                 "rules": [[1, [["co2", ">", 1000], ["mode", "==", "study"]]],
+                                           [2, [["co2", ">", 1000], ["mode", "==", "break"]]],
+                                           [3, [["rain", ">=", 60]]],              # missing key -> false
+                                           [4, [["hhmm", ">=", 700], ["hhmm", "<", 900]]],
+                                           [5, [["app", "==", "code.exe"]]],         # case-insensitive
+                                           [6, [["app", ">", 3]]]]})))
+assert out == {"t": 5, "true": [1, 4, 5], "n": 6}, out
+assert run(None) is None and run("not json") is None
+
+# Dashboard validation
+assert au.clean_rule({"name": "x", "conds": [["co2", ">", "900"]], "flow": "air"})["conds"] == [["co2", ">", 900]]
+assert au.clean_rule({"name": "x", "conds": [["co2", "~", 1]], "flow": "air"}) is None
+assert au.clean_rule({"name": "x", "conds": [["rm", ">", 1]], "flow": "air"}) is None
+assert au.clean_rule({"name": "x", "conds": [["co2", ">", 1]], "flow": "shell"}) is None
+assert au.clean_rule({"name": "x", "conds": [["app", ">", "abc"]], "flow": "air"}) is None
+assert au.clean_rule({"name": "x", "conds": [["app", "==", "code.exe"]], "flow": "air"})
+
+# context snapshot from local state
+now = time.time()
+(tmp / "weather_state.json").write_text(json.dumps({"co2": {"value": 1234.5, "timestamp": now},
+                                                     "temperature": {"value": 20, "timestamp": now - 999}}))
+au.info_home = None
+c = au.context(now)
+assert c["co2"] == 1234.5 and "temp" not in c and c["mode"] == "idle" and 0 <= c["hhmm"] <= 2359
+p = json.loads(au.payload(now))
+assert [r[0] for r in p["rules"]] == [1, 2, 3]                  # disabled rule 4 not sent
+
+# verdicts: fire on the false -> true edge, then cooldown
+started = []
+au.start = lambda name, source="", sync=False: started.append(name) or "id"
+assert au.receive_verdict([json.dumps({"t": now, "true": [1], "n": 3})], now) == ["CO₂ 偏高又在讀書"]
+assert au.receive_verdict([json.dumps({"t": now, "true": [1], "n": 3})], now + 20) == []      # still true
+assert au.receive_verdict([json.dumps({"t": now, "true": [], "n": 3})], now + 40) == []
+assert au.receive_verdict([json.dumps({"t": now, "true": [1], "n": 3})], now + 60) == []      # cooldown
+assert au.receive_verdict([json.dumps({"t": now, "true": [1]})], now + 4000) == []           # stale
+assert au.receive_verdict([json.dumps({"t": now + 4000, "true": [1]})], now + 4000) == ["CO₂ 偏高又在讀書"]
+assert started == ["air", "air"] and au.read_state()["true"] == [1]
+assert au.receive_verdict(["garbage"], now) == []
+del au.start
+import importlib
+au = importlib.reload(au)
+au.STATE, au.channel, au.ACK_TIMEOUT = tmp / "auto_state.json", (lambda: "42"), 1
+au.context = lambda now=None, need=(): {"rain": 80, "co2": 700, "hhmm": 1200}
+
+
+# a fake IoTtalk + device: acks every command except music, answers timer study with study_done
+def device(stop):
+    while not stop.is_set():
+        with st.database() as db:
+            for r in db.execute("SELECT id, body FROM timer_commands WHERE processed = 0").fetchall():
+                cmd = json.loads(r["body"])
+                db.execute("UPDATE timer_commands SET processed = 1 WHERE id = ?", (r["id"],))
+                if cmd["target"] == "music":
+                    continue
+                st.emit(db, r["id"], f"{cmd['target']} {cmd['action']} ok", ack=True, source=cmd["target"])
+                db.execute("UPDATE timer_commands SET acknowledged = 1 WHERE id = ?", (r["id"],))
+                if cmd["action"] == "study":
+                    st.emit(db, r["id"], "", source="timer", kind="study_done")
+            db.execute("UPDATE timer_events SET received = 1")
+        real_sleep(0.05)
+
+
+stop = threading.Event()
+threading.Thread(target=device, args=(stop,), daemon=True).start()
+(tmp / "bulb_state.json").write_text(json.dumps({"color": [1, 2, 3], "brightness": 0.7}))
+au.time.sleep = lambda s: None if s > 0.6 else real_sleep(0.01)         # fast waits (global time module)
+au.FLOWS["t"] = ("測試", [
+    {"say": "hi"}, {"light": "save"}, {"light": [9, 9, 9]}, {"ramp": [1.0, 0.0], "steps": 2, "every": 0},
+    {"do": ("info", "weather", "@home")}, {"do": ("music", "stop")},
+    {"notify": "rain", "when": [["rain", ">=", 60]]}, {"notify": "dry", "when": [["rain", "<", 60]]},
+    {"until": [["co2", "<", 800]], "timeout": 5}, {"do": ("timer", "study", None, {"seconds": 3})},
+    {"event": "study_done", "timeout": 5}, {"light": "restore"}])
+au.start("t", "test", sync=True)
+r = au.runs(1)[0]
+assert r["status"] == "partial", r                                  # music never answered
+assert [s[1] for s in r["steps"]] == ["ok", "ok", "ok", "ok", "ok", "fail", "ok", "skip", "ok", "ok", "ok", "ok"], r
+assert "info weather ok" in r["steps"][4][2]
+with st.database() as db:
+    evs = [json.loads(b) for (b,) in db.execute("SELECT body FROM timer_events WHERE source = 'auto' ORDER BY rowid")]
+    cmds = [json.loads(b) for (b,) in db.execute("SELECT body FROM timer_commands WHERE json_extract(body,'$.action') != 'notice' ORDER BY rowid")]
+lights = [(e.get("light"), e.get("brightness")) for e in evs if e.get("light") or e.get("brightness") is not None]
+assert lights == [([9, 9, 9], None), (None, 0.5), (None, 0.0), ([1, 2, 3], 0.7)], lights
+assert [c["target"] for c in cmds].count("music") == 2                      # retried once
+assert [c["value"] for c in cmds if c["target"] == "pc"] == ["rain"]       # dry skipped
+assert "部分失敗" in evs[-1]["text"] and "✗" in evs[-1]["text"]
+
+# stop request, one run per flow, command path
+au.FLOWS["slow"] = ("慢", [{"wait": 30}, {"say": "never"}])
+au.time.sleep = real_sleep
+rid = au.start("slow", "test")
+time.sleep(0.2)
+assert au.start("slow", "test") is None and au.stop("slow") == 1
+for _ in range(50):
+    if not au._running:
+        break
+    time.sleep(0.1)
+assert au.runs(1)[0]["status"] == "stopped" and au.runs(1)[0]["steps"][1][1] == "wait"
+assert "預覽" in au.execute("flow", "leave:dry") and "可用流程" in au.execute("flow", "nope")
+assert "已在執行" not in au.execute("flow", "demo:dry")
+assert "規則" in au.execute("rules", "") and "沒有執行中" in au.execute("stop", "")
+_, steps = au.plan("leave")
+assert steps[5].endswith("（條件）") and "亮度 100% → 10%" in steps
+stop.set()
+print("PASS test_automation")

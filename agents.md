@@ -44,6 +44,7 @@
 - InfoHub（2026-11-27 建立）：DF `InfoResult-I_314833008`（IDF string，df_id 799）、`InfoRequest-O_314833008`（ODF string，df_id 800），DM `InfoHub_314833008`（dm_id 322），Device `infohub314833008`；Join 28 TimerCommand-I → InfoRequest-O、Join 29 InfoResult-I → TimerNotify-O。天氣、地震、匯率、新聞、臺鐵／高鐵／公車時刻、官方訂票連結（不代訂）。
 - IoTtalk 端運算（2026-11-27）：InfoHub 另有 IDF `RainProb-I_314833008`（int，df_id 801）、`OutdoorTemp-I_314833008`（float，df_id 802）。Join 30 RainProb-I → message-o-314833008-v2，IDF 函式 `rainalert_314833008`（≥60% 輸出 RainAlert）；Join 31 Temperature_314833008（M2）＋ OutdoorTemp-I → message-o-314833008-v2，Join 函式 `tempdiff_314833008`（M2 − 氣象署）。Join 5/6/7 不動。
 - SimPanel_314833008（dm_id 323，永遠不綁定，只給 IoTtalk Simulation 用）：DiscordColor-I → Join 32 → Bulb Color-O；RainProb-I → Join 33 → message-o-314833008-v2（IDF 函式同 Join 30）。class.iottalk.tw 的 Simulation 只驅動未綁定方塊。
+- AutoEngine（2026-11-27 建立）：DF `Context-I_314833008`（803）、`FlowResult-I_314833008`（804）、`RuleFired-O_314833008`（805）、`FlowCommand-O_314833008`（806），皆 string；DM `AutoEngine_314833008`（dm_id 324）；Device `autoengine314833008`。Join 34 Context-I → RuleFired-O（IDF 函式 `autorules_314833008`，規則在 IoTtalk 判斷）；Join 35 TimerCommand-I → FlowCommand-O；Join 36 FlowResult-I → TimerNotify-O。流程只能用 `automation.py` 內固定的安全步驟。
 - classgui `/get_project_status` 回 "Exec" 代表專案「停止」；每日 05:00 重置後要確認專案已開啟（iottalk_rebind 會自動處理）。
 - Discord 斜線指令已到 100 個（上限）：新增功能必須合併到既有指令（例如 `/info` 的 kind 選項）。
 - PC Monitor 與 Desktop Controller 目前共用 PCAgent 裝置（DM `PCAgent_314833008`，Join 19、20），不另建重複裝置（規則：版本管理用 Git，不靠新增裝置）。

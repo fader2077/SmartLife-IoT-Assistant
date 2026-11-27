@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-27 14:10
+最後更新：2026-11-27 15:45
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -36,7 +36,18 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-27 14:10 IoTtalk 即時檢視、Simulation 示範、按鈕與下拉選單（最新）
+## 2026-11-27 15:45 AutoEngine：主動情境規則（IoTtalk 判斷）＋多步驟自動化流程（最新）
+
+- 新 IoTtalk 裝置 AutoEngine（DM 324，DF 803–806，Join 34/35/36），已綁定，DA 由 start_all 管理（`auto`）。
+- 主動規則：每 15 秒把情境快照（M2、降雨、戶外溫度、時間、星期、計時模式、CPU／RAM／離開時間／前景程式、選配公車到站）連同啟用的規則送 Context-I；Join 34 的 IDF 函式 `autorules_314833008`（fn 1000）在 IoTtalk 伺服器判斷哪些規則成立，經 RuleFired-O 回來；由不成立變成立時觸發（每條有冷卻時間），執行該規則的流程。
+- 多步驟流程：demo、ping、leave（下班）、morning（早安）、deepwork（深度專注）、air（通風）、rain_alert（帶傘）、cpu_hot。步驟種類：Discord 訊息、Windows 通知、裝置指令（等 IoTtalk 回應，逾時重試一次）、等待、等到條件成立、等裝置事件、Bulb 顏色（可記住／還原）、亮度漸變；每步可加條件。
+- 入口：Dashboard 新分頁「自動化」（規則清單即時顯示 IoTtalk 判斷結果、下拉式規則編輯器、目前情境、流程執行與逐步進度）、Discord `/scene name:leave` 等（併入 /scene，指令數仍 100）。
+- 實測：demo 流程 11 步全部 ✓（天氣經 InfoHub、計時經 SmartTimer、study_done 事件、Bulb 青色→亮度 30%→還原白色，燈光事件都經 Join 36 回來）；Dashboard 新增規則「時間 ≥ 00:00 → 規則測試」→ IoTtalk 判斷成立 → 自動執行並貼 Discord（測試規則已刪）。
+- 未實測：Discord `/scene` 流程選項（與 Dashboard 走同一條 IoTtalk 路徑）；leave、morning、deepwork、air 的完整真實觸發（air 需 CO₂ > 1000）。
+- 選配設定：`.env` 的 `AUTO_TRAIN`（例：臺北 桃園，給「下班」流程查車次）、`AUTO_BUS`（例：臺北市 307 捷運西門站，給規則用「公車到站」）。
+- 測試：離線 26/26 PASS（新增 test_automation）。
+
+## 2026-11-27 14:10 IoTtalk 即時檢視、Simulation 示範、按鈕與下拉選單
 
 - Dashboard 新分頁「IoTtalk」：專案真實接線圖（從 IoTtalk 讀，正在傳資料的 Join 會動）、Bulb 實際收到的顏色（Monitor）、Join 即時數值、Simulation 示範按鈕。
 - Simulation：class.iottalk.tw 只模擬「沒綁定」的方塊，所以新增永遠不綁定的 SimPanel（Join 32 → Bulb、Join 33 → 降雨判斷）。實測：3 個隨機顏色送到 Bulb，降雨 80% 觸發模擬提醒（Discord 有 🧪 標示），結束後真實顏色恢復。

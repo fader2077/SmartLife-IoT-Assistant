@@ -61,6 +61,9 @@ main [role=tabpanel] { flex: 1; display: grid; gap: var(--gap); padding: var(--g
   #iot      { grid-template-columns: 1.7fr 1fr; grid-template-rows: auto 1fr auto; }
   #iotwire  { grid-row: 1 / span 3; }
   #logs     { grid-template-columns: 2fr 2fr 1fr; grid-template-rows: 1fr; }
+  #auto     { grid-template-columns: 1.2fr 1fr 1.4fr; grid-template-rows: 1.2fr 1fr; }
+  #autoflows { grid-column: 3; grid-row: 1 / span 2; }
+  #auto > :nth-child(3) { grid-column: 1 / span 2; }
   #funimg, #mimg, #lifeimg { max-height: none; }
 }
 @media (max-width: 699px) {

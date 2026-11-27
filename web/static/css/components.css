@@ -133,3 +133,31 @@ a.btn:hover { border-color: var(--signal); transform: translateY(-1px); box-shad
 .livetab th, .livetab td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid var(--hair); vertical-align: top; overflow-wrap: anywhere; }
 .livetab thead th { color: var(--gray); font-weight: 500; font-size: .8rem; }
 .small { font-size: .8rem; }
+
+/* ---- AutoEngine (自動化 tab) ---- */
+.rules .rule { display: grid; grid-template-columns: auto 1fr auto auto; gap: .6rem; align-items: center; }
+.rules .rule.off { opacity: .55; }
+.rules .dot { width: .7rem; height: .7rem; border-radius: 50%; border: 1px solid var(--hair); background: var(--panel); }
+.rules .rule.hold .dot { background: var(--signal); border-color: var(--signal); box-shadow: 0 0 0 .3rem var(--signal-a); }
+.conds .cond { margin-top: .45rem; flex-wrap: wrap; }
+.conds .cond select, .conds .cond input { min-width: 0; }
+.conds .cx { padding-inline: .6rem; }
+.lbl { display: inline-flex; gap: .4rem; align-items: center; font-size: .87rem; color: var(--gray); }
+ol.steps { list-style: none; margin: .6rem 0 0; padding: 0; counter-reset: s; }
+ol.steps li { counter-increment: s; padding: .3rem 0 .3rem 2.1rem; position: relative; font-size: .9rem;
+              border-top: 1px solid var(--hair); overflow-wrap: anywhere; }
+ol.steps li::before { content: counter(s); position: absolute; left: 0; width: 1.5rem; text-align: right;
+                      font: .75rem var(--mono); color: var(--gray); top: .45rem; }
+ol.steps .mk { display: inline-block; width: 1.2rem; font-family: var(--mono); }
+ol.steps .st-ok .mk { color: var(--ok); }
+ol.steps .st-fail .mk, ol.steps .st-timeout .mk { color: var(--down); }
+ol.steps .st-skip { color: var(--gray); }
+ol.steps .st-run { background: var(--signal-a); }
+ol.steps .st-run .mk { animation: blink 1s steps(2) infinite; color: var(--signal); }
+@keyframes blink { 50% { opacity: .2; } }
+.run { margin-top: .9rem; border: 1px solid var(--hair); border-radius: calc(var(--rc) * .7); padding: .6rem .8rem; background: var(--panel); }
+.run.running { border-color: var(--signal); }
+.runhd { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { ol.steps .st-run .mk { animation: none; } }
+#ctxtab { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); column-gap: 1.4rem; }
+#ctxtab tr { display: grid; grid-template-columns: 6.5rem 1fr auto; }

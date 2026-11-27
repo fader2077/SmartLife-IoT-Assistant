@@ -28,6 +28,7 @@
   <button role="tab" id="tab-market" aria-controls="market" aria-selected="false" tabindex="-1">行情</button>
   <button role="tab" id="tab-info" aria-controls="info" aria-selected="false" tabindex="-1">資訊</button>
   <button role="tab" id="tab-iot" aria-controls="iot" aria-selected="false" tabindex="-1">IoTtalk</button>
+  <button role="tab" id="tab-auto" aria-controls="auto" aria-selected="false" tabindex="-1">自動化</button>
   <button role="tab" id="tab-logs" aria-controls="logs" aria-selected="false" tabindex="-1">紀錄<span class="count" id="logcount"></span></button>
   <span class="ink" aria-hidden="true"></span>
 </nav>
@@ -375,6 +376,37 @@
     <p class="muted small">開啟 IoTtalk Simulation → SimPanel 用 Step 送 3 個隨機顏色（Join 32 → Bulb）→ 輸入降雨 80%（Join 33 函式判定要帶傘 → Discord）→ 關閉 Simulation，真實資料恢復。M2 真實數值不會被模擬值覆蓋。</p>
     <div class="row"><button class="primary" id="simbtn">開始 Simulation 示範</button></div>
     <ul class="plain scroll" id="simlog"></ul>
+  </section>
+</section>
+
+<section role="tabpanel" id="auto" aria-labelledby="tab-auto" hidden>
+  <section class="mod" id="autorules">
+    <h2><span class="idx">80</span>情境規則<span class="note">IoTtalk Join 34 函式判斷，成立時自動執行流程</span></h2>
+    <div id="autostate" class="chips"><span class="chip">載入中…</span></div>
+    <ul class="plain rules" id="rulelist"></ul>
+  </section>
+  <section class="mod" id="autonew">
+    <h2><span class="idx">81</span>新增規則<span class="note">條件全部成立才觸發，最多 5 個</span></h2>
+    <div class="row" style="margin-top:0"><input id="rname" placeholder="規則名稱，例：晚上太熱" maxlength="40" aria-label="規則名稱"></div>
+    <div id="rconds" class="conds"></div>
+    <div class="row"><button id="raddc">＋ 加條件</button></div>
+    <div class="row">
+      <label class="lbl">執行流程<select id="rflow" aria-label="執行流程"></select></label>
+      <label class="lbl">冷卻<select id="rcool" aria-label="冷卻時間">
+        <option value="300">5 分</option><option value="1800" selected>30 分</option><option value="3600">1 小時</option>
+        <option value="10800">3 小時</option><option value="43200">12 小時</option></select></label>
+      <button class="primary" id="rsave">儲存規則</button></div>
+  </section>
+  <section class="mod">
+    <h2><span class="idx">82</span>目前情境<span class="note">每 15 秒送到 IoTtalk 的快照（Context-I）</span></h2>
+    <table class="livetab"><tbody id="ctxtab"></tbody></table>
+  </section>
+  <section class="mod" id="autoflows">
+    <h2><span class="idx">83</span>自動化流程<span class="note">每步經 IoTtalk 送出並等待裝置回應</span></h2>
+    <div class="row" style="margin-top:0"><select id="fsel" aria-label="流程"></select>
+      <button class="primary" id="frun">執行</button><button id="fdry">預覽到 Discord</button><button id="fstop">停止</button></div>
+    <ol id="fplan" class="steps"></ol>
+    <div id="runs"></div>
   </section>
 </section>
 
