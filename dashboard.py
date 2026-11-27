@@ -80,6 +80,8 @@ def headers(resp):
     resp.headers["Cross-Origin-Opener-Policy"] = "same-origin"
     if request.path.startswith("/api/"):
         resp.headers["Cache-Control"] = "no-store"
+    elif request.path == "/":                # new builds show up on a plain reload
+        resp.headers["Cache-Control"] = "no-cache"
     return resp
 
 
@@ -90,9 +92,25 @@ def read_json(name):
         return {}
 
 
+DIST = WEB / "dist"            # React + Tailwind build (web/app, `npm run build`)
+
+
 @app.get("/")
 def index():
+    if (DIST / "index.html").is_file():
+        return send_from_directory(DIST, "index.html")
     return send_from_directory(WEB, "dashboard.html")
+
+
+@app.get("/classic")
+def classic():
+    """The previous plain-JS Dashboard, kept for comparison."""
+    return send_from_directory(WEB, "dashboard.html")
+
+
+@app.get("/assets/<path:name>")
+def built_asset(name):
+    return send_from_directory(DIST / "assets", name)
 
 
 @app.get("/static/<path:name>")
@@ -354,6 +372,20 @@ def auto_rule():
     if not rule:
         abort(400)
     return jsonify({"id": au.add_rule(rule)})
+
+
+@app.get("/api/settings")
+def settings_view():
+    import settings
+    return app.response_class(json.dumps(settings.view(), ensure_ascii=False), mimetype="application/json")
+
+
+@app.post("/api/settings")
+def settings_save():
+    """Only known keys, each validated (settings.validate); all or nothing."""
+    import settings
+    errors = settings.save(request.get_json(silent=True))
+    return (jsonify({"errors": errors}), 400) if errors else jsonify({"saved": True})
 
 
 @app.get("/api/districts")

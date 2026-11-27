@@ -27,11 +27,9 @@ from datetime import datetime
 import smart_timer as st
 
 active = {"study": False}   # music reactions only for study mode sessions
-FOCUS_TRACK = os.getenv("FOCUS_TRACK", "Moonlight")
-BREAK_TRACK = os.getenv("BREAK_TRACK", "Waltz_Op69")
 SLEEP_SCREEN_DELAY = os.getenv("SLEEP_SCREEN_DELAY", "30")
 AUTO_PAUSE = os.getenv("PC_AUTO_PAUSE", "1") == "1"   # away -> pause timer
-QUIET_HOURS = os.getenv("QUIET_HOURS", "23-7")         # "" = always speak
+QUIET_HOURS = None        # None = Dashboard 設定 / .env ("" = always speak); tests override
 VOICE = os.getenv("SMARTLIFE_VOICE") == "1"
 # study -> minimize chat / game windows, study over -> restore ("" = off,
 # "on" = PC_FOCUS_HIDE apps, "test" = only the smartlife-test-window)
@@ -45,9 +43,11 @@ def submit(action, channel, **kw):
 
 def quiet(hour=None):
     """True inside QUIET_HOURS ("23-7" wraps midnight)."""
-    if not QUIET_HOURS:
+    import settings
+    qh = settings.get("QUIET_HOURS") if QUIET_HOURS is None else QUIET_HOURS
+    if not qh:
         return False
-    a, b = (int(x) for x in QUIET_HOURS.split("-"))
+    a, b = (int(x) for x in qh.split("-"))
     h = datetime.now().hour if hour is None else hour
     return (a <= h or h < b) if a > b else (a <= h < b)
 
@@ -116,7 +116,8 @@ async def pomodoro_step(kind, channel):
 async def study_mode(channel, seconds):
     active["study"] = True
     await submit("study", channel, seconds=seconds)
-    await submit("play", channel, target="music", value=FOCUS_TRACK)
+    import settings
+    await submit("play", channel, target="music", value=settings.get("FOCUS_TRACK"))
     await submit("start", channel, target="pose")
     if FOCUS_AUTO:
         active["focus"] = True
@@ -128,7 +129,7 @@ async def study_mode(channel, seconds):
 
 # kind -> list of (action, kwargs) plus spoken text
 REACTIONS = {
-    "study_done": ([("play", {"target": "music", "value": BREAK_TRACK})],
+    "study_done": ([("play", {"target": "music", "value": "@break"})],
                    "專注時間結束，起來休息一下吧。"),
     "break_done": ([("stop", {"target": "music"})],
                    "休息結束，回來繼續加油。"),
@@ -173,6 +174,9 @@ async def on_event(event, row):
     if kind in ("break_done", "sleep"):
         active["study"] = False
     for action, kw in actions:
+        if kw.get("value") == "@break":           # Dashboard 設定 -> 休息音樂
+            import settings
+            kw = {**kw, "value": settings.get("BREAK_TRACK")}
         await submit(action, channel, **kw)
     if text:
         await say(channel, text)

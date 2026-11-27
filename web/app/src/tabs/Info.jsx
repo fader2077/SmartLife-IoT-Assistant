@@ -1,0 +1,75 @@
+// 資訊: Taiwan weather / quake, TRA / THSR / bus, rates, news (InfoHub via IoTtalk).
+import {useEffect, useState} from 'react';
+import {TabPanel} from '../App.jsx';
+import {Card, Row, Grp, Btn, List, act, COUNTIES, TRA, HSR} from '../lib.jsx';
+
+const CURS = [['USD,JPY,EUR', '美元、日圓、歐元'], ['USD', '美元'], ['JPY', '日圓'], ['EUR', '歐元'], ['CNY', '人民幣'], ['KRW', '韓元'],
+  ['HKD', '港幣'], ['GBP', '英鎊'], ['AUD', '澳幣'], ['SGD', '新加坡幣']];
+const NEWS = [['top', '焦點'], ['finance', '財經'], ['world', '國際'], ['tech', '科技'], ['politics', '政治']];
+const info = (action, value) => ({intent: 'info', action, value});
+
+export function useDistricts(county) {
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    let live = true;
+    fetch('/api/districts?county=' + encodeURIComponent(county)).then(r => r.json()).then(d => live && setList(d)).catch(() => live && setList([]));
+    return () => { live = false; };
+  }, [county]);
+  return list;
+}
+
+// reply text with https links made clickable (React escapes the rest)
+function Linked({text}) {
+  return text.split(/(https:\/\/\S+)/g).map((p, i) => i % 2
+    ? <a key={i} href={p} target="_blank" rel="noopener noreferrer">{p.length > 48 ? p.slice(0, 45) + '…' : p}</a> : p);
+}
+
+export default function Info({s, from}) {
+  const [county, setCounty] = useState('臺北市'), [dist, setDist] = useState('');
+  const [mode, setMode] = useState('train'), [a, setA] = useState('臺北'), [b, setB] = useState('新竹'), [t, setT] = useState('');
+  const [bcounty, setBcounty] = useState('臺北市'), [route, setRoute] = useState('307'), [codes, setCodes] = useState('USD,JPY,EUR');
+  const districts = useDistricts(county);
+  const switchMode = m => {
+    setMode(m);
+    if (m === 'hsr' && !HSR.includes(a)) { setA('臺北'); setB('左營'); }
+  };
+  return (
+    <TabPanel id="info" from={from} className="desk:grid-cols-[1fr_1.1fr_1.4fr] desk:grid-rows-2">
+      <Card idx="60" title="天氣與地震" note="中央氣象署（無金鑰時 Open-Meteo）">
+        <Row className="!mt-0">
+          <select id="wcounty" aria-label="縣市" value={county} onChange={e => { setCounty(e.target.value); setDist(''); }}>{COUNTIES.map(c => <option key={c}>{c}</option>)}</select>
+          <input id="wdist" maxLength={8} placeholder="區（可空白）" aria-label="鄉鎮市區" className="max-w-[8rem]" list="dl-dist" value={dist} onChange={e => setDist(e.target.value)} />
+          <List id="dl-dist" values={districts} /></Row>
+        <Row><button className="primary" onClick={() => act(info('weather', county + dist.trim()))}>查天氣</button>
+          <Btn intent={info('quake', '')}>最新地震</Btn></Row>
+      </Card>
+      <Card idx="61" title="交通時刻" note="交通部 TDX" id="transit" className="desk:col-start-2 desk:row-span-2">
+        <Row className="!mt-0">
+          <select id="tmode" aria-label="鐵路" value={mode} onChange={e => switchMode(e.target.value)}><option value="train">臺鐵</option><option value="hsr">高鐵</option></select>
+          <input id="tfrom" value={a} onChange={e => setA(e.target.value)} maxLength={8} aria-label="起站" className="max-w-[6rem]" list="dl-station" />
+          <input id="tto" value={b} onChange={e => setB(e.target.value)} maxLength={8} aria-label="迄站" className="max-w-[6rem]" list="dl-station" />
+          <List id="dl-station" values={mode === 'hsr' ? HSR : TRA} />
+          <input id="ttime" type="time" aria-label="出發時間" className="max-w-[8rem]" value={t} onChange={e => setT(e.target.value)} /></Row>
+        <Row><button className="primary" onClick={() => act(info(mode, [a, b, t].map(x => x.trim()).filter(Boolean).join(' ')))}>查班次</button></Row>
+        <Grp>公車預估到站（各縣市）</Grp>
+        <Row className="!mt-0">
+          <select id="bcounty" aria-label="公車縣市" value={bcounty} onChange={e => setBcounty(e.target.value)}>{COUNTIES.map(c => <option key={c}>{c}</option>)}</select>
+          <input id="broute" value={route} onChange={e => setRoute(e.target.value)} maxLength={10} aria-label="路線" className="max-w-[6rem]" />
+          <button onClick={() => act(info('bus', bcounty + ' ' + route.trim()))}>查公車</button></Row>
+        <Grp>訂票（官方網站，自己訂；系統不代訂）</Grp>
+        <Row className="!mt-0">
+          <a className="btn" href="https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query" target="_blank" rel="noopener noreferrer">臺鐵訂票</a>
+          <a className="btn" href="https://irs.thsrc.com.tw/IMINT/" target="_blank" rel="noopener noreferrer">高鐵訂票</a></Row>
+      </Card>
+      <Card idx="62" title="匯率與新聞" note="每日中間價｜Google 新聞、中央社" className="desk:col-start-1 desk:row-start-2">
+        <Row className="!mt-0"><input id="rcodes" value={codes} onChange={e => setCodes(e.target.value)} maxLength={30} aria-label="幣別" className="max-w-[10rem]" list="dl-cur" />
+          <List id="dl-cur" values={CURS} />
+          <button className="primary" onClick={() => act(info('rate', codes.trim()))}>查匯率</button></Row>
+        <Row>{NEWS.map(([k, l]) => <Btn key={k} intent={info('news', k)}>{l}</Btn>)}</Row>
+      </Card>
+      <Card idx="63" title="查詢結果" note="InfoHub 經 IoTtalk 回傳" id="inforesult" className="desk:col-start-3 desk:row-span-2 desk:row-start-1">
+        <div id="infotext" className="bubble infotext"><Linked text={s?.info_text || '尚無查詢'} /></div>
+      </Card>
+    </TabPanel>
+  );
+}

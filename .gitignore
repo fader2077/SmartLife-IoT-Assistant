@@ -39,3 +39,5 @@ eduac.txt
 outdoor_state.json
 auto_state.json
 .auto_seeded
+web/app/node_modules/
+settings.json

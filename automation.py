@@ -37,6 +37,7 @@ import time
 import uuid
 from datetime import datetime
 
+import settings
 import smart_timer as st
 
 ACTIONS = {"flow", "stop", "flows", "rules"}
@@ -268,7 +269,7 @@ _bus = {"t": 0.0, "v": None}
 
 def bus_eta():
     """Minutes until the next bus at AUTO_BUS ("臺北市 307 捷運西門站"), cached 60 s."""
-    spec = os.getenv("AUTO_BUS", "").split()
+    spec = settings.get("AUTO_BUS").split()
     if len(spec) < 3 or time.time() - _bus["t"] < 60:
         return _bus["v"]
     _bus["t"] = time.time()
@@ -320,7 +321,7 @@ def context(now=None, need=()):
         b = bus_eta()
         if b is not None:
             c["bus"] = b
-    c["train"] = os.getenv("AUTO_TRAIN", "")
+    c["train"] = settings.get("AUTO_TRAIN")
     return c
 
 
@@ -493,7 +494,7 @@ def _value(v):
         import info
         return info.home_place()
     if v == "@train":
-        return os.getenv("AUTO_TRAIN", "")
+        return settings.get("AUTO_TRAIN")
     return v
 
 

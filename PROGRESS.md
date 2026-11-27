@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-27 15:45
+最後更新：2026-11-27 16:20
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -36,7 +36,15 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-27 15:45 AutoEngine：主動情境規則（IoTtalk 判斷）＋多步驟自動化流程（最新）
+## 2026-11-27 16:20 Dashboard 改用 React + Tailwind CSS，新增「設定」分頁（最新）
+
+- 前端改寫：`web/app`（Vite 7、React 19、Tailwind CSS 4），`npm run build` 輸出到 `web/dist`，Flask 的 `/` 直接提供；舊版保留在 `/classic`。10 個分頁、所有按鈕與元件 id 不變（錄影腳本照用）。CSP 仍是 `script-src 'self'`（編譯後只有一個外部 module，沒有內嵌 script、沒有 eval）。
+- 新分頁「設定」：住家地區（縣市＋鄉鎮下拉）、回家車次、常搭公車、安靜時段、專注／休息音樂；存在本機 `settings.json`（不進 Git），後端逐項驗證，所有服務下次讀取就生效、不用重啟。主題（跟隨系統／淺色／深色）與動態效果開關存在瀏覽器。
+- 程式讀設定的地方改成 `settings.get()`：info（住家地區，換地點會刷新 10 分鐘快取）、automation（車次、公車）、scenes（安靜時段、專注／休息音樂）。
+- 改前端後：`cd webpp`、`npm run build`（不用重啟 Dashboard，重新整理頁面即可）。
+- 測試：離線 27/27 PASS（新增 test_settings）；10 個分頁實際畫面逐一檢查；設定頁實際存檔成功。
+
+## 2026-11-27 15:45 AutoEngine：主動情境規則（IoTtalk 判斷）＋多步驟自動化流程
 
 - 新 IoTtalk 裝置 AutoEngine（DM 324，DF 803–806，Join 34/35/36），已綁定，DA 由 start_all 管理（`auto`）。
 - 主動規則：每 15 秒把情境快照（M2、降雨、戶外溫度、時間、星期、計時模式、CPU／RAM／離開時間／前景程式、選配公車到站）連同啟用的規則送 Context-I；Join 34 的 IDF 函式 `autorules_314833008`（fn 1000）在 IoTtalk 伺服器判斷哪些規則成立，經 RuleFired-O 回來；由不成立變成立時觸發（每條有冷卻時間），執行該規則的流程。

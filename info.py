@@ -29,6 +29,7 @@ import time
 from datetime import datetime
 from xml.etree import ElementTree
 
+import settings
 import smart_timer as st
 
 ACTIONS = {"weather", "quake", "rate", "news", "train", "hsr", "bus", "book"}
@@ -206,10 +207,11 @@ _home = {"t": 0.0, "v": None}
 def home():
     """(rain %, outdoor °C) for INFO_HOME (a township), refreshed every 10 min;
     None without a CWA key or on failure (the IDFs then send nothing)."""
-    if time.time() - _home["t"] < 600:
+    place = settings.get("INFO_HOME")
+    if time.time() - _home["t"] < 600 and _home.get("place") == place:
         return _home["v"]
-    _home["t"] = time.time()
-    county, district = split_place(os.getenv("INFO_HOME") or HOME_DEFAULT)
+    _home["t"], _home["place"] = time.time(), place
+    county, district = split_place(settings.get("INFO_HOME") or HOME_DEFAULT)
     try:
         v = township_values(county, district) if cwa_key() and county and district else None
         _home["v"] = (int(float(v["pop"])), float(v["temp"])) if v else None
@@ -282,7 +284,7 @@ def receive_derived(name, value):
 
 
 def home_place():
-    county, district = split_place(os.getenv("INFO_HOME") or HOME_DEFAULT)
+    county, district = split_place(settings.get("INFO_HOME") or HOME_DEFAULT)
     return f"{county or ''}{district}"
 
 

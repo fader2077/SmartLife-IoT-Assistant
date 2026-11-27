@@ -1,0 +1,116 @@
+/* SmartLife Dashboard styles: Tailwind CSS v4 + the console's own design
+   system. Concept: a Braun / Dieter Rams equipment faceplate — quiet warm-gray
+   panels, hairline dividers, monospace readouts, one signal colour (orange)
+   only on functional things.
+
+   Tokens are CSS variables (light / dark / follow the system); @theme exposes
+   them to Tailwind, so utilities like bg-panel, border-hair, text-signal and
+   gap-gap use the same palette. Page layout (grids per tab) is written with
+   Tailwind utilities in the components; card internals (keys, chips, gauges,
+   charts, motion) live in the component layer below. */
+@import "tailwindcss";
+@import "./legacy/base.css" layer(base);
+@import "./legacy/components.css" layer(components);
+@import "./legacy/motion.css" layer(components);
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@theme {
+  --breakpoint-desk: 75rem;   /* 1200px; rem so Tailwind can order it with md (48rem) */
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-gray: var(--gray);
+  --color-hair: var(--hair);
+  --color-signal: var(--signal);
+  --color-ok: var(--ok);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
+  --spacing-gap: var(--gap);
+  --spacing-pad: var(--pad);
+  --radius-card: var(--rc);
+}
+
+/* Everything is sized in rem and the root size follows the screen width, so
+   the console scales with the monitor (13 px laptop, ~15 px at 1920, ~19 px
+   at 2560, capped at 22 px). */
+:root {
+  font-size: clamp(13px, calc(.55vw + 4.5px), 22px);
+  --ground: #e4e1dc; --panel: #f5f4f0; --ink: #191919; --gray: #5c5c5c;
+  --hair: #c9c6c0; --signal: #e96a26; --ok: #3f7d55; --on-signal: #fff;
+  --up: #1f9d55; --down: #d64545;
+  --signal-a: rgba(233, 106, 38, .22);
+  --sans: "IBM Plex Sans", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --gap: clamp(.6rem, 1.1vw, 1.4rem); --pad: 1.4rem; --r: .2rem; --rc: .75rem;
+  --shadow: 0 .1rem .3rem rgba(25, 25, 25, .06), 0 .6rem 1.6rem -.6rem rgba(25, 25, 25, .18);
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --ground: #161615; --panel: #20201e; --ink: #ecebe6; --gray: #9b9a94; --hair: #3a3936; --ok: #6fbf8b;
+    --shadow: 0 .1rem .3rem rgba(0, 0, 0, .3), 0 .8rem 2rem -.6rem rgba(0, 0, 0, .6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme=dark] {
+  --ground: #161615; --panel: #20201e; --ink: #ecebe6; --gray: #9b9a94; --hair: #3a3936; --ok: #6fbf8b;
+  --shadow: 0 .1rem .3rem rgba(0, 0, 0, .3), 0 .8rem 2rem -.6rem rgba(0, 0, 0, .6);
+  color-scheme: dark;
+}
+:root[data-motion=off] *, :root[data-motion=off] *::before, :root[data-motion=off] *::after {
+  animation: none !important; transition: none !important;
+}
+:root[data-motion=off] #bg { display: none; }
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body { background: var(--ground); color: var(--ink); font: 400 1rem/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  #root { display: flex; flex-direction: column; min-height: 100vh; }
+  @media (min-width: 1200px) { #root { height: 100vh; overflow: hidden; } }
+  h1, h2, h3 { font-size: inherit; font-weight: inherit; }
+}
+
+@layer components {
+  /* page frame */
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+  header.top { position: relative; }
+  .power { width: .65rem; height: .65rem; border-radius: 50%; background: var(--signal); }
+  .power.off { background: var(--hair); }
+  nav[role=tablist] button { border: 0; border-radius: 0; padding: .8rem 1.1rem; min-height: 2.9rem;
+                             color: var(--gray); white-space: nowrap; background: transparent; box-shadow: none; }
+  nav[role=tablist] button:hover { color: var(--ink); transform: none; box-shadow: none; }
+  nav[role=tablist] button[aria-selected=true] { color: var(--ink); }
+  nav[role=tablist] .count { font: 400 .73rem var(--mono); margin-left: .4rem; color: var(--gray); }
+  nav .ink { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--signal); }
+
+  /* a card */
+  .mod { position: relative; background: color-mix(in srgb, var(--panel) 92%, transparent);
+         border: 1px solid var(--hair); border-radius: var(--rc); box-shadow: var(--shadow);
+         padding: 1.3rem var(--pad) var(--pad); min-width: 0; display: flex; flex-direction: column; }
+  .mod::before { content: ""; position: absolute; left: var(--rc); right: var(--rc); top: -1px; height: 2px;
+         border-radius: 2px; background: linear-gradient(90deg, var(--signal), transparent);
+         transform-origin: left; opacity: .7; pointer-events: none; }
+  .mod > * { flex-shrink: 0; }
+  @media (min-width: 1200px) { .mod { min-height: 0; overflow: auto; } }
+  .img.big { max-height: none; }
+  #iotlive th, #iotlive td:last-child, .livetab thead th { white-space: nowrap; overflow-wrap: normal; }
+
+  /* settings */
+  .field { display: grid; gap: .35rem; padding: .8rem 0; border-top: 1px solid var(--hair); }
+  .field:first-of-type { border-top: 0; }
+  .field > span { font-size: .87rem; color: var(--gray); }
+  .seg { display: inline-flex; border: 1px solid var(--hair); border-radius: .55rem; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; box-shadow: none; min-height: 2.1rem; background: transparent; }
+  .seg button + button { border-left: 1px solid var(--hair); }
+  .seg button[aria-pressed=true] { background: var(--signal); color: var(--on-signal); }
+  .seg button:hover { transform: none; box-shadow: none; }
+}
+
+@property --v { syntax: "<number>"; inherits: true; initial-value: 0; }
