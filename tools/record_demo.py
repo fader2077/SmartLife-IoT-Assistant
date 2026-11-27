@@ -248,7 +248,7 @@ def dashboard(page, windows):
     page.goto(DASH + "#/overview")
     page.evaluate(PRIVACY_JS)
     page.wait_for_timeout(3500)
-    cap(page, "Dashboard 開啟：卡片分開排列、依序亮起，背景光點是資料封包", 5)
+    cap(page, "Dashboard 用 React 加 Tailwind CSS 重寫：卡片依序亮起，背景光點是資料封包", 5)
     cap(page, "右上：真實 IoTtalk Bulb 網頁與桌面寵物；右下：bot 實際貼到 Discord 的訊息", 5)
     show(page, ".flow", 3)
     cap(page, "")
@@ -272,7 +272,9 @@ def dashboard(page, windows):
     cap(page, "M2 氣象站：遠端 M2 的溫溼度與 CO₂、24 小時走勢（不是這個房間）")
     show(page, "#temp", 3)
     show(page, "#wxh", 3)
-    cap(page, "M2 卡片下方是 IoTtalk 端運算：Join 30 函式判斷降雨、Join 31 算 M2 與氣象署溫差")
+    cap(page, "M2 卡片下方是 IoTtalk 端運算：Join 30 判斷降雨、Join 31 算溫差")
+    show(page, "#iotfx", 3)
+    cap(page, "Join 37 把 M2 溫度、濕度、CO₂ 三個輸入合在一起，在 IoTtalk 算出舒適度")
     show(page, "#iotfx", 4)
     shot(page, "M2", "03_m2")
 
@@ -455,6 +457,47 @@ def dashboard(page, windows):
         page.wait_for_timeout(1000)
     cap(page, "關閉 Simulation，真實資料恢復，Bulb 回到原本顏色", 4)
     shot(page, "Simulation", "13_sim")
+    cap(page, "專案快照：整個 IoTtalk 設定存進 Git，每天 5 點 20 分自動比對有沒有被改掉")
+    show(page, "#driftbtn", 4)
+    shot(page, "設定快照", "13b_drift")
+
+    # ---------- 自動化 ----------
+    tab(page, "auto", 3)
+    cap(page, "自動化：每 15 秒把情境送到 IoTtalk，由 Join 34 的函式判斷哪些規則成立")
+    show(page, "#autostate", 3)
+    show(page, "#rulelist", 3)
+    cap(page, "情境快照裡有舒適度、CO₂ 趨勢、30 分鐘後的預測和異常程度，可以先預防")
+    show(page, "#ctxtab", 5)
+    cap(page, "用一句中文建立規則，不靠 AI，看不懂的部分會直接說")
+    page.locator("#rsentence").fill("如果濕度超過 95 就提醒我開除濕機")
+    press(page, "理解", 3)
+    show(page, "#rconds", 3)
+    press(page, "儲存規則", 4)
+    show(page, "#rulelist", 3)
+    cap(page, "規則觸發時，Discord 通知附按鈕：停止這次流程、暫停規則、停用規則，按下也經過 IoTtalk", 3)
+    cap(page, "多步驟流程示範：每一步經 IoTtalk 送出，等裝置回應才走下一步")
+    press(page, "執行", 4)
+    cap(page, "右上 Bulb 變藍綠、慢慢變暗；天氣經 InfoHub 回來；計時 12 秒後等到結束事件")
+    running = page.locator("#runs .run.running")
+    running.first.wait_for(timeout=20000)         # the run shows up once IoTtalk delivered the command
+    for _ in range(80):                           # then wait for it to finish (about 45 s)
+        if not running.count():
+            break
+        page.wait_for_timeout(1000)
+    cap(page, "十一步全部完成，Bulb 還原成原本的顏色", 4)
+    shot(page, "自動化流程", "14_auto")
+    py("import automation as au; "
+       "[au.set_rule(r['id'], delete=True) for r in au.rules() if r['name'].startswith('濕度超過 95')]")
+
+    # ---------- 設定 ----------
+    tab(page, "settings", 2)
+    cap(page, "設定：住家地區、回家車次、常搭公車、安靜時段、音樂，用下拉選單選，存檔馬上生效")
+    show(page, "#s-county", 3)
+    cap(page, "主題可切換淺色、深色")
+    press(page, "淺色", 3)
+    press(page, "深色", 3)
+    press(page, "跟隨系統", 2)
+    shot(page, "生活設定", "15_settings")
 
     # ---------- 紀錄 ----------
     tab(page, "logs")
@@ -559,7 +602,8 @@ def main():
                                      "刪除只在 pc_test 測試資料夾；視窗只動測試視窗",
                                      "需要本人示範：Discord 指令畫面、鎖定電腦、關螢幕、關閉程式、",
                                      "Spotify 換歌與音量、睡前模式（會關螢幕）、Webcam 姿態、真的清理 C 槽",
-                                     "實體燈泡需要硬體（IoTtalk Bulb 是網頁燈泡）"], 3,
+                                     "實體燈泡需要硬體（IoTtalk Bulb 是網頁燈泡）",
+                                     "規則由 IoTtalk Join 34 判斷；舒適度由 Join 37 計算"], 3,
                  say="Demo 結束。所有操作都經過 IoTtalk。刪除只在測試資料夾，視窗只動測試視窗。")
             voice(page, None)
             videos = [x.video.path() for x in (page, bulb, side, pet)]

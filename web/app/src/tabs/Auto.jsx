@@ -51,7 +51,7 @@ export default function Auto({from}) {
   };
   // one sentence -> filled form (review, then 儲存規則)
   const understand = async () => {
-    const r = await post('/api/auto/parse', {text: sentence});
+    const r = await post('/api/auto/parse', {text: document.getElementById('rsentence').value});   // DOM value: never a stale state
     const d2 = await r.json();
     if (!d2.rule) return toast(d2.notes.join('；') || '看不懂這句');
     setName(d2.rule.name); setFlow(d2.rule.flow); setCool(String(d2.rule.cooldown));
