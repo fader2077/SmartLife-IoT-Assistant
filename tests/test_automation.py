@@ -71,6 +71,27 @@ assert a["co2_trend"] == 50 and a["co2_30m"] == 945, a          # 795 + 150
 with st.database() as db:
     db.execute("DELETE FROM weather_history")
 
+# one sentence -> rule (rule-based; unknown words are reported, never guessed)
+P = au.parse_rule
+r, _ = P("如果早上7點到9點會下雨就提醒我帶傘")
+assert r["conds"] == [["hhmm", ">=", 700], ["hhmm", "<", 900], ["rain", ">=", 60]] and r["flow"] == "rain_alert"
+assert P("CO2 超過 1000 而且在讀書就通風")[0]["conds"] == [["co2", ">", 1000], ["mode", "==", "study"]]
+assert P("30分鐘後 CO2 超過 900 就通風")[0]["conds"] == [["co2_30m", ">", 900]]
+assert P("平日 晚上6點以後 就下班")[0]["conds"] == [["hhmm", ">=", 1800], ["weekday", "<=", 5]]
+r, _ = P("溫度超過30度就提醒我開冷氣")
+assert r["flow"] == "remind" and r["name"] == "溫度超過30度：提醒我開冷氣" and r["conds"] == [["temp", ">", 30]]
+assert P("CPU 高於 90 且離開電腦 10 分鐘就提醒我")[0]["conds"] == [["cpu", ">", 90], ["idle", ">=", 600]]
+assert P("溫度很高就提醒我") == (None, ["看不懂「溫度很高」"])
+assert P("今天天氣好嗎")[0] is None and P("rm -rf / 就 shell")[0] is None
+import assistant
+assert assistant.parse("如果 CO2 超過 1000 就提醒我通風")["intent"] == "auto_rule"
+assert assistant.parse("現在溫度多少")["intent"] == "weather"
+n0 = len(au.rules())
+assert "已新增規則" in au.execute("rule_add", "濕度 70% 以上就提醒我除濕") and len(au.rules()) == n0 + 1
+assert "沒有建立規則" in au.execute("rule_add", "隨便說說") and len(au.rules()) == n0 + 1
+with st.database() as db:
+    db.execute("DELETE FROM auto_rules WHERE name LIKE '濕度%'")
+
 # Dashboard validation
 assert au.clean_rule({"name": "x", "conds": [["co2", ">", "900"]], "flow": "air"})["conds"] == [["co2", ">", 900]]
 assert au.clean_rule({"name": "x", "conds": [["co2", "~", 1]], "flow": "air"}) is None

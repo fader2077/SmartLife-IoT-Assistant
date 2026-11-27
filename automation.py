@@ -32,6 +32,7 @@ rules can pick a flow but never define device actions.
 """
 import json
 import os
+import re
 import threading
 import time
 import uuid
@@ -40,7 +41,7 @@ from datetime import datetime
 import settings
 import smart_timer as st
 
-ACTIONS = {"flow", "stop", "flows", "rules", "snooze", "disable"}
+ACTIONS = {"flow", "stop", "flows", "rules", "snooze", "disable", "rule_add"}
 CONTEXT_EVERY = 15                 # seconds between Context-I samples
 ACK_TIMEOUT = 25                   # seconds a "do" step waits for its device
 STATE = st.DATA / "auto_state.json"   # last IoTtalk evaluation (Dashboard)
@@ -135,6 +136,10 @@ FLOWS = {
         {"event": "study_done", "timeout": 40},
         {"light": "restore"},
         {"say": "🤖 自動化示範完成"},
+    ]),
+    "remind": ("提醒", [
+        {"say": "🔔 {rule}"},
+        {"notify": "{rule}"},
     ]),
     "ping": ("規則測試", [
         {"say": "✅ IoTtalk 規則觸發測試：Join 34 函式判定成立，AutoEngine 已執行"},
@@ -640,10 +645,11 @@ def run_flow(rid, name, source):
                 log[i][1:] = ["skip", "條件不成立"]
                 continue
             res, note = "ok", ""
+            rule = source.split("：", 1)[1] if source.startswith("規則：") else label
             if "say" in s:
-                announce(s["say"])
+                announce(s["say"].replace("{rule}", rule))
             elif "notify" in s:
-                st.submit("notify", channel(), target="pc", value=s["notify"])
+                st.submit("notify", channel(), target="pc", value=s["notify"].replace("{rule}", rule))
             elif "do" in s:
                 mark = time.time()           # events caused by this command count
                 res, note = _do(rid, s)
@@ -710,6 +716,102 @@ def recover():
         db.execute("UPDATE auto_runs SET status = 'interrupted' WHERE status = 'running'")
 
 
+# ---------- one sentence -> rule (rule-based, no LLM) ----------
+
+NUM = r"(\d+(?:\.\d+)?)"
+METRICS = [  # (words, key) checked in order; longer phrases first
+    (("30分後", "30分鐘後", "半小時後"), "co2_30m"),
+    (("co2", "二氧化碳", "co₂"), "co2"), (("戶外溫度", "室外溫度", "外面溫度"), "outdoor"),
+    (("溫度", "室溫", "氣溫"), "temp"), (("濕度",), "humidity"), (("降雨機率", "降雨", "下雨機率"), "rain"),
+    (("舒適度",), "comfort"), (("cpu",), "cpu"), (("記憶體", "ram"), "mem"), (("公車",), "bus"),
+]
+OPS_ZH = [(("以上", "至少", "不低於", ">="), ">="), (("以下", "最多", "不超過", "<="), "<="),
+          (("超過", "大於", "高於", "多於", ">"), ">"), (("低於", "小於", "少於", "不到", "<"), "<"),
+          (("等於", "=="), "==")]
+FLOW_WORDS = [(("通風", "開窗"), "air"), (("帶傘",), "rain_alert"), (("下班",), "leave"),
+              (("早安",), "morning"), (("深度專注",), "deepwork")]
+
+
+def _hour(s, part):
+    h = int(s)
+    if part in ("下午", "晚上") and h < 12:
+        h += 12
+    return h
+
+
+def _part(part):
+    """Conditions found in one clause, and whether anything was left unread.
+    Recognisers cut what they match, so '早上7點到9點會下雨' gives both."""
+    conds = []
+    time_re = r"(早上|上午|下午|晚上)?(\d{1,2})(?:[點:](\d{1,2})?)?分?"
+    m = re.search(time_re + r"(?:到|-|~|至)(早上|上午|下午|晚上)?(\d{1,2})(?:[點:](\d{1,2})?)?分?", part)
+    if m:
+        conds += [["hhmm", ">=", _hour(m.group(2), m.group(1)) * 100 + int(m.group(3) or 0)],
+                  ["hhmm", "<", _hour(m.group(5), m.group(4) or m.group(1)) * 100 + int(m.group(6) or 0)]]
+        part = part.replace(m.group(0), "")
+    m = re.search(time_re + r"(以後|之後|後)", part)
+    # "6點以後" is a time; "30分後" (no 點 / colon / 早上…) is the CO2 forecast key
+    if m and (m.group(1) or "點" in m.group(0) or ":" in m.group(0)):
+        conds.append(["hhmm", ">=", _hour(m.group(2), m.group(1)) * 100 + int(m.group(3) or 0)])
+        part = part.replace(m.group(0), "")
+    for words, cond in ((("平日", "週一到週五", "上班日"), ["weekday", "<=", 5]), (("週末", "假日"), ["weekday", ">=", 6]),
+                        (("讀書", "專注"), ["mode", "==", "study"]), (("休息時", "在休息"), ["mode", "==", "break"]),
+                        (("會下雨",), ["rain", ">=", 60]), (("不舒服", "不舒適"), ["comfort", "<", 60])):
+        w = next((w for w in words if w in part), None)
+        if w:
+            conds.append(cond)
+            part = part.replace(w, "")
+    m = re.search(r"離開(?:電腦)?(?:超過)?" + NUM + r"?(分鐘|分|小時)?", part)
+    if m:
+        mins = float(m.group(1) or 5) * (60 if m.group(2) == "小時" else 1)
+        conds.append(["idle", ">=", int(mins * 60)])
+        part = part.replace(m.group(0), "")
+    for words, key in METRICS:
+        w = next((w for w in words if w in part), None)
+        if not w:
+            continue
+        rest = part.replace(w, "", 1)
+        n = re.search(NUM, re.sub(r"co[2₂]", "", rest))
+        op = next((o for ws, o in OPS_ZH if any(x in rest for x in ws)), None)
+        if n and op:
+            v = float(n.group(1))
+            conds.append([key, op, int(v) if v.is_integer() else v])
+            part = ""
+        break
+    left = re.sub(r"[在的時候而我是了度分%°c\d]|時", "", part)
+    return conds, left
+
+
+def parse_rule(text):
+    """'CO2 超過 1000 而且在讀書就提醒我通風' -> (rule dict or None, notes).
+    Only known context keys, operators and flows come out; anything not
+    understood is reported, never guessed into an action."""
+    raw = re.sub(r"^\s*(新增)?規則\s*[:：]?\s*", "", str(text or "")[:100])
+    t = raw.lower().replace(" ", "").replace("，", ",").replace("：", ":")
+    cond_part, _, then = t.partition("就")
+    if not then:
+        return None, ["要有「…就…」，例：CO2 超過 1000 就提醒我通風"]
+    cond_part = re.sub(r"^(如果|當|假如|要是)", "", cond_part)
+    conds, notes = [], []
+    for part in re.split(r"而且|並且|且|和|,|、|同時", cond_part):
+        if not part:
+            continue
+        got, left = _part(part)
+        conds += got
+        if left or not got:
+            notes.append(f"看不懂「{part}」")
+    if notes:
+        return None, notes
+    if not conds:
+        return None, ["沒有找到條件"]
+    if len(conds) > 5:
+        return None, ["條件最多 5 個"]
+    flow = next((f for ws, f in FLOW_WORDS if any(w in then for w in ws)), "remind")
+    head = re.sub(r"^(如果|當|假如|要是)", "", raw.split("就")[0]).strip()
+    name = (f"{head}：{raw.split('就', 1)[1].strip()}" if flow == "remind" else f"{head}→{FLOWS[flow][0]}")[:40]
+    return clean_rule({"name": name, "conds": conds, "flow": flow, "cooldown": 1800}), []
+
+
 # ---------- ODF FlowCommand-O ----------
 
 def execute(action, value):
@@ -737,6 +839,14 @@ def execute(action, value):
         sec = int(mode) if mode.isdigit() else 3600
         snooze(int(rid), sec)
         return f"🤖 規則「{rows[int(rid)]}」暫停 {sec // 60} 分鐘"
+    if action == "rule_add":
+        rule, notes = parse_rule(value)
+        if not rule:
+            return "🤖 沒有建立規則：" + "；".join(notes)
+        rid = add_rule(rule)
+        cond = " 且 ".join(f"{CTX[k][0]} {o} {v}" for k, o, v in rule["conds"])
+        return (f"🤖 已新增規則 #{rid}「{rule['name']}」：{cond} → {FLOWS[rule['flow']][0]}"
+                f"（IoTtalk Join 34 下一次判斷就生效）" + ("；" + "；".join(notes) if notes else ""))
     if action == "flows":
         return "🤖 流程：" + "；".join(f"{k}（{v[0]}，{len(v[1])} 步）" for k, v in FLOWS.items())
     if action == "rules":

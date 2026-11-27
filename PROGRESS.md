@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-27 16:20
+最後更新：2026-11-27 16:50
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -36,7 +36,17 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-27 16:20 Dashboard 改用 React + Tailwind CSS，新增「設定」分頁（最新）
+## 2026-11-27 16:50 進階化：IoTtalk 3 輸入 Join、預測式規則、Discord 按鈕、專案快照比對、一句話建規則（最新）
+
+- 參考：IoTtalk 手冊（Join 連線點寫 Python 函式）、GitHub 上的 IoTtalk 專案（IoTtalk_Bridge、IoTBot、iottalk-py），用 agent-reach 讀取。
+- Join 37（新）：M2 溫度＋濕度＋CO₂ → Join 函式 `comfort_314833008`（fn 1001，氣象署溫濕指數＋CO₂ 扣分）→ WeatherReceiver。實測輸出 100（溫濕指數 25.3、CO₂ 424）；參數順序用數值驗證過。
+- 預測式規則：AutoEngine 情境加入舒適度、CO₂ 趨勢（ppm／10 分）、30 分鐘後預測（最小平方法）、6 小時 z-score；新預設規則「CO₂ 預測 30 分後超標」（啟用）、「室內不舒適」（停用）。預設規則依版本加入，刪掉的不會再出現。
+- Discord 按鈕：規則觸發的通知附「停止這次流程／暫停此規則 1 小時／停用此規則」。實測：在 #iottalk 按「停用此規則」→ bot → IoTtalk Join 35 → AutoEngine 停用並回覆。Dashboard 也有「暫停 1 小時」。
+- IoTtalk 專案快照：`iottalk_snapshot.py` 把所有裝置方塊、Join、輸入順序、函式原始碼（雜湊）存成 `iottalk/project_baseline.json`（進 Git，不含密碼）；watchdog 每天 05:20 比對，有差異才發 Discord；Dashboard IoTtalk 分頁可「立即比對」（約 1 分鐘）。目前 33 條 Join 與基準相同。
+- 一句話建規則：例「如果早上7點到9點會下雨就提醒我帶傘」。規則式解析（不用 LLM），看不懂的部分會說出來、不亂猜。Discord／Dashboard 文字指令 → bot → IoTtalk → AutoEngine 新增；Dashboard 自動化分頁「理解」會先填進表單讓你確認。實測通過（測試規則已刪）。
+- 測試：離線 28/28 PASS（新增 test_snapshot，test_automation 擴充）。
+
+## 2026-11-27 16:20 Dashboard 改用 React + Tailwind CSS，新增「設定」分頁
 
 - 前端改寫：`web/app`（Vite 7、React 19、Tailwind CSS 4），`npm run build` 輸出到 `web/dist`，Flask 的 `/` 直接提供；舊版保留在 `/classic`。10 個分頁、所有按鈕與元件 id 不變（錄影腳本照用）。CSP 仍是 `script-src 'self'`（編譯後只有一個外部 module，沒有內嵌 script、沒有 eval）。
 - 新分頁「設定」：住家地區（縣市＋鄉鎮下拉）、回家車次、常搭公車、安靜時段、專注／休息音樂；存在本機 `settings.json`（不進 Git），後端逐項驗證，所有服務下次讀取就生效、不用重啟。主題（跟隨系統／淺色／深色）與動態效果開關存在瀏覽器。

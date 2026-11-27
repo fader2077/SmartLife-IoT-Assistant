@@ -388,3 +388,11 @@
 - Same 10 tabs, same element ids (tools/record_demo.py selectors keep working). Page layout uses Tailwind utilities; the console's design system (keys, chips, gauges, motion) is kept as component-layer CSS so utilities can override it. Tailwind sorts breakpoints by value: the custom `desk` breakpoint is 75rem, not 1200px, or it sorts before `md` and loses.
 - `settings.py`: INFO_HOME, AUTO_TRAIN, AUTO_BUS, QUIET_HOURS, FOCUS_TRACK, BREAK_TRACK in `settings.json` (git-ignored). Saved value > .env > default; each value validated; save is all-or-nothing; unknown keys refused (`/api/settings`, same Host / Origin / JSON guards as every POST). info, automation and scenes read them per use, so no restart is needed. Theme and motion preferences are per browser.
 - `tests/test_settings.py`.
+
+## 2026-11-27 — Advanced: Join 37, predictive rules, Discord buttons, project drift check, sentence -> rule
+
+- Join 37: M2 Temperature + Humidity + CO2 -> join function comfort_314833008 (fn 1001) -> WeatherReceiver. Argument order checked against the live value (wrong order would give THI > 50 and score 0).
+- AutoEngine context: comfort, CO2 trend (least squares over 30 min), 30-minute forecast, z-score over 6 h. Default rules seeded by version (`.auto_seeded` holds the version).
+- Rule notices carry buttons; the bot accepts only `stop:<run>`, `snooze:<rule>:<s>`, `disable:<rule>` and sends the click through IoTtalk. `auto_rules.snooze_until`.
+- `iottalk_snapshot.py` + `iottalk/project_baseline.json`: project as code; daily drift check after the 05:00 reset (watchdog), on demand from the Dashboard. Function source fetched with classgui `/get_function_info`.
+- `automation.parse_rule`: rule-based sentence parser (times, weekdays, timer mode, metrics with comparison words, idle minutes); unknown clauses are refused, never guessed. Discord / Dashboard text -> `auto_rule` intent -> IoTtalk -> AutoEngine `rule_add`; Dashboard `/api/auto/parse` previews into the form. New `remind` flow speaks the rule's own text.

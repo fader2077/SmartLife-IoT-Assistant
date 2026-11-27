@@ -353,6 +353,14 @@ def auto_view():
         "state": au.read_state(), "runs": au.runs(5)}, ensure_ascii=False), mimetype="application/json")
 
 
+@app.post("/api/auto/parse")
+def auto_parse():
+    """One sentence -> rule preview (not saved; the form shows it for review)."""
+    import automation as au
+    rule, notes = au.parse_rule(str((request.get_json(silent=True) or {}).get("text", ""))[:100])
+    return jsonify({"rule": rule, "notes": notes})
+
+
 @app.post("/api/auto/rule")
 def auto_rule():
     """Add a rule (validated: known context keys, operators and flows only),

@@ -35,6 +35,7 @@ export default function Auto({from}) {
   const [d, err, reload] = usePoll('/api/auto', 2000);
   const [name, setName] = useState(''), [conds, setConds] = useState([['co2', '>', '1000']]);
   const [flow, setFlow] = useState('demo'), [cool, setCool] = useState('1800'), [pick, setPick] = useState('demo');
+  const [sentence, setSentence] = useState('');
   if (!d) return <TabPanel id="auto" from={from}><Card idx="80" title="情境規則"><div className="chips">
     <span className={`chip ${err ? 'c-bad' : ''}`}>{err ? '讀取失敗' : '載入中…'}</span></div></Card></TabPanel>;
 
@@ -47,6 +48,15 @@ export default function Auto({from}) {
     if (!body.conds.length) return toast('至少一個條件');
     const r = await post('/api/auto/rule', body);
     if (r.ok) { toast('規則已儲存，下一次 IoTtalk 判斷就生效'); setName(''); reload(); } else toast('規則格式不正確');
+  };
+  // one sentence -> filled form (review, then 儲存規則)
+  const understand = async () => {
+    const r = await post('/api/auto/parse', {text: sentence});
+    const d2 = await r.json();
+    if (!d2.rule) return toast(d2.notes.join('；') || '看不懂這句');
+    setName(d2.rule.name); setFlow(d2.rule.flow); setCool(String(d2.rule.cooldown));
+    setConds(d2.rule.conds.map(([k, op, v]) => [k, op, k === 'hhmm' ? hhmm(v) : String(v)]));
+    toast('已填入下面的表單，確認後按「儲存規則」');
   };
   const change = async (r, en, del) => {
     if (del && !confirm('刪除這條規則？')) return;
@@ -78,7 +88,13 @@ export default function Auto({from}) {
         </ul>
       </Card>
       <Card idx="81" title="新增規則" note="條件全部成立才觸發，最多 5 個" id="autonew">
-        <Row className="!mt-0"><input id="rname" placeholder="規則名稱，例：晚上太熱" maxLength={40} aria-label="規則名稱" value={name} onChange={e => setName(e.target.value)} /></Row>
+        <Row className="!mt-0">
+          <input id="rsentence" placeholder="用一句話：CO2 超過 1000 而且在讀書就提醒我通風" maxLength={100} aria-label="用一句話建立規則"
+                 list="dl-rules" value={sentence} onChange={e => setSentence(e.target.value)} onKeyDown={e => e.key === 'Enter' && understand()} />
+          <datalist id="dl-rules">{['CO2 超過 1000 而且在讀書就提醒我通風', '早上7點到9點會下雨就提醒我帶傘', '溫度超過 30 就提醒我開冷氣',
+            '30分鐘後 CO2 超過 900 就通風', '平日晚上6點以後就下班', '舒適度低於 60 就提醒我休息'].map(x => <option key={x} value={x} />)}</datalist>
+          <button className="primary" id="rparse" onClick={understand}>理解</button></Row>
+        <Row><input id="rname" placeholder="規則名稱，例：晚上太熱" maxLength={40} aria-label="規則名稱" value={name} onChange={e => setName(e.target.value)} /></Row>
         <div id="rconds" className="conds">
           {conds.map((c, i) => <CondRow key={i} c={c} ctx={d.ctx} ops={d.ops}
             set={nc => setConds(conds.map((x, j) => j === i ? nc : x))} remove={() => setConds(conds.filter((_, j) => j !== i))} />)}

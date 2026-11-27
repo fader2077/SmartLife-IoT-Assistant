@@ -172,6 +172,9 @@ def parse(text):
     t = normalize(re.sub(r"[\s，。！？,.!?、《》\"]", "", text or ""))
     if not t:
         return {"intent": "empty"}
+    # "如果 CO2 超過 1000 就提醒我通風" / "規則：…就…" -> AutoEngine rule (via IoTtalk)
+    if re.match(r"(新增)?規則|(如果|當|假如|要是).+就", t):
+        return {"intent": "auto_rule", "text": str(text).strip()[:100]}
     n = find_number(t.replace("百分之", "").replace("%", "").replace("一下", "").replace("一首", ""))
 
     if "spotify" in t.lower() or "思播" in t:
@@ -298,6 +301,10 @@ def register_assistant(bot, state, save_state, rgb):
         """Run one parsed intent; returns the reply text (spoken + posted)."""
         k = intent["intent"]
         submit = lambda *a, **kw: asyncio.to_thread(st.submit, *a, **kw)
+
+        if k == "auto_rule":
+            await submit("rule_add", channel_id, target="auto", value=intent["text"])
+            return "規則句子已送到 AutoEngine（經 IoTtalk）解析，結果會貼在這裡。"
 
         if k == "light":
             state["color"] = rgb[intent["color"]]
