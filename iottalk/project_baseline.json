@@ -1,0 +1,793 @@
+{
+ "devices": {
+  "GPS": {
+   "in": [
+    "Geolocation"
+   ]
+  },
+  "PhoneGPS_314833008": {
+   "in": [
+    "PhoneLocation-I_314833008"
+   ]
+  },
+  "SimPanel_314833008": {
+   "in": [
+    "DiscordColor-I_314833008",
+    "RainProb-I_314833008"
+   ]
+  },
+  "TripLogger_314833008": {
+   "out": [
+    "Location-O_314833008"
+   ]
+  },
+  "VoiceAssistant_314833008": {
+   "in": [
+    "VoiceCommand-I_314833008"
+   ],
+   "out": [
+    "VoiceControl-O_314833008"
+   ]
+  },
+  "autoengine314833008": {
+   "in": [
+    "Context-I_314833008",
+    "FlowResult-I_314833008"
+   ],
+   "out": [
+    "FlowCommand-O_314833008",
+    "RuleFired-O_314833008"
+   ]
+  },
+  "b9bb.Bulb": {
+   "out": [
+    "Color-O",
+    "Luminance-O"
+   ]
+  },
+  "discordbridge314833008": {
+   "in": [
+    "DiscordBrightness-I_314833008",
+    "DiscordColor-I_314833008"
+   ]
+  },
+  "funhub314833008": {
+   "in": [
+    "FunResult-I_314833008"
+   ],
+   "out": [
+    "FunRequest-O_314833008"
+   ]
+  },
+  "infohub314833008": {
+   "in": [
+    "InfoResult-I_314833008",
+    "OutdoorTemp-I_314833008",
+    "RainProb-I_314833008"
+   ],
+   "out": [
+    "InfoRequest-O_314833008"
+   ]
+  },
+  "m2hw7314833008": {
+   "in": [
+    "CO2_314833008",
+    "Humidity_314833008",
+    "Temperature_314833008"
+   ]
+  },
+  "marketwatch314833008": {
+   "in": [
+    "MarketEvent-I_314833008"
+   ],
+   "out": [
+    "MarketRequest-O_314833008"
+   ]
+  },
+  "musicplayer314833008": {
+   "in": [
+    "MusicStatus-I_314833008"
+   ],
+   "out": [
+    "MusicControl-O_314833008"
+   ]
+  },
+  "pcagent314833008": {
+   "in": [
+    "PCStatus-I_314833008"
+   ],
+   "out": [
+    "PCControl-O_314833008"
+   ]
+  },
+  "posemonitor314833008": {
+   "in": [
+    "Posture-I_314833008"
+   ],
+   "out": [
+    "PoseControl-O_314833008"
+   ]
+  },
+  "scenecontroller314833008": {
+   "in": [
+    "SceneResult-I_314833008"
+   ],
+   "out": [
+    "SceneCommand-O_314833008"
+   ]
+  },
+  "smarttimer314833008": {
+   "in": [
+    "TimerEvent-I_314833008"
+   ],
+   "out": [
+    "TimerControl-O_314833008"
+   ]
+  },
+  "timerbridge314833008": {
+   "in": [
+    "TimerCommand-I_314833008"
+   ],
+   "out": [
+    "TimerNotify-O_314833008"
+   ]
+  },
+  "weatherreceiver314833008_v2": {
+   "out": [
+    "message-o-314833008-v2"
+   ]
+  }
+ },
+ "joins": {
+  "Join 10": {
+   "inputs": {
+    "smarttimer314833008.TimerEvent-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "timerbridge314833008.TimerNotify-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 11": {
+   "inputs": {
+    "timerbridge314833008.TimerCommand-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "smarttimer314833008.TimerControl-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 12": {
+   "inputs": {
+    "timerbridge314833008.TimerCommand-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "musicplayer314833008.MusicControl-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 13": {
+   "inputs": {
+    "musicplayer314833008.MusicStatus-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "timerbridge314833008.TimerNotify-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 14": {
+   "inputs": {
+    "timerbridge314833008.TimerCommand-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "posemonitor314833008.PoseControl-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 15": {
+   "inputs": {
+    "posemonitor314833008.Posture-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "timerbridge314833008.TimerNotify-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 16": {
+   "inputs": {
+    "timerbridge314833008.TimerCommand-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "VoiceAssistant_314833008.VoiceControl-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 17": {
+   "inputs": {
+    "VoiceAssistant_314833008.VoiceCommand-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "timerbridge314833008.TimerNotify-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 18": {
+   "inputs": {
+    "GPS.Geolocation": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample",
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "TripLogger_314833008.Location-O_314833008"
+   ],
+   "odf_info": [
+    985
+   ]
+  },
+  "Join 19": {
+   "inputs": {
+    "timerbridge314833008.TimerCommand-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "pcagent314833008.PCControl-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 2": {
+   "inputs": {
+    "discordbridge314833008.DiscordColor-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample",
+      "sample",
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "b9bb.Bulb.Color-O"
+   ],
+   "odf_info": [
+    11,
+    12,
+    13
+   ]
+  },
+  "Join 20": {
+   "inputs": {
+    "pcagent314833008.PCStatus-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "timerbridge314833008.TimerNotify-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 21": {
+   "inputs": {
+    "PhoneGPS_314833008.PhoneLocation-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "TripLogger_314833008.Location-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 22": {
+   "inputs": {
+    "timerbridge314833008.TimerCommand-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "funhub314833008.FunRequest-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 23": {
+   "inputs": {
+    "funhub314833008.FunResult-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "timerbridge314833008.TimerNotify-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 24": {
+   "inputs": {
+    "timerbridge314833008.TimerCommand-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "marketwatch314833008.MarketRequest-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 25": {
+   "inputs": {
+    "marketwatch314833008.MarketEvent-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "timerbridge314833008.TimerNotify-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 26": {
+   "inputs": {
+    "timerbridge314833008.TimerCommand-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "scenecontroller314833008.SceneCommand-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 27": {
+   "inputs": {
+    "scenecontroller314833008.SceneResult-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "timerbridge314833008.TimerNotify-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 28": {
+   "inputs": {
+    "timerbridge314833008.TimerCommand-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "infohub314833008.InfoRequest-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 29": {
+   "inputs": {
+    "infohub314833008.InfoResult-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "timerbridge314833008.TimerNotify-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 3": {
+   "inputs": {
+    "discordbridge314833008.DiscordBrightness-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "b9bb.Bulb.Luminance-O"
+   ],
+   "odf_info": [
+    984
+   ]
+  },
+  "Join 30": {
+   "inputs": {
+    "infohub314833008.RainProb-I_314833008": {
+     "arg": null,
+     "fn": {
+      "code": "def run(*args):\n    # SmartLife: rain probability (%) for the home township -> alert at >= 60\n    if not args or args[0] is None:\n        return None\n    p = int(args[0])\n    if p >= 60:\n        return \"RainAlert_314833008: {}\".format(p)\n    return \"RainProb_314833008: {}\".format(p)\n",
+      "sha": "a70808922bbb"
+     },
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 31": {
+   "inputs": {
+    "infohub314833008.OutdoorTemp-I_314833008": {
+     "arg": 2,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    },
+    "m2hw7314833008.Temperature_314833008": {
+     "arg": 1,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": {
+    "code": "def run(*args):\n    # SmartLife: M2 temperature minus CWA outdoor temperature (home township)\n    if len(args) < 2 or args[0] is None or args[1] is None:\n        return None\n    return \"TempDiff_314833008: {:.1f}\".format(float(args[0]) - float(args[1]))\n",
+    "sha": "414d17245f60"
+   },
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 32": {
+   "inputs": {
+    "SimPanel_314833008.DiscordColor-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample",
+      "sample",
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "b9bb.Bulb.Color-O"
+   ],
+   "odf_info": [
+    11,
+    12,
+    13
+   ]
+  },
+  "Join 33": {
+   "inputs": {
+    "SimPanel_314833008.RainProb-I_314833008": {
+     "arg": null,
+     "fn": {
+      "code": "def run(*args):\n    # SmartLife: rain probability (%) for the home township -> alert at >= 60\n    if not args or args[0] is None:\n        return None\n    p = int(args[0])\n    if p >= 60:\n        return \"RainAlert_314833008: {}\".format(p)\n    return \"RainProb_314833008: {}\".format(p)\n",
+      "sha": "a70808922bbb"
+     },
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 34": {
+   "inputs": {
+    "autoengine314833008.Context-I_314833008": {
+     "arg": null,
+     "fn": {
+      "code": "def run(*args):\n    # SmartLife AutoEngine: which rules hold for this context snapshot\n    import json\n    if not args or args[0] is None:\n        return None\n    try:\n        d = json.loads(args[0])\n    except Exception:\n        return None\n    ctx = d.get(\"ctx\", {})\n\n    def test(c):\n        k, op, want = c\n        have = ctx.get(k)\n        if have is None:\n            return False\n        try:\n            a, b = float(have), float(want)\n        except (TypeError, ValueError):\n            a, b = str(have).lower(), str(want).lower()\n            if op not in (\"==\", \"!=\"):\n                return False\n        if op == \">\":\n            return a > b\n        if op == \">=\":\n            return a >= b\n        if op == \"<\":\n            return a < b\n        if op == \"<=\":\n            return a <= b\n        if op == \"==\":\n            return a == b\n        if op == \"!=\":\n            return a != b\n        return False\n\n    hold = [r[0] for r in d.get(\"rules\", []) if r[1] and all(test(c) for c in r[1])]\n    return json.dumps({\"t\": d.get(\"t\"), \"true\": hold, \"n\": len(d.get(\"rules\", []))})\n",
+      "sha": "0de452f7aca8"
+     },
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "autoengine314833008.RuleFired-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 35": {
+   "inputs": {
+    "timerbridge314833008.TimerCommand-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "autoengine314833008.FlowCommand-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 36": {
+   "inputs": {
+    "autoengine314833008.FlowResult-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "timerbridge314833008.TimerNotify-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 37": {
+   "inputs": {
+    "m2hw7314833008.CO2_314833008": {
+     "arg": 3,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    },
+    "m2hw7314833008.Humidity_314833008": {
+     "arg": 2,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    },
+    "m2hw7314833008.Temperature_314833008": {
+     "arg": 1,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": {
+    "code": "def run(*args):\n    # SmartLife: comfort score from M2 temperature, humidity, CO2\n    if len(args) < 3 or None in args[:3]:\n        return None\n    t, rh, co2 = float(args[0]), float(args[1]), float(args[2])\n    thi = t - 0.55 * (1 - rh / 100.0) * (t - 14)\n    score = 100.0\n    if thi < 20:\n        score -= (20 - thi) * 8\n    elif thi > 26:\n        score -= (thi - 26) * 8\n    if co2 > 800:\n        score -= min(40.0, (co2 - 800) / 20.0)\n    return \"Comfort_314833008: {:.0f}\".format(max(0.0, min(100.0, score)))\n",
+    "sha": "ce879736ec6b"
+   },
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 5": {
+   "inputs": {
+    "m2hw7314833008.CO2_314833008": {
+     "arg": null,
+     "fn": {
+      "code": "def run(*args):\n    if not args or args[0] is None:\n        return None\n\n    return \"{}: {}\".format(idf_df_name_, args[0])",
+      "sha": "65f0636512c0"
+     },
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 6": {
+   "inputs": {
+    "m2hw7314833008.Humidity_314833008": {
+     "arg": null,
+     "fn": {
+      "code": "def run(*args):\n    if not args or args[0] is None:\n        return None\n\n    return \"{}: {}\".format(idf_df_name_, args[0])",
+      "sha": "65f0636512c0"
+     },
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 7": {
+   "inputs": {
+    "m2hw7314833008.Temperature_314833008": {
+     "arg": null,
+     "fn": {
+      "code": "def run(*args):\n    if not args or args[0] is None:\n        return None\n\n    return \"{}: {}\".format(idf_df_name_, args[0])",
+      "sha": "65f0636512c0"
+     },
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  }
+ },
+ "project": "1227",
+ "taken": 1795768456.604883
+}

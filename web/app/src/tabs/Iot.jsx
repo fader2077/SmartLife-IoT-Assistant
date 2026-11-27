@@ -3,7 +3,7 @@
 // receives, and the scripted Simulation demo. Polled only while this tab is open.
 import {useMemo} from 'react';
 import {TabPanel} from '../App.jsx';
-import {Card, Row, toast, post, usePoll} from '../lib.jsx';
+import {Card, Row, toast, post, usePoll, time} from '../lib.jsx';
 
 const val = row => row ? row.slice(1).join(', ') : '—';
 const rgbOf = row => row && row.length >= 4 ? row.slice(1, 4).map(v => Math.max(0, Math.min(255, Math.round(+v)))) : null;
@@ -43,6 +43,26 @@ function Wiring({d, live}) {
   );
 }
 
+function Drift() {
+  const [d, , reload] = usePoll('/api/iottalk/drift', 4000);
+  const run = async () => { await post('/api/iottalk/drift', {}); toast('開始比對（約 1 分鐘）'); reload(); };
+  const ok = d && d.t && !d.changes?.length;
+  return (
+    <Card idx="74" title="設定快照與差異" note="IoTtalk 專案 vs Git 裡的基準（每天 05:20 自動比對）">
+      <div className="chips">
+        {!d ? <span className="chip">載入中…</span> : !d.has_baseline ? <span className="chip c-bad">尚未建立基準</span> : <>
+          <span className={`chip ${d.busy ? 'c-warn' : ok ? 'c-ok' : d.t ? 'c-bad' : ''}`}>
+            {d.busy ? '比對中…' : !d.t ? '尚未比對' : ok ? '與基準相同' : `${d.changes.length} 項不同`}</span>
+          {d.t && <span className="chip">比對 {time(d.t)}（{d.joins} 條 Join）</span>}
+          {d.baseline && <span className="chip">基準 {new Date(d.baseline * 1000).toLocaleDateString('zh-TW')}</span>}</>}
+      </div>
+      {d?.changes?.length > 0 && <ul className="plain">{d.changes.map((c, i) => <li key={i}>{c}</li>)}</ul>}
+      <Row className="!mt-1"><button id="driftbtn" disabled={d?.busy} onClick={run}>立即比對</button></Row>
+      <p className="muted small">比對裝置方塊、每條 Join 的輸入／輸出、IDF 與 Join 函式原始碼（雜湊）、參數順序；Bulb 綁定名稱每天會變，不列入。</p>
+    </Card>
+  );
+}
+
 export default function Iot({from}) {
   const [d, err, reload] = usePoll('/api/iottalk', 3000);
   const L = d?.live || {}, j2 = L['Join 2']?.out, j32 = L['Join 32']?.out;
@@ -56,8 +76,8 @@ export default function Iot({from}) {
     reload();
   };
   return (
-    <TabPanel id="iot" from={from} className="desk:grid-cols-[1.7fr_1fr] desk:grid-rows-[auto_1fr_auto]">
-      <Card idx="70" title="IoTtalk 接線圖" note="SmartLife_314833008 實際設定，每 3 秒更新" id="iotwire" className="desk:row-span-3">
+    <TabPanel id="iot" from={from} className="desk:grid-cols-[1.7fr_1fr] desk:grid-rows-[auto_1fr_auto_auto]">
+      <Card idx="70" title="IoTtalk 接線圖" note="SmartLife_314833008 實際設定，每 3 秒更新" id="iotwire" className="desk:row-span-4">
         <div id="iotstate" className="chips">
           {err && !d ? <span className="chip c-bad">IoTtalk 連線失敗：{err}</span> : !d ? <span className="chip">載入中…</span> : <>
             <span className={`chip ${d.project_on ? 'c-ok' : 'c-bad'}`}>專案 {d.project_on ? '執行中' : '停止'}</span>
@@ -88,6 +108,7 @@ export default function Iot({from}) {
           {(dm.log || []).length ? dm.log.map(([t, x], i) => <li key={i}><span className="tag">{t}</span>{x}</li>) : <li className="empty">尚未執行</li>}
         </ul>
       </Card>
+      <Drift />
     </TabPanel>
   );
 }

@@ -242,6 +242,30 @@ def label(key):
     return "M2 氣象資料" if key == "m2" else NAMES.get(key[4:], key[4:]) + " 命令"
 
 
+DRIFT_AT = (5, 20)        # daily IoTtalk setup check, after the 05:00 server reset
+
+
+def drift_due(last_day, now):
+    """True once a day, at DRIFT_AT or later (local time)."""
+    t = time.localtime(now)
+    return (t.tm_hour, t.tm_min) >= DRIFT_AT and time.strftime("%Y-%m-%d", t) != last_day
+
+
+def drift_job(ch, previous):
+    """Compare the IoTtalk project with the Git baseline (about a minute);
+    post to Discord when something differs or when it is fixed again."""
+    import iottalk_snapshot as snap
+    try:
+        res = snap.check()
+    except Exception as e:
+        print("[Watchdog drift]", repr(e), flush=True)
+        return previous
+    if res["changes"] or previous:
+        with st.database() as db:
+            st.notify_direct(db, ch, snap.text(res), "watchdog", kind="drift")
+    return bool(res["changes"])
+
+
 def register_watchdog(bot):
     from discord.ext import tasks
     import asyncio
@@ -250,6 +274,13 @@ def register_watchdog(bot):
     pinged = {}
     net = {"bad": 0, "state": "ok"}
     rebound = {"t": 0.0}
+    drift = {"day": "", "bad": False, "busy": False}
+
+    def run_drift(ch):
+        try:
+            drift["bad"] = drift_job(ch, drift["bad"])
+        finally:
+            drift["busy"] = False
 
     def channel():
         env = os.getenv("SMARTLIFE_CHANNEL_ID")
@@ -285,6 +316,10 @@ def register_watchdog(bot):
                 text = f"🔗 自動重新綁定失敗（{type(e).__name__}），請到 IoTtalk GUI 手動綁定。"
             with st.database() as db:
                 st.notify_direct(db, ch, text, "watchdog", kind="rebind")
+        if drift_due(drift["day"], now) and not drift["busy"] and "net" not in now_bad:
+            drift.update(day=time.strftime("%Y-%m-%d"), busy=True)
+            import threading                        # ~1 min of classgui calls: off the loop
+            threading.Thread(target=run_drift, args=(ch,), daemon=True).start()
         for t in ping_due(pinged, now):
             st.submit("ping", ch, target=t)
             pinged[t] = now

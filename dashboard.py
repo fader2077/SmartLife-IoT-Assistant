@@ -403,6 +403,37 @@ def districts():
         return jsonify([])
 
 
+_drift = {"busy": False}
+
+
+@app.get("/api/iottalk/drift")
+def iottalk_drift():
+    """Latest comparison of the IoTtalk project with iottalk/project_baseline.json."""
+    import iottalk_snapshot as snap
+    return jsonify({**read_json("iottalk_drift.json"), "busy": _drift["busy"],
+                    "has_baseline": snap.BASELINE.exists()})
+
+
+@app.post("/api/iottalk/drift")
+def iottalk_drift_run():
+    """Run the comparison now (about a minute, in the background)."""
+    import threading
+    import iottalk_snapshot as snap
+    if _drift["busy"]:
+        return jsonify({"started": False})
+    _drift["busy"] = True
+
+    def job():
+        try:
+            snap.check()
+        except Exception as e:
+            print("[Drift]", repr(e), flush=True)
+        finally:
+            _drift["busy"] = False
+    threading.Thread(target=job, daemon=True).start()
+    return jsonify({"started": True})
+
+
 @app.post("/api/iottalk/sim")
 def iottalk_sim():
     """Start the scripted Simulation demo (fixed steps; nothing user-supplied)."""
