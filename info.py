@@ -259,6 +259,8 @@ def receive_derived(name, value):
                                              "要帶傘（模擬資料，非真實天氣）。", "info", kind="rain_alert_sim")
     elif name.startswith("temp"):
         state["temp_diff"] = {"value": round(v, 1), "timestamp": now}
+    elif name.startswith("comfort"):                # Join 37 join function (3 M2 inputs)
+        state["comfort"] = {"value": round(v), "timestamp": now}
     else:
         alert = name.startswith("rainalert")
         last = state.get("rain", {}).get("alerted", 0)

@@ -11,7 +11,7 @@ const WXH = [['temperature', '溫度', '°C', 1], ['humidity', '濕度', '%', 1]
 // values computed inside IoTtalk (Join functions), stale after 5 min
 function Derived({d, now}) {
   const fresh = x => x && now - x.timestamp < 300;
-  const r = d?.rain, t = d?.temp_diff;
+  const r = d?.rain, t = d?.temp_diff, cf = d?.comfort;
   return (
     <div id="iotfx" className="derived">
       {fresh(r) ? <span className={r.alert ? 'warn' : ''}>{r.sim ? '🧪 模擬 ' : ''}☔ {r.place} 降雨 <b className="num">{r.value}%</b>
@@ -19,6 +19,8 @@ function Derived({d, now}) {
         : <span className="muted">☔ 降雨機率：等待 InfoHub（每分鐘）</span>}
       {fresh(t) ? <span>🌡️ M2 − 氣象署 溫差 <b className="num">{t.value > 0 ? '+' : ''}{t.value}°C</b>（Join 31）</span>
         : <span className="muted">🌡️ 溫差：等待 M2 與 InfoHub 都有新值</span>}
+      {fresh(cf) ? <span className={cf.value < 60 ? 'warn' : ''}>😌 舒適度 <b className="num">{cf.value}</b>／100（Join 37：M2 溫度＋濕度＋CO₂）</span>
+        : <span className="muted">😌 舒適度：等待 Join 37</span>}
     </div>
   );
 }
@@ -96,7 +98,7 @@ export default function Life({s, from}) {
         <div><Num className="read" id="temp" value={fresh('temperature') ? w.temperature.value.toFixed(1) : '過期'} numeric /><span className="unit">°C</span></div>
         <div id="wx" className="muted mt-3">{`濕度 ${fresh('humidity') ? w.humidity.value.toFixed(1) + '%' : '過期'}　CO₂ ${fresh('co2') ? w.co2.value.toFixed(0) + ' ppm' : '過期'}　（超過 30 秒未更新即標示過期）`}</div>
         <History />
-        <Grp>IoTtalk 端運算（Join 30 IDF 函式、Join 31 多輸入 Join 函式）</Grp>
+        <Grp>IoTtalk 端運算（Join 30 IDF 函式、Join 31／37 多輸入 Join 函式）</Grp>
         <Derived d={s.derived} now={s.now} />
       </Card>
       <Card idx="12" title="專注計時器 SmartTimer" className={tm && !tm.paused ? 'running' : ''} style={{'--left': left}}>

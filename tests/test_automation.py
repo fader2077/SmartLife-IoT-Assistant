@@ -37,6 +37,40 @@ out = json.loads(run(json.dumps({"t": 5, "ctx": {"co2": 1200, "mode": "study", "
 assert out == {"t": 5, "true": [1, 4, 5], "n": 6}, out
 assert run(None) is None and run("not json") is None
 
+# seed versions: a newer version adds only its own rules, once
+(tmp / ".auto_seeded").write_text("1")
+with st.database() as db:
+    db.execute("DELETE FROM auto_rules WHERE id > 4")
+au.init()
+assert [r["name"] for r in au.rules()][-2:] == ["CO₂ 預測 30 分後超標", "室內不舒適"]
+au.init()
+assert len(au.rules()) == 6
+
+# Join 37 comfort function (uploaded as-is): order temperature, humidity, CO2
+ns = {}
+exec(au.COMFORT_FN, ns)
+cf = ns["run"]
+assert cf(25, 60, 450) == "Comfort_314833008: 100"
+assert cf(33, 80, 450) == "Comfort_314833008: 61"            # THI 30.9 -> hot and humid
+assert cf(25, 60, 1600) == "Comfort_314833008: 60"           # CO2 penalty capped at 40
+assert cf(25, None, 400) is None and cf(25) is None
+
+# trend / forecast / anomaly from M2 history
+base = 1_000_000.0
+pts = [(base + 60 * i, 400.0) for i in range(300)] + [(base + 60 * (300 + i), 400 + 10 * i) for i in range(30)]
+slope, last, z = au.trend(pts, pts[-1][0])
+assert abs(slope * 600 - 100) < 1 and last == 690 and z > 3
+assert au.trend(pts[:4], pts[3][0]) is None
+with st.database() as db:
+    db.execute("CREATE TABLE IF NOT EXISTS weather_history (ts REAL, metric TEXT, value REAL)")
+    now0 = time.time()
+    db.executemany("INSERT INTO weather_history VALUES (?, 'co2', ?)",
+                   [(now0 - 60 * (60 - i), 500 + 5 * i) for i in range(60)])
+a = au.analytics(now0)
+assert a["co2_trend"] == 50 and a["co2_30m"] == 945, a          # 795 + 150
+with st.database() as db:
+    db.execute("DELETE FROM weather_history")
+
 # Dashboard validation
 assert au.clean_rule({"name": "x", "conds": [["co2", ">", "900"]], "flow": "air"})["conds"] == [["co2", ">", 900]]
 assert au.clean_rule({"name": "x", "conds": [["co2", "~", 1]], "flow": "air"}) is None
@@ -53,7 +87,7 @@ au.info_home = None
 c = au.context(now)
 assert c["co2"] == 1234.5 and "temp" not in c and c["mode"] == "idle" and 0 <= c["hhmm"] <= 2359
 p = json.loads(au.payload(now))
-assert [r[0] for r in p["rules"]] == [1, 2, 3]                  # disabled rule 4 not sent
+assert [r[0] for r in p["rules"]] == [r["id"] for r in au.rules() if r["enabled"]] and len(p["rules"]) == 4   # disabled not sent
 
 # verdicts: fire on the false -> true edge, then cooldown
 started = []

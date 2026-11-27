@@ -53,6 +53,9 @@ CTX = {
     "mode": ("計時模式", "study / break / idle"),
     "cpu": ("CPU", "%"), "mem": ("RAM", "%"), "idle": ("離開電腦", "秒"),
     "app": ("前景程式", "exe"), "bus": ("公車到站", "分"),
+    "comfort": ("舒適度", "0–100（Join 37）"),
+    "co2_trend": ("CO₂ 趨勢", "ppm／10 分"), "co2_30m": ("CO₂ 30 分後", "ppm（預測）"),
+    "co2_z": ("CO₂ 異常度", "z（6 小時）"),
 }
 OPS = (">", ">=", "<", "<=", "==", "!=")
 
@@ -95,6 +98,26 @@ RULE_FN = '''def run(*args):
 
     hold = [r[0] for r in d.get("rules", []) if r[1] and all(test(c) for c in r[1])]
     return json.dumps({"t": d.get("t"), "true": hold, "n": len(d.get("rules", []))})
+'''
+
+# The IoTtalk join function of Join 37: M2 Temperature, Humidity, CO2 (in that
+# order) -> comfort score 0-100 for WeatherReceiver. THI as used by CWA:
+# T - 0.55 * (1 - RH) * (T - 14); 20-26 comfortable. CO2 above 800 ppm costs
+# up to 40 points.
+COMFORT_FN = '''def run(*args):
+    # SmartLife: comfort score from M2 temperature, humidity, CO2
+    if len(args) < 3 or None in args[:3]:
+        return None
+    t, rh, co2 = float(args[0]), float(args[1]), float(args[2])
+    thi = t - 0.55 * (1 - rh / 100.0) * (t - 14)
+    score = 100.0
+    if thi < 20:
+        score -= (20 - thi) * 8
+    elif thi > 26:
+        score -= (thi - 26) * 8
+    if co2 > 800:
+        score -= min(40.0, (co2 - 800) / 20.0)
+    return "Comfort_314833008: {:.0f}".format(max(0.0, min(100.0, score)))
 '''
 
 AMBER, CYAN, WHITE = [255, 140, 0], [0, 200, 255], [255, 255, 255]
@@ -163,11 +186,15 @@ FLOWS = {
     ]),
 }
 
-DEFAULT_RULES = [   # (name, conditions, flow, cooldown s, enabled)
-    ("CO₂ 偏高又在讀書", [["co2", ">", 1000], ["mode", "==", "study"]], "air", 1800, 1),
-    ("早上會下雨", [["hhmm", ">=", 700], ["hhmm", "<", 900], ["rain", ">=", 60]], "rain_alert", 43200, 1),
-    ("離開時 CPU 很忙", [["cpu", ">=", 90], ["idle", ">=", 300]], "cpu_hot", 3600, 1),
-    ("平日 18:00 下班", [["weekday", "<=", 5], ["hhmm", ">=", 1800], ["hhmm", "<", 1810]], "leave", 43200, 0),
+# (name, conditions, flow, cooldown s, enabled, seed version): a rule is added
+# once, when the stored seed version is lower (deleted rules stay deleted)
+DEFAULT_RULES = [
+    ("CO₂ 偏高又在讀書", [["co2", ">", 1000], ["mode", "==", "study"]], "air", 1800, 1, 1),
+    ("早上會下雨", [["hhmm", ">=", 700], ["hhmm", "<", 900], ["rain", ">=", 60]], "rain_alert", 43200, 1, 1),
+    ("離開時 CPU 很忙", [["cpu", ">=", 90], ["idle", ">=", 300]], "cpu_hot", 3600, 1, 1),
+    ("平日 18:00 下班", [["weekday", "<=", 5], ["hhmm", ">=", 1800], ["hhmm", "<", 1810]], "leave", 43200, 0, 1),
+    ("CO₂ 預測 30 分後超標", [["co2_30m", ">", 1000], ["co2_trend", ">", 20]], "air", 3600, 1, 2),
+    ("室內不舒適", [["comfort", "<", 60]], "air", 3600, 0, 2),
 ]
 
 
@@ -184,11 +211,16 @@ def init():
             id TEXT PRIMARY KEY, flow TEXT, source TEXT, status TEXT,
             steps TEXT, started REAL, updated REAL);
         """)
-        if not db.execute("SELECT 1 FROM auto_rules LIMIT 1").fetchone() and \
-                not st.DATA.joinpath(".auto_seeded").exists():
+        mark = st.DATA / ".auto_seeded"
+        try:
+            seeded = int(mark.read_text().strip() or 0)
+        except (OSError, ValueError):
+            seeded = 0
+        new = [r for r in DEFAULT_RULES if r[5] > seeded]
+        if new:
             db.executemany("INSERT INTO auto_rules (name, conds, flow, cooldown, enabled) VALUES (?, ?, ?, ?, ?)",
-                           [(n, json.dumps(c), f, cd, e) for n, c, f, cd, e in DEFAULT_RULES])
-            st.DATA.joinpath(".auto_seeded").write_text("1")
+                           [(n, json.dumps(c, ensure_ascii=False), f, cd, e) for n, c, f, cd, e, _ in new])
+            mark.write_text(str(max(r[5] for r in DEFAULT_RULES)))
 
 
 def clean_rule(body):
@@ -286,6 +318,40 @@ def bus_eta():
     return _bus["v"]
 
 
+def trend(points, now, window=1800):
+    """Least-squares slope (per second) of the last `window` s, latest value,
+    and z-score of the latest value against all points. None if too few."""
+    recent = [(t, v) for t, v in points if t > now - window]
+    if len(recent) < 5 or len(points) < 20:
+        return None
+    n = len(recent)
+    mt = sum(t for t, _ in recent) / n
+    mv = sum(v for _, v in recent) / n
+    var = sum((t - mt) ** 2 for t, _ in recent)
+    slope = sum((t - mt) * (v - mv) for t, v in recent) / var if var else 0.0
+    vals = [v for _, v in points]
+    mean = sum(vals) / len(vals)
+    sd = (sum((v - mean) ** 2 for v in vals) / len(vals)) ** 0.5
+    last = recent[-1][1]
+    return slope, last, (last - mean) / sd if sd > 1e-9 else 0.0
+
+
+def analytics(now):
+    """CO2 trend, 30-minute forecast and anomaly from the last 6 h of M2 data
+    (weather_history, about one sample a minute)."""
+    with st.database() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS weather_history (ts REAL, metric TEXT, value REAL)")
+        pts = [(r["ts"], r["value"]) for r in db.execute(
+            "SELECT ts, value FROM weather_history WHERE metric = 'co2' AND ts > ? ORDER BY ts",
+            (now - 6 * 3600,))]
+    t = trend(pts, now)
+    if not t or now - pts[-1][0] > 300:          # stale M2 history: say nothing
+        return {}
+    slope, last, z = t
+    return {"co2_trend": round(slope * 600, 1), "co2_30m": round(last + slope * 1800),
+            "co2_z": round(z, 1)}
+
+
 def context(now=None, need=()):
     now = time.time() if now is None else now
     c = {}
@@ -317,6 +383,13 @@ def context(now=None, need=()):
         for k in ("cpu", "mem", "idle", "app"):
             if s.get(k) is not None:
                 c[k] = s[k] if k == "app" else round(float(s[k]))
+    c.update(analytics(now))
+    try:
+        d = json.loads((st.DATA / "outdoor_state.json").read_text("utf-8")).get("comfort", {})
+        if now - d.get("timestamp", 0) < 300:
+            c["comfort"] = d["value"]
+    except (OSError, ValueError, KeyError):
+        pass
     if "bus" in need:
         b = bus_eta()
         if b is not None:
