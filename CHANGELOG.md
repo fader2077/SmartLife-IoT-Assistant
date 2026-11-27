@@ -405,3 +405,12 @@
 - `iottalk_snapshot`: bound platform devices are compared by model ("b9bb.Bulb" -> "Bulb"); before, every Bulb page reload showed as drift although the docstring said bound names were ignored. Baseline re-saved (Bulb names only).
 - Real E2E: custom flow run from the Dashboard and from a rule decided by Join 34 (7/7 steps both times, Bulb restored), aliases read back from the server. `tests/test_habits.py`; test_automation and test_snapshot extended. 29/29 PASS.
 
+## 2026-11-28 — Concerts, ticketing sites, richer timetables, gacha pool view
+
+- InfoHub `concert [keyword] [county]`: Ministry of Culture arts open data (categories 17 / 5 / 1: concert, indie, music; venue, prices, official ticket page) merged with the KKTIX public Atom feed (keyword search; robots.txt allows it). Future shows only, de-duplicated, soonest first; without a keyword KKTIX entries must look like live music and not like merchandise / talks / comedy. tixcraft blocks automated access, so it is a link only. `book` lists six official ticketing sites.
+- Timetables: TRA rows add duration (fastest marked), heading, mountain / coast line, stops, adult fare (TDX ODFare, matched by train type and direction), live delay (TrainLiveBoard), bike / wheelchair / dining / nursing flags; THSR rows add duration, stops, standard / business / non-reserved fares and live seat status (AvailableSeatStatusList, only trains leaving soon). Extras fail soft: the timetable still shows if a fare or live call fails.
+- InfoHub replies may carry `table` ({title, cols, rows, links, urls, note}); the Dashboard shows it as a table, Discord keeps the text.
+- TDX calls are serialised at >= 0.6 s apart with 2 / 5 / 10 s back-off on 429 (the free tier rate-limited the extra calls); responses cached (timetable 1 h, fares 1 day, live 1 min, seats 2 min); station lists cached on disk for 7 days (`tdx_stations_*.json`, git-ignored).
+- Dashboard 娛樂: 卡池一覽 (every card by rarity, owned counts, real rates and pity). Tab bar no longer squeezes labels on narrow screens.
+- Real E2E through IoTtalk for trains, THSR and concerts. test_info extended; 29/29 PASS.
+

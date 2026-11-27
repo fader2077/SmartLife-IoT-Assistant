@@ -103,6 +103,20 @@
   .rules .rule { grid-template-columns: auto 1fr auto auto auto; }
   #iotlive th, #iotlive td:last-child, .livetab thead th { white-space: nowrap; overflow-wrap: normal; }
 
+  /* InfoHub result table, gacha pool */
+  .livetab.results td, .livetab.results th { white-space: nowrap; font-size: .86rem; }
+  .livetab.results tr.best td { background: var(--signal-a); }
+  .livetab.results.wide td:nth-child(2), .livetab.results.wide td:nth-child(4) { white-space: normal; min-width: 9rem; }
+  .pool { display: flex; gap: .8rem; align-items: flex-start; padding: .5rem 0; border-top: 1px solid var(--hair); }
+  .pool .stars { width: 5.2rem; flex: none; font-size: .95rem; letter-spacing: .05em; }
+  .pool .s5 { color: #d9a514; } .pool .s4 { color: #9b5de5; } .pool .s3 { color: #3a86d4; }
+  .pool .cards { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .gcard { border: 1.5px solid var(--hair); border-radius: .5rem; padding: .25rem .6rem; font-size: .87rem; background: var(--panel); }
+  .gcard.gold.have { border-color: #d9a514; box-shadow: 0 0 0 .2rem rgba(217,165,20,.18); }
+  .gcard.purple.have { border-color: #9b5de5; } .gcard.blue.have { border-color: #3a86d4; }
+  .gcard.miss { opacity: .45; border-style: dashed; }
+  .gcard .cnt { margin-left: .35rem; font: 500 .75rem var(--mono); color: var(--gray); }
+
   /* settings */
   .field { display: grid; gap: .35rem; padding: .8rem 0; border-top: 1px solid var(--hair); }
   .field:first-of-type { border-top: 0; }

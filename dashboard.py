@@ -134,6 +134,15 @@ def fun_image(name):
     return send_from_directory(st.BASE / "fun_out", name)
 
 
+def gacha_pool(g):
+    """Every card by rarity with how many the user owns, and the real rates."""
+    import funhub
+    bag = (g or {}).get("bag", {})
+    return {"cards": {str(k): [[n, bag.get(n, 0)] for n in v] for k, v in sorted(funhub.pool().items(), reverse=True)},
+            "rates": {"5": funhub.BASE5, "4": funhub.BASE4}, "soft": funhub.SOFT, "hard5": funhub.HARD5,
+            "hard4": funhub.HARD4, "pulls": (g or {}).get("pulls", 0)}
+
+
 def fun_state(db):
     """Latest FunHub reply delivered through IoTtalk, quiz and gacha state."""
     import summary
@@ -151,6 +160,7 @@ def fun_state(db):
     q = json.loads(summary.kv_get("quiz") or "null")
     return {"fun": fun,
             "gacha": {"tickets": g.get("tickets", 0), "pity": 90 - g.get("p5", 0)} if g else None,
+            "gacha_pool": gacha_pool(g),
             "quiz": q.get("shown") if q and q.get("day") == time.strftime("%Y-%m-%d") else None}
 
 
@@ -287,6 +297,7 @@ def state():
         "market_text": json.loads(mtext["body"])["text"] if mtext else None,
         "market_image": Path(json.loads(mpic["body"])["files"][0]).name if mpic else None,
         "info_text": json.loads(itext["body"])["text"] if itext else None,
+        "info_table": json.loads(itext["body"]).get("table") if itext else None,
         "derived": read_json("outdoor_state.json"),     # IoTtalk Join 30 / 31 results
         "events": events,
         "last_seen": last_seen,

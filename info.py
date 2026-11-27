@@ -13,18 +13,31 @@ Actions (value in brackets):
   rate     [USD | USD,JPY]     exchange rates vs TWD (open.er-api.com, daily
                                mid rates) + Bank of Taiwan board link
   news     [top|politics|finance|world|tech]   5 headlines with links
-  train    [起站 迄站 [HH:MM]]  TRA timetable today (TDX)
-  hsr      [起站 迄站 [HH:MM]]  THSR timetable today (TDX)
+  train    [起站 迄站 [HH:MM]]  TRA timetable today (TDX): duration, train
+                               type and heading, mountain / coast line, stops,
+                               adult fare, live delay, bike / wheelchair / dining
+  hsr      [起站 迄站 [HH:MM]]  THSR timetable today (TDX): duration, standard /
+                               business / non-reserved fares, seats left
   bus      [縣市 路線]          bus arrival estimates (TDX)
-  book     [tra|hsr]           official booking page (no automated booking:
-                               CAPTCHA, ID and payment, and the sites forbid bots)
+  concert  [關鍵字] [縣市]       concerts and live music: Ministry of Culture
+                               open data (venue, prices, official ticket page)
+                               + KKTIX public Atom feed (keyword search)
+  book     [tra|hsr|tixcraft|kktix|era|kham|ibon|opentix]   official booking /
+                               ticketing page (no automated booking: CAPTCHA,
+                               ID and payment, and the sites forbid bots)
+
+Timetables and concert lists also go out as a small table (event field
+"table": {"cols", "rows", "links"}) that the Dashboard shows; Discord gets the
+text.
 
 Keys (free, the user's own, never logged): .env CWA_API_KEY / TDX_CLIENT_ID /
 TDX_CLIENT_SECRET, else the git-ignored files openweatherapi.txt (CWA),
 "Client Id.txt" and "Client Secret.txt" (TDX). Read-only public data.
 """
+import json
 import os
 import re
+import threading
 import time
 from datetime import datetime
 from xml.etree import ElementTree
@@ -32,7 +45,7 @@ from xml.etree import ElementTree
 import settings
 import smart_timer as st
 
-ACTIONS = {"weather", "quake", "rate", "news", "train", "hsr", "bus", "book"}
+ACTIONS = {"weather", "quake", "rate", "news", "train", "hsr", "bus", "book", "concert"}
 UA = {"User-Agent": "SmartLife-InfoHub/1.0"}
 CWA = "https://opendata.cwa.gov.tw/api/v1/rest/datastore/"
 TDX = "https://tdx.transportdata.tw/api/basic/"
@@ -67,8 +80,14 @@ NEWS = {"top": "https://news.google.com/rss?hl=zh-TW&gl=TW&ceid=TW:zh-Hant",
         "finance": "https://feeds.feedburner.com/rsscna/finance",
         "world": "https://feeds.feedburner.com/rsscna/intworld",
         "tech": "https://feeds.feedburner.com/rsscna/technology"}
-BOOK = {"tra": "https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query",
-        "hsr": "https://irs.thsrc.com.tw/IMINT/"}
+BOOK = {"tra": ("臺鐵", "https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query"),
+        "hsr": ("高鐵", "https://irs.thsrc.com.tw/IMINT/"),
+        "tixcraft": ("拓元售票", "https://tixcraft.com/activity"),
+        "kktix": ("KKTIX", "https://kktix.com/events"),
+        "era": ("年代售票", "https://ticket.com.tw/"),
+        "kham": ("寬宏售票", "https://www.kham.com.tw/"),
+        "ibon": ("ibon 售票", "https://ticket.ibon.com.tw/"),
+        "opentix": ("OPENTIX 兩廳院", "https://www.opentix.life/")}
 
 
 KEY_FILES = {"CWA_API_KEY": "openweatherapi.txt", "TDX_CLIENT_ID": "Client Id.txt",
@@ -345,6 +364,7 @@ def news(value):
 # ---------- transport (TDX) ----------
 
 _tok = {"v": "", "exp": 0.0}
+_tdx_lock = threading.Lock()
 _stations = {}
 
 
@@ -363,7 +383,10 @@ def tdx(path, **params):
         j = r.json()
         _tok.update(v=j["access_token"], exp=time.time() + j.get("expires_in", 3600) - 60)
     import requests
-    for wait in (1.5, 3, 0):              # free tier: a few calls per second -> 429
+    for wait in (2, 5, 10, 0):            # free tier: a few calls per second -> 429
+        with _tdx_lock:                   # ponytail: one call at a time, >= 0.6 s apart
+            time.sleep(max(0.0, _tok.get("last", 0) + 0.6 - time.time()))
+            _tok["last"] = time.time()
         try:
             return get(TDX + path, params={"$format": "JSON", **params},
                        headers={**UA, "Authorization": "Bearer " + _tok["v"]}).json()
@@ -376,11 +399,23 @@ def tdx(path, **params):
 def station_id(kind, name):
     """TRA / THSR station name -> id (station list cached per process)."""
     if kind not in _stations:
+        # stations rarely change: kept on disk a week, saves a TDX call per process start
+        f = st.DATA / f"tdx_stations_{kind}.json"
+        try:
+            if time.time() - f.stat().st_mtime < 7 * 86400:
+                _stations[kind] = json.loads(f.read_text("utf-8"))
+        except (OSError, ValueError):
+            pass
+    if kind not in _stations:
         if kind == "tra":
             rows = tdx("v3/Rail/TRA/Station")["Stations"]
         else:
             rows = tdx("v2/Rail/THSR/Station")
         _stations[kind] = {tw(r["StationName"]["Zh_tw"]): r["StationID"] for r in rows}
+        try:
+            f.write_text(json.dumps(_stations[kind], ensure_ascii=False), "utf-8")
+        except OSError:
+            pass
     n = tw(name).removesuffix("站")
     return _stations[kind].get(n) or next((v for k, v in _stations[kind].items() if k.startswith(n)), None)
 
@@ -393,6 +428,103 @@ def parse_trip(value):
     return (names + [None, None])[:2] + [after or datetime.now().strftime("%H:%M")]
 
 
+_cache = {}
+
+
+def cached(key, seconds, fn):
+    """fn() result kept `seconds` (TDX free tier is a few calls a second)."""
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < seconds:
+        return hit[1]
+    v = fn()
+    _cache[key] = (time.time(), v)
+    return v
+
+
+def mins(a, b):
+    """'HH:MM' -> minutes from a to b (next day if b < a)."""
+    m = lambda t: int(t[:2]) * 60 + int(t[3:5])
+    return (m(b) - m(a)) % (24 * 60)
+
+
+def dur(n):
+    return f"{n // 60}時{n % 60:02d}分" if n >= 60 else f"{n}分"
+
+
+LINE = {1: "山線", 2: "海線", 3: "成追線"}
+SEAT = {"O": "有位", "L": "少量", "X": "售完"}
+
+
+def tra_rows(o, d, day):
+    tts = cached(("tra", o, d, day), 3600,
+                 lambda: tdx(f"v3/Rail/TRA/DailyTrainTimetable/OD/{o}/to/{d}/{day}")["TrainTimetables"])
+    fares = {}
+    try:
+        for f in cached(("trafare", o, d), 86400, lambda: tdx(f"v3/Rail/TRA/ODFare/{o}/to/{d}")["ODFares"]):
+            adult = next((x["Price"] for x in f["Fares"] if x["TicketType"] == 1 and x["FareClass"] == 1), None)
+            fares[(str(f["TrainType"]), f["Direction"])] = adult
+    except Exception:
+        pass                                     # fares are extra: the timetable still shows
+    try:
+        live = {b["TrainNo"]: b.get("DelayTime", 0) for b in
+                cached("tralive", 60, lambda: tdx("v3/Rail/TRA/TrainLiveBoard")["TrainLiveBoards"])}
+    except Exception:
+        live = {}
+    rows = []
+    for t in tts:
+        info_, stops = t["TrainInfo"], t["StopTimes"]
+        s0 = next(x for x in stops if x["StationID"] == o)
+        s1 = next(x for x in stops if x["StationID"] == d)
+        typ = info_["TrainTypeName"]["Zh_tw"]
+        no = info_["TrainNo"]
+        flags = "".join(m for k, m in (("BikeFlag", "🚲"), ("WheelChairFlag", "♿"), ("DiningFlag", "🍱"),
+                                       ("BreastFeedFlag", "🍼")) if info_.get(k))
+        delay = live.get(no)
+        rows.append({
+            "dep": s0["DepartureTime"][:5], "arr": s1["ArrivalTime"][:5],
+            "min": mins(s0["DepartureTime"][:5], s1["ArrivalTime"][:5]),
+            "type": typ.split("(")[0] + ("3000" if "3000" in typ else ""), "no": no,   # 自強3000 / 自強 / 區間快
+            "head": info_.get("TripHeadSign") or "往" + info_.get("EndingStationName", {}).get("Zh_tw", "?"),
+            "line": LINE.get(info_.get("TripLine"), ""),
+            "stops": (s1.get("StopSequence", 0) - s0.get("StopSequence", 0)) or None,
+            "fare": fares.get((str(info_.get("TrainTypeCode")), info_.get("Direction"))),
+            "flags": flags, "suspended": bool(info_.get("SuspendedFlag")),
+            "live": None if delay is None else ("準點" if not delay else f"誤點 {delay} 分")})
+    return rows
+
+
+def hsr_rows(o, d, day):
+    tts = cached(("hsr", o, d, day), 3600, lambda: tdx(f"v2/Rail/THSR/DailyTimetable/OD/{o}/to/{d}/{day}"))
+    fare = {}
+    try:
+        for f in cached(("hsrfare", o, d), 86400, lambda: tdx(f"v2/Rail/THSR/ODFare/{o}/to/{d}")):
+            for x in f["Fares"]:
+                if x["TicketType"] == 1 and x["FareClass"] == 1:
+                    fare[x["CabinClass"]] = x["Price"]      # 1 standard, 2 business, 3 non-reserved
+    except Exception:
+        pass
+    seats = {}
+    if day == datetime.now().strftime("%Y-%m-%d"):
+        try:
+            for t in cached(("hsrseat", o), 120, lambda: tdx(f"v2/Rail/THSR/AvailableSeatStatusList/{o}"))["AvailableSeats"]:
+                stop = next((x for x in t["StopStations"] if x["StationID"] == d), None)
+                if stop:
+                    seats[t["TrainNo"]] = (SEAT.get(stop["StandardSeatStatus"], "?"),
+                                           SEAT.get(stop["BusinessSeatStatus"], "?"))
+        except Exception:
+            pass
+    rows = []
+    for t in tts:
+        dep, arr = t["OriginStopTime"]["DepartureTime"][:5], t["DestinationStopTime"]["ArrivalTime"][:5]
+        no = t["DailyTrainInfo"]["TrainNo"]
+        rows.append({"dep": dep, "arr": arr, "min": mins(dep, arr), "type": "高鐵", "no": no,
+                     "head": "往" + t["DailyTrainInfo"].get("EndingStationName", {}).get("Zh_tw", "?"),
+                     "stops": (t["DestinationStopTime"].get("StopSequence", 0) -
+                               t["OriginStopTime"].get("StopSequence", 0)) or None,
+                     "fare": fare.get(1), "seat": seats.get(no)})
+    return rows, fare
+
+
 def train(value, kind="tra"):
     if not tdx_ready():
         return "時刻表需要 TDX_CLIENT_ID／TDX_CLIENT_SECRET（.env）。", None
@@ -403,24 +535,52 @@ def train(value, kind="tra"):
     if not (o and d):
         return f"找不到車站：{a if not o else b}", None
     day = datetime.now().strftime("%Y-%m-%d")
-    rows = []
+    name, link = BOOK[kind]
+    label = "🚆 臺鐵" if kind == "tra" else "🚄 高鐵"
     if kind == "tra":
-        for t in tdx(f"v3/Rail/TRA/DailyTrainTimetable/OD/{o}/to/{d}/{day}")["TrainTimetables"]:
-            st0 = next(s for s in t["StopTimes"] if s["StationID"] == o)
-            st1 = next(s for s in t["StopTimes"] if s["StationID"] == d)
-            rows.append((st0["DepartureTime"], st1["ArrivalTime"],
-                         t["TrainInfo"]["TrainTypeName"]["Zh_tw"].split("(")[0], t["TrainInfo"]["TrainNo"]))
-        label, link = "🚆 臺鐵", BOOK["tra"]
+        rows, fare = tra_rows(o, d, day), {}
     else:
-        for t in tdx(f"v2/Rail/THSR/DailyTimetable/OD/{o}/to/{d}/{day}"):
-            rows.append((t["OriginStopTime"]["DepartureTime"], t["DestinationStopTime"]["ArrivalTime"],
-                         "高鐵", t["DailyTrainInfo"]["TrainNo"]))
-        label, link = "🚄 高鐵", BOOK["hsr"]
-    rows = sorted(r for r in rows if r[0] >= after)[:6]
+        rows, fare = hsr_rows(o, d, day)
+    rows = sorted((r for r in rows if r["dep"] >= after), key=lambda r: r["dep"])[:8]
     if not rows:
         return f"{label} {a}→{b} 今天 {after} 之後沒有班次。", None
-    lines = [f"{dep}→{arr} {typ} {no}" for dep, arr, typ, no in rows]
-    return f"{label} {a}→{b}（{after} 後）：\n" + "\n".join(lines) + f"\n訂票（官方）：{link}", None
+    fastest = min(r["min"] for r in rows)
+    lines = []
+    for r in rows:
+        bits = [f"{r['dep']}→{r['arr']}（{dur(r['min'])}{'・最快' if r['min'] == fastest else ''}）",
+                f"{r['type']} {r['no']} {r['head']}"]
+        if r.get("line"):
+            bits.append(r["line"])
+        if r.get("stops"):
+            bits.append(f"經 {r['stops'] - 1} 站" if r["stops"] > 1 else "直達")
+        if r.get("fare"):
+            bits.append(f"${r['fare']}")
+        if r.get("seat"):
+            bits.append(f"標準 {r['seat'][0]}／商務 {r['seat'][1]}")
+        if r.get("live"):
+            bits.append(r["live"])
+        if r.get("flags"):
+            bits.append(r["flags"])
+        if r.get("suspended"):
+            bits.append("⚠️停駛")
+        lines.append("・".join(bits))
+    head = f"{label} {a}→{b}（{after} 後，{len(rows)} 班）"
+    if fare:
+        lines.insert(0, f"全票：標準 ${fare.get(1, '?')}・商務 ${fare.get(2, '?')}・自由座 ${fare.get(3, '?')}")
+    note = "\n🚲 可攜車 ♿ 無障礙 🍱 餐車 🍼 哺集乳室" if kind == "tra" else "\n座位：本站到迄站的即時剩餘座位（官方資料，訂票前請以官網為準）"
+    table = {"cols": ["出發", "抵達", "行車", "車次", "方向", "停靠", "全票",
+                      "座位（標準／商務）" if kind == "hsr" else "即時", "備註"],
+             "rows": [[r["dep"], r["arr"], dur(r["min"]), f"{r['type']} {r['no']}", r["head"] + (f"・{r['line']}" if r.get("line") else ""),
+                       (f"經 {r['stops'] - 1} 站" if r["stops"] > 1 else "直達") if r.get("stops") else "",
+                       f"${r['fare']}" if r.get("fare") else "",
+                       "／".join(r["seat"]) if r.get("seat") else (r.get("live") or ""),
+                       (r.get("flags") or "") + (" 停駛" if r.get("suspended") else "") + (" 最快" if r["min"] == fastest else "")]
+                      for r in rows],
+             "title": head + (f"｜{lines[0]}" if fare else ""),
+             "note": "座位：TDX 只提供近幾小時內出發班次的即時座位；訂票前以官網為準" if kind == "hsr" else
+                     "即時：行駛中列車的誤點（臺鐵 TrainLiveBoard）；🚲 可攜車 ♿ 無障礙 🍱 餐車 🍼 哺集乳室",
+             "links": [[f"{name}訂票（官方）", link]]}
+    return head + "：\n" + "\n".join(lines) + note + f"\n訂票（官方）：{link}", None, table
 
 
 def bus(value):
@@ -454,9 +614,100 @@ def bus(value):
 
 
 def book(value):
-    k = "hsr" if str(value or "").lower() in ("hsr", "高鐵", "thsr") else "tra"
-    name = "高鐵" if k == "hsr" else "臺鐵"
-    return (f"🎫 {name}訂票請用官方網站（需身分證字號、驗證碼與付款，系統不代訂）：{BOOK[k]}"), None
+    v = str(value or "").lower().strip()
+    k = {"高鐵": "hsr", "thsr": "hsr", "臺鐵": "tra", "台鐵": "tra", "拓元": "tixcraft", "年代": "era",
+         "寬宏": "kham", "兩廳院": "opentix"}.get(v, v)
+    if k not in BOOK:
+        return "🎫 官方訂票／售票網站（系統不代訂）：\n" + "\n".join(f"{n}：{u}" for n, u in BOOK.values()), None
+    name, url = BOOK[k]
+    return f"🎫 {name}請用官方網站（需登入／身分證字號、驗證碼與付款，系統不代訂）：{url}", None
+
+
+CULTURE = "https://cloud.culture.tw/frontsite/trans/SearchShowAction.do"
+MUSIC_CATS = (17, 5, 1)               # 演唱會, 獨立音樂, 音樂 (Ministry of Culture categories)
+NOT_LIVE = re.compile(r"喜劇|Podcast|podcast|講座|周邊|商品|套票|會員|課程|工作坊|市集")
+LIVE_WORDS = re.compile(r"演唱會|巡迴|音樂會|音樂節|LIVE|Live|live|TOUR|Tour|演奏會|見面會|FAN ?MEETING|Concert|CONCERT")
+
+
+def culture_events():
+    out = []
+    for cat in MUSIC_CATS:
+        for e in get(CULTURE, params={"method": "doFindTypeJ", "category": cat}).json():
+            for show in e.get("showInfo") or []:
+                out.append({"title": e["title"].strip(), "when": show.get("time", "")[:16].replace("/", "-"),
+                            "place": (show.get("locationName") or "").strip(),
+                            "addr": (show.get("location") or "").strip(),
+                            "price": (show.get("price") or "").strip(),
+                            "url": e.get("webSales") or e.get("sourceWebPromote") or "",
+                            "src": "文化部"})
+    return out
+
+
+def kktix_events(keyword):
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    root = ElementTree.fromstring(get("https://kktix.com/events.atom", params={"search": keyword or "演唱會"}).content)
+    out = []
+    for e in root.findall("a:entry", ns):
+        content = e.findtext("a:content", "", ns)
+        when = re.search(r"時間：(\d{4})/(\d\d)/(\d\d) (\d\d:\d\d)", content)
+        place = re.search(r"地點：([^\n]*)", content)
+        name, _, addr = (place.group(1) if place else "").partition(" / ")
+        link = e.find("a:link", ns)
+        out.append({"title": e.findtext("a:title", "", ns).strip(),
+                    "when": "-".join(when.groups()[:3]) + " " + when.group(4) if when else "",
+                    "place": name.strip(), "addr": addr.strip(), "price": "",
+                    "url": link.get("href") if link is not None else "", "src": "KKTIX"})
+    return out
+
+
+def concert(value):
+    """[關鍵字] [縣市]: upcoming concerts / live music, soonest first."""
+    words, county = [], None
+    for w in str(value or "").split():
+        c, rest = split_place(w)
+        if c and not rest:
+            county = c
+        else:
+            words.append(w)
+    kw = " ".join(words)
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    rows, failed = [], []
+    for src, fn in (("文化部", lambda: cached("culture", 1800, culture_events)),
+                    ("KKTIX", lambda: cached(("kktix", kw), 1800, lambda: kktix_events(kw)))):
+        try:
+            rows += fn()
+        except Exception:
+            failed.append(src)
+    def keep(r):
+        text = r["title"] + " " + r["place"]
+        if kw and not all(w.lower() in text.lower() for w in words):
+            return False
+        if not kw and r["src"] == "KKTIX" and (not LIVE_WORDS.search(r["title"]) or NOT_LIVE.search(r["title"])):
+            return False                         # the default KKTIX search also returns merchandise / talks
+        if county and county[:2] not in tw(r["addr"] + r["place"]) and county[:2] not in r["title"]:
+            return False
+        return r["when"] >= now[:10]
+    seen, picked = set(), []
+    for r in sorted(filter(keep, rows), key=lambda r: r["when"]):
+        k = (r["title"][:20], r["when"][:10])
+        if k not in seen:
+            seen.add(k)
+            picked.append(r)
+    picked = picked[:10]
+    where = (f"「{kw}」" if kw else "") + (f"（{county}）" if county else "")
+    if not picked:
+        return (f"🎤 找不到{where}近期的演唱會資訊" + (f"（{'、'.join(failed)} 讀取失敗）" if failed else "") +
+                "。也可以直接看各售票網站：/info book"), None
+    lines = [f"{r['when']}｜{r['title'][:40]}｜{r['place'] or '地點未定'}"
+             + (f"｜${r['price'][:30]}" if r["price"] else "") + (f"\n  {r['url']}" if r["url"] else "")
+             for r in picked]
+    table = {"title": f"🎤 近期演唱會{where}", "cols": ["時間", "演出", "地點", "票價", "來源"],
+             "rows": [[r["when"], r["title"][:60], r["place"] or "地點未定", r["price"][:40] or "見售票頁", r["src"]] for r in picked],
+             "urls": [r["url"] for r in picked],
+             "links": [[n, u] for k, (n, u) in BOOK.items() if k not in ("tra", "hsr")]}
+    return (f"🎤 近期演唱會{where}（{len(picked)} 筆，來源：文化部藝文開放資料、KKTIX）：\n" + "\n".join(lines) +
+            ("\n（" + "、".join(failed) + " 這次讀取失敗）" if failed else "") +
+            "\n購票請到官方售票網站（系統不代購、不搶票）。"), None, table
 
 
 def execute(action, value, channel=""):
@@ -475,6 +726,8 @@ def execute(action, value, channel=""):
             return bus(value)
         if action == "book":
             return book(value)
+        if action == "concert":
+            return concert(value)
     except Exception as e:                    # network / API change: say so, never crash the DA
         return f"資訊查詢失敗（{action}）：{type(e).__name__}", None
     return f"不支援的資訊指令：{action}", None
@@ -486,9 +739,10 @@ def receive_command(data):
         cmd = st.claim_command(db, data, "info")
         if not cmd:
             return
-    text, light = execute(cmd["action"], cmd.get("value"), cmd.get("channel", ""))
+    text, light, *more = execute(cmd["action"], cmd.get("value"), cmd.get("channel", ""))
     with st.database() as db:
-        st.emit(db, cmd["id"], text, light=light, ack=True, source="info")
+        st.emit(db, cmd["id"], text, light=light, ack=True, source="info",
+                **({"table": more[0]} if more and more[0] else {}))
     print("[Info Command]", cmd["action"], "->", text[:80], flush=True)
 
 
@@ -499,13 +753,13 @@ def register_info(bot):
     from typing import Literal
     import discord
 
-    @bot.tree.command(name="info", description="生活資訊：天氣、地震、匯率、新聞、臺鐵、高鐵、公車、訂票連結")
+    @bot.tree.command(name="info", description="生活資訊：天氣、地震、匯率、新聞、臺鐵、高鐵、公車、演唱會、訂票連結")
     @discord.app_commands.describe(
         kind="查什麼",
         query="天氣：臺北市大安區｜匯率：USD,JPY｜新聞：top/finance/world/tech｜"
-              "臺鐵/高鐵：臺北 新竹 18:00｜公車：臺北市 307｜訂票：tra/hsr")
+              "臺鐵/高鐵：臺北 新竹 18:00｜公車：臺北市 307｜演唱會：五月天 臺北市｜訂票：tra/hsr/kktix/tixcraft…")
     async def info_cmd(i: discord.Interaction,
-                       kind: Literal["weather", "quake", "rate", "news", "train", "hsr", "bus", "book"],
+                       kind: Literal["weather", "quake", "rate", "news", "train", "hsr", "bus", "concert", "book"],
                        query: str = ""):
         await asyncio.to_thread(st.submit, kind, i.channel_id, target="info", value=query[:60])
         await i.response.send_message("已送出命令至 IoTtalk，等待 InfoHub 回應…", ephemeral=True)

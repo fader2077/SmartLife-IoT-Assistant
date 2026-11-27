@@ -18,6 +18,23 @@ export function useDistricts(county) {
   return list;
 }
 
+const TICKETS = [['拓元售票', 'https://tixcraft.com/activity'], ['KKTIX', 'https://kktix.com/events'], ['年代售票', 'https://ticket.com.tw/'],
+  ['寬宏售票', 'https://www.kham.com.tw/'], ['ibon 售票', 'https://ticket.ibon.com.tw/'], ['OPENTIX 兩廳院', 'https://www.opentix.life/']];
+const ext = {target: '_blank', rel: 'noopener noreferrer'};
+const safe = u => /^https:\/\//.test(u || '') ? u : null;      // only https links from the reply
+
+// timetable / concert list InfoHub sent with its reply (event field "table")
+function ResultTable({t}) {
+  return <div id="infotable">
+    <b className="block">{t.title}</b>
+    <div className="overflow-x-auto"><table className={`livetab results ${t.urls ? 'wide' : ''}`}><thead><tr>{t.cols.map(c => <th key={c}>{c}</th>)}</tr></thead>
+      <tbody>{t.rows.map((r, i) => <tr key={i} className={/最快/.test(r.at(-1)) ? 'best' : ''}>{r.map((v, j) =>
+        <td key={j} className={j < 3 ? 'num' : ''}>{j === 1 && safe(t.urls?.[i]) ? <a href={safe(t.urls[i])} {...ext}>{v}</a> : v}</td>)}</tr>)}</tbody></table></div>
+    {t.note && <p className="muted small !mt-1">{t.note}</p>}
+    {t.links?.length > 0 && <div className="row !mt-2">{t.links.filter(([, u]) => safe(u)).map(([n, u]) => <a key={u} className="btn" href={u} {...ext}>{n}</a>)}</div>}
+  </div>;
+}
+
 // reply text with https links made clickable (React escapes the rest)
 function Linked({text}) {
   return text.split(/(https:\/\/\S+)/g).map((p, i) => i % 2
@@ -28,13 +45,14 @@ export default function Info({s, from}) {
   const [county, setCounty] = useState('臺北市'), [dist, setDist] = useState('');
   const [mode, setMode] = useState('train'), [a, setA] = useState('臺北'), [b, setB] = useState('新竹'), [t, setT] = useState('');
   const [bcounty, setBcounty] = useState('臺北市'), [route, setRoute] = useState('307'), [codes, setCodes] = useState('USD,JPY,EUR');
+  const [kw, setKw] = useState(''), [ccounty, setCcounty] = useState('');
   const districts = useDistricts(county);
   const switchMode = m => {
     setMode(m);
     if (m === 'hsr' && !HSR.includes(a)) { setA('臺北'); setB('左營'); }
   };
   return (
-    <TabPanel id="info" from={from} className="desk:grid-cols-[1fr_1.1fr_1.4fr] desk:grid-rows-2">
+    <TabPanel id="info" from={from} className="desk:grid-cols-[1fr_1fr_1.7fr] desk:grid-rows-3">
       <Card idx="60" title="天氣與地震" note="中央氣象署（無金鑰時 Open-Meteo）">
         <Row className="!mt-0">
           <select id="wcounty" aria-label="縣市" value={county} onChange={e => { setCounty(e.target.value); setDist(''); }}>{COUNTIES.map(c => <option key={c}>{c}</option>)}</select>
@@ -61,14 +79,27 @@ export default function Info({s, from}) {
           <a className="btn" href="https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query" target="_blank" rel="noopener noreferrer">臺鐵訂票</a>
           <a className="btn" href="https://irs.thsrc.com.tw/IMINT/" target="_blank" rel="noopener noreferrer">高鐵訂票</a></Row>
       </Card>
-      <Card idx="62" title="匯率與新聞" note="每日中間價｜Google 新聞、中央社" className="desk:col-start-1 desk:row-start-2">
+      <Card idx="62" title="匯率與新聞" note="每日中間價｜Google 新聞、中央社" className="desk:col-start-1 desk:row-start-2 desk:row-span-2">
         <Row className="!mt-0"><input id="rcodes" value={codes} onChange={e => setCodes(e.target.value)} maxLength={30} aria-label="幣別" className="max-w-[10rem]" list="dl-cur" />
           <List id="dl-cur" values={CURS} />
           <button className="primary" onClick={() => act(info('rate', codes.trim()))}>查匯率</button></Row>
         <Row>{NEWS.map(([k, l]) => <Btn key={k} intent={info('news', k)}>{l}</Btn>)}</Row>
       </Card>
-      <Card idx="63" title="查詢結果" note="InfoHub 經 IoTtalk 回傳" id="inforesult" className="desk:col-start-3 desk:row-span-2 desk:row-start-1">
-        <div id="infotext" className="bubble infotext"><Linked text={s?.info_text || '尚無查詢'} /></div>
+      <Card idx="64" title="演唱會與售票" note="文化部藝文開放資料＋KKTIX；系統不代購" id="concert" className="desk:col-start-2 desk:row-start-3">
+        <Row className="!mt-0">
+          <input id="ckw" value={kw} onChange={e => setKw(e.target.value)} maxLength={20} placeholder="歌手／團名（可空白）" aria-label="演唱會關鍵字"
+                 className="max-w-[11rem]" list="dl-ckw" onKeyDown={e => e.key === 'Enter' && act(info('concert', [kw.trim(), ccounty].filter(Boolean).join(' ')))} />
+          <List id="dl-ckw" values={['演唱會', '音樂節', '見面會', '巡迴', 'LIVE']} />
+          <select id="ccounty" aria-label="演唱會縣市" value={ccounty} onChange={e => setCcounty(e.target.value)}>
+            <option value="">全台</option>{COUNTIES.map(c => <option key={c}>{c}</option>)}</select>
+          <button className="primary" id="cbtn" onClick={() => act(info('concert', [kw.trim(), ccounty].filter(Boolean).join(' ')))}>查演唱會</button></Row>
+        <Row>{TICKETS.map(([n, u]) => <a key={u} className="btn" href={u} {...ext}>{n}</a>)}</Row>
+      </Card>
+      <Card idx="63" title="查詢結果" note="InfoHub 經 IoTtalk 回傳" id="inforesult" className="desk:col-start-3 desk:row-span-3 desk:row-start-1">
+        {s?.info_table ? <ResultTable t={s.info_table} /> :
+          <div id="infotext" className="bubble infotext"><Linked text={s?.info_text || '尚無查詢'} /></div>}
+        {s?.info_table && <details className="mt-2"><summary className="muted small">文字版（Discord 看到的內容）</summary>
+          <div className="bubble infotext"><Linked text={s.info_text} /></div></details>}
       </Card>
     </TabPanel>
   );

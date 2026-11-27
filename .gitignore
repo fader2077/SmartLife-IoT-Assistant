@@ -41,3 +41,4 @@ auto_state.json
 .auto_seeded
 web/app/node_modules/
 settings.json
+tdx_stations_*.json

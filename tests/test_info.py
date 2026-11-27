@@ -55,13 +55,28 @@ def fake_tdx(path, **params):
     if path == "v2/Rail/THSR/Station":
         return [{"StationName": {"Zh_tw": "台北"}, "StationID": "1000"}, {"StationName": {"Zh_tw": "左營"}, "StationID": "1070"}]
     if path.startswith("v3/Rail/TRA/DailyTrainTimetable/OD/1000/to/1210/"):
-        mk = lambda no, dep, arr: {"TrainInfo": {"TrainNo": no, "TrainTypeName": {"Zh_tw": "自強(3000)"}},
-                                   "StopTimes": [{"StationID": "1000", "DepartureTime": dep, "ArrivalTime": dep},
-                                                 {"StationID": "1210", "DepartureTime": arr, "ArrivalTime": arr}]}
+        mk = lambda no, dep, arr: {"TrainInfo": {"TrainNo": no, "TrainTypeName": {"Zh_tw": "自強(3000)"},
+                                                 "TrainTypeCode": "11", "Direction": 1, "TripHeadSign": "往新左營",
+                                                 "TripLine": 2, "BikeFlag": 1, "WheelChairFlag": 1},
+                                   "StopTimes": [{"StationID": "1000", "DepartureTime": dep, "ArrivalTime": dep, "StopSequence": 1},
+                                                 {"StationID": "1210", "DepartureTime": arr, "ArrivalTime": arr, "StopSequence": 5}]}
         return {"TrainTimetables": [mk("152", "19:10", "20:15"), mk("148", "17:00", "18:05"), mk("150", "18:20", "19:25")]}
+    if path == "v3/Rail/TRA/ODFare/1000/to/1210":
+        return {"ODFares": [{"TrainType": 11, "Direction": 1, "Fares": [{"TicketType": 1, "FareClass": 3, "Price": 127},
+                                                                        {"TicketType": 1, "FareClass": 1, "Price": 253}]},
+                            {"TrainType": 11, "Direction": 0, "Fares": [{"TicketType": 1, "FareClass": 1, "Price": 1932}]}]}
+    if path == "v3/Rail/TRA/TrainLiveBoard":
+        return {"TrainLiveBoards": [{"TrainNo": "150", "DelayTime": 4}, {"TrainNo": "152", "DelayTime": 0}]}
     if path.startswith("v2/Rail/THSR/DailyTimetable/OD/1000/to/1070/"):
-        return [{"DailyTrainInfo": {"TrainNo": "0661"}, "OriginStopTime": {"DepartureTime": "18:31"},
-                 "DestinationStopTime": {"ArrivalTime": "20:05"}}]
+        return [{"DailyTrainInfo": {"TrainNo": "0661", "EndingStationName": {"Zh_tw": "左營"}},
+                 "OriginStopTime": {"DepartureTime": "18:31", "StopSequence": 1},
+                 "DestinationStopTime": {"ArrivalTime": "20:05", "StopSequence": 3}}]
+    if path == "v2/Rail/THSR/ODFare/1000/to/1070":
+        return [{"Fares": [{"TicketType": 1, "FareClass": 1, "CabinClass": c, "Price": p}
+                           for c, p in ((1, 1490), (2, 2440), (3, 1445))]}]
+    if path == "v2/Rail/THSR/AvailableSeatStatusList/1000":
+        return {"AvailableSeats": [{"TrainNo": "0661", "StopStations": [
+            {"StationID": "1070", "StandardSeatStatus": "L", "BusinessSeatStatus": "O"}]}]}
     if path == "v2/Bus/EstimatedTimeOfArrival/City/Taipei/307":
         assert params["$filter"] == "RouteName/Zh_tw eq '307'"
         return [{"StopName": {"Zh_tw": "西門"}, "EstimateTime": 180, "Direction": 0, "StopSequence": 2},
@@ -89,16 +104,64 @@ assert "1 USD ≈ 33.333 TWD" in t and "1 JPY ≈ 0.208 TWD" in t, t
 t = info.execute("news", "finance")[0]
 assert "1. 新聞一 https://a.tw/1" in t and "2. 新聞二" in t
 
-t = info.execute("train", "台北 新竹 18:00")[0]
+t, _, table = info.execute("train", "台北 新竹 18:00")
 lines = t.splitlines()
-assert lines[1] == "18:20→19:25 自強 150" and lines[2].startswith("19:10") and "17:00" not in t, t
-assert "railway.gov.tw" in t
-t = info.execute("hsr", "臺北 左營 08:00")[0]
-assert "18:31→20:05 高鐵 0661" in t and "thsrc" in t, t
+assert lines[1] == "18:20→19:25（1時05分・最快）・自強3000 150 往新左營・海線・經 3 站・$253・誤點 4 分・🚲♿", lines[1]
+assert lines[2].startswith("19:10") and "準點" in lines[2] and "17:00" not in t, t
+assert "railway.gov.tw" in t and table["rows"][0][:4] == ["18:20", "19:25", "1時05分", "自強3000 150"]
+assert table["rows"][0][6] == "$253" and table["links"][0][1].startswith("https://www.railway")
+t, _, table = info.execute("hsr", "臺北 左營 08:00")
+assert "18:31→20:05（1時34分・最快）・高鐵 0661 往左營・經 1 站・$1490・標準 少量／商務 有位" in t, t
+assert "全票：標準 $1490・商務 $2440・自由座 $1445" in t and "thsrc" in t and table["rows"][0][7] == "少量／有位"
 assert "找不到車站" in info.execute("train", "臺北 火星")[0]
 t = info.execute("bus", "台北市 307")[0]
 assert "去程：西門 3 分" in t and "返程：撫遠街 尚未發車" in t, t
-assert "官方" in info.execute("book", "hsr")[0]
+assert "官方" in info.execute("book", "hsr")[0] and "kktix.com" in info.execute("book", "kktix")[0]
+assert all(u in info.execute("book", "")[0] for u in ("tixcraft.com", "ticket.ibon.com.tw", "opentix"))
+
+# concerts: Ministry of Culture open data + KKTIX Atom, merged, filtered, soonest first
+real_get = info.get
+CULT = [{"title": "星光巡迴演唱會 ", "webSales": "https://ticket.com.tw/x", "showInfo": [
+            {"time": "2099/05/08 19:30:00", "locationName": "台中中興大學惠蓀堂", "location": "台中市南區興大路145號",
+             "price": "3600、800"},
+            {"time": "2000/01/01 19:30:00", "locationName": "過去場", "location": "臺北市", "price": ""}]},
+        {"title": "海邊音樂會", "sourceWebPromote": "https://culture.tw/y", "showInfo": [
+            {"time": "2099/03/01 18:00:00", "locationName": "臺北小巨蛋", "location": "臺北市松山區南京東路四段2號", "price": ""}]}]
+ATOM = ('''<feed xmlns="http://www.w3.org/2005/Atom">
+<entry><title>夏日搖滾 LIVE</title><link href="https://a.kktix.cc/events/1"/>
+<content>時間：2099/04/02 19:00(+0800) ~ 2099/04/02 22:00(+0800)
+地點：Legacy Taipei / 臺北市中正區八德路一段1號</content></entry>
+<entry><title>周邊商品販售頁面</title><link href="https://a.kktix.cc/events/2"/>
+<content>時間：2099/01/01 12:00(+0800) ~ 2099/12/31 23:59(+0800)
+地點：</content></entry></feed>''').encode()
+
+
+def concert_get(url, **kw):
+    calls.append((url, kw.get("params", {})))
+    if "culture.tw" in url:
+        return R(CULT if kw["params"]["category"] == 17 else [])
+    if "kktix" in url:
+        return R(content=ATOM)
+    raise AssertionError(url)
+
+
+info.get = concert_get
+info._cache.clear()
+t, _, table = info.execute("concert", "")
+assert [r[1] for r in table["rows"]] == ["海邊音樂會", "夏日搖滾 LIVE", "星光巡迴演唱會"], table["rows"]
+assert table["rows"][2] == ["2099-05-08 19:30", "星光巡迴演唱會", "台中中興大學惠蓀堂", "3600、800", "文化部"]
+assert table["rows"][1][2] == "Legacy Taipei" and "周邊" not in t and "過去場" not in t
+assert table["urls"][0] == "https://culture.tw/y" and any("kktix" in u for _, u in table["links"])
+t, _, table = info.execute("concert", "台中")
+assert [r[1] for r in table["rows"]] == ["星光巡迴演唱會"], table["rows"]
+t, _, table = info.execute("concert", "搖滾 臺北市")
+assert [r[1] for r in table["rows"]] == ["夏日搖滾 LIVE"], table["rows"]
+assert "找不到「不存在的團」" in info.execute("concert", "不存在的團")[0]
+info.get = lambda *a, **k: (_ for _ in ()).throw(TimeoutError())
+info._cache.clear()
+assert "文化部、KKTIX 讀取失敗" in info.execute("concert", "")[0]
+info.get = real_get
+assert assistant.validate({"intent": "info", "action": "concert", "value": "五月天 臺北市"})
 
 # no keys: clear messages, never a crash
 os.environ.pop("TDX_CLIENT_ID")
