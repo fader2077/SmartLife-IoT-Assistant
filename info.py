@@ -420,12 +420,39 @@ def station_id(kind, name):
     return _stations[kind].get(n) or next((v for k, v in _stations[kind].items() if k.startswith(n)), None)
 
 
-def parse_trip(value):
-    """'臺北 新竹 18:00' -> ('臺北', '新竹', '18:00')"""
-    parts = re.split(r"[\s,，→>-]+", str(value or "").strip())
+def trip_day(word, today=None):
+    """'明天' / '12/05' / '2026/12/05' -> 'YYYY-MM-DD', or None if not a date."""
+    from datetime import date, timedelta
+    today = today or date.today()
+    rel = {"今天": 0, "明天": 1, "後天": 2}
+    if word in rel:
+        return (today + timedelta(days=rel[word])).isoformat()
+    m = re.fullmatch(r"(?:(\d{4})/)?(\d{1,2})/(\d{1,2})", word)
+    if not m:
+        return None
+    y, mo, d = int(m.group(1) or today.year), int(m.group(2)), int(m.group(3))
+    try:
+        day = date(y, mo, d)
+    except ValueError:
+        return None
+    if not m.group(1) and day < today:          # '1/05' in December means next January
+        day = date(y + 1, mo, d)
+    return day.isoformat()
+
+
+def parse_trip(value, now=None):
+    """'臺北 新竹 [明天|12/05|2026-12-05] [18:00]' -> ('臺北', '新竹', '18:00', 'YYYY-MM-DD').
+    No time: from now today, from 00:00 on another day."""
+    now = now or datetime.now()
+    v = re.sub(r"(\d{4})-(\d{1,2})-(\d{1,2})", r"\1/\2/\3", str(value or "").strip())
+    parts = [p for p in re.split(r"[\s,，→>-]+", v) if p]
     after = next((p for p in parts if re.fullmatch(r"\d{1,2}:\d{2}", p)), None)
-    names = [p for p in parts if p and p != after]
-    return (names + [None, None])[:2] + [after or datetime.now().strftime("%H:%M")]
+    days = [(p, trip_day(p, now.date())) for p in parts if p != after]
+    day = next((d for _, d in days if d), now.strftime("%Y-%m-%d"))
+    names = [p for p, d in days if not d]
+    if after is None:
+        after = now.strftime("%H:%M") if day == now.strftime("%Y-%m-%d") else "00:00"
+    return (names + [None, None])[:2] + [after.zfill(5), day]
 
 
 _cache = {}
@@ -452,7 +479,7 @@ def dur(n):
 
 
 LINE = {1: "山線", 2: "海線", 3: "成追線"}
-SEAT = {"O": "有位", "L": "少量", "X": "售完"}
+SEAT = {"O": "有位", "L": "少量", "X": "售完"}   # THSR levels; seat counts are not published
 
 
 def tra_rows(o, d, day):
@@ -465,11 +492,13 @@ def tra_rows(o, d, day):
             fares[(str(f["TrainType"]), f["Direction"])] = adult
     except Exception:
         pass                                     # fares are extra: the timetable still shows
-    try:
-        live = {b["TrainNo"]: b.get("DelayTime", 0) for b in
-                cached("tralive", 60, lambda: tdx("v3/Rail/TRA/TrainLiveBoard")["TrainLiveBoards"])}
-    except Exception:
-        live = {}
+    live = {}
+    if day == datetime.now().strftime("%Y-%m-%d"):          # delays only exist for today's running trains
+        try:
+            live = {b["TrainNo"]: b.get("DelayTime", 0) for b in
+                    cached("tralive", 60, lambda: tdx("v3/Rail/TRA/TrainLiveBoard")["TrainLiveBoards"])}
+        except Exception:
+            pass
     rows = []
     for t in tts:
         info_, stops = t["TrainInfo"], t["StopTimes"]
@@ -504,9 +533,15 @@ def hsr_rows(o, d, day):
     except Exception:
         pass
     seats = {}
-    if day == datetime.now().strftime("%Y-%m-%d"):
-        try:
-            for t in cached(("hsrseat", o), 120, lambda: tdx(f"v2/Rail/THSR/AvailableSeatStatusList/{o}"))["AvailableSeats"]:
+    try:   # every train of the day, this origin -> destination (THSR publishes levels, not counts)
+        for t in cached(("hsrseat", o, d, day), 300, lambda: tdx(
+                f"v2/Rail/THSR/AvailableSeatStatus/Train/OD/{o}/to/{d}/TrainDate/{day}"))["AvailableSeats"]:
+            seats[t["TrainNo"]] = (SEAT.get(t.get("StandardSeatStatus"), "?"), SEAT.get(t.get("BusinessSeatStatus"), "?"))
+    except Exception:
+        pass
+    if not seats and day == datetime.now().strftime("%Y-%m-%d"):
+        try:   # fallback: trains leaving this station soon
+            for t in cached(("hsrseatst", o), 120, lambda: tdx(f"v2/Rail/THSR/AvailableSeatStatusList/{o}"))["AvailableSeats"]:
                 stop = next((x for x in t["StopStations"] if x["StationID"] == d), None)
                 if stop:
                     seats[t["TrainNo"]] = (SEAT.get(stop["StandardSeatStatus"], "?"),
@@ -528,22 +563,23 @@ def hsr_rows(o, d, day):
 def train(value, kind="tra"):
     if not tdx_ready():
         return "時刻表需要 TDX_CLIENT_ID／TDX_CLIENT_SECRET（.env）。", None
-    a, b, after = parse_trip(value)
+    a, b, after, day = parse_trip(value)
     if not (a and b):
-        return "用法：起站 迄站 [HH:MM]，例：臺北 新竹 18:00", None
+        return "用法：起站 迄站 [明天|12/05] [HH:MM]，例：臺北 新竹 明天 18:00", None
     o, d = station_id(kind, a), station_id(kind, b)
     if not (o and d):
         return f"找不到車站：{a if not o else b}", None
-    day = datetime.now().strftime("%Y-%m-%d")
     name, link = BOOK[kind]
     label = "🚆 臺鐵" if kind == "tra" else "🚄 高鐵"
+    today = datetime.now().strftime("%Y-%m-%d")
+    when = "今天" if day == today else f"{int(day[5:7])}/{int(day[8:])}（{'一二三四五六日'[datetime.strptime(day, '%Y-%m-%d').weekday()]}）"
     if kind == "tra":
         rows, fare = tra_rows(o, d, day), {}
     else:
         rows, fare = hsr_rows(o, d, day)
     rows = sorted((r for r in rows if r["dep"] >= after), key=lambda r: r["dep"])[:8]
     if not rows:
-        return f"{label} {a}→{b} 今天 {after} 之後沒有班次。", None
+        return f"{label} {a}→{b} {when} {after} 之後沒有班次（時刻表通常只開放到約一個月內）。", None
     fastest = min(r["min"] for r in rows)
     lines = []
     for r in rows:
@@ -564,10 +600,11 @@ def train(value, kind="tra"):
         if r.get("suspended"):
             bits.append("⚠️停駛")
         lines.append("・".join(bits))
-    head = f"{label} {a}→{b}（{after} 後，{len(rows)} 班）"
+    head = f"{label} {a}→{b}（{when} {after} 後，{len(rows)} 班）"
     if fare:
         lines.insert(0, f"全票：標準 ${fare.get(1, '?')}・商務 ${fare.get(2, '?')}・自由座 ${fare.get(3, '?')}")
-    note = "\n🚲 可攜車 ♿ 無障礙 🍱 餐車 🍼 哺集乳室" if kind == "tra" else "\n座位：本站到迄站的即時剩餘座位（官方資料，訂票前請以官網為準）"
+    note = ("\n🚲 可攜車 ♿ 無障礙 🍱 餐車 🍼 哺集乳室\n臺鐵不公開剩餘座位，請到臺鐵訂票網站查詢。" if kind == "tra" else
+            "\n座位：高鐵官方公開的剩餘座位等級（有位／少量／售完），不公開確切張數；訂票前以官網為準。")
     table = {"cols": ["出發", "抵達", "行車", "車次", "方向", "停靠", "全票",
                       "座位（標準／商務）" if kind == "hsr" else "即時", "備註"],
              "rows": [[r["dep"], r["arr"], dur(r["min"]), f"{r['type']} {r['no']}", r["head"] + (f"・{r['line']}" if r.get("line") else ""),
@@ -577,8 +614,8 @@ def train(value, kind="tra"):
                        (r.get("flags") or "") + (" 停駛" if r.get("suspended") else "") + (" 最快" if r["min"] == fastest else "")]
                       for r in rows],
              "title": head + (f"｜{lines[0]}" if fare else ""),
-             "note": "座位：TDX 只提供近幾小時內出發班次的即時座位；訂票前以官網為準" if kind == "hsr" else
-                     "即時：行駛中列車的誤點（臺鐵 TrainLiveBoard）；🚲 可攜車 ♿ 無障礙 🍱 餐車 🍼 哺集乳室",
+             "note": "座位：高鐵官方公開的剩餘座位等級（有位／少量／售完，約 10 分鐘更新），不公開確切張數；訂票前以官網為準" if kind == "hsr" else
+                     "即時：今天行駛中列車的誤點；🚲 可攜車 ♿ 無障礙 🍱 餐車 🍼 哺集乳室。臺鐵不公開剩餘座位，請到臺鐵訂票網站查。",
              "links": [[f"{name}訂票（官方）", link]]}
     return head + "：\n" + "\n".join(lines) + note + f"\n訂票（官方）：{link}", None, table
 
@@ -757,7 +794,7 @@ def register_info(bot):
     @discord.app_commands.describe(
         kind="查什麼",
         query="天氣：臺北市大安區｜匯率：USD,JPY｜新聞：top/finance/world/tech｜"
-              "臺鐵/高鐵：臺北 新竹 18:00｜公車：臺北市 307｜演唱會：五月天 臺北市｜訂票：tra/hsr/kktix/tixcraft…")
+              "臺鐵/高鐵：臺北 新竹 明天 18:00（日期可用 12/05）｜公車：臺北市 307｜演唱會：五月天 臺北市｜訂票：tra/hsr/kktix/tixcraft…")
     async def info_cmd(i: discord.Interaction,
                        kind: Literal["weather", "quake", "rate", "news", "train", "hsr", "bus", "concert", "book"],
                        query: str = ""):

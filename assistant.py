@@ -86,7 +86,7 @@ def validate(intent):
                     "value": str(intent.get("value", ""))}
         if k == "info" and intent.get("action") in (
                 "weather", "quake", "rate", "news", "train", "hsr", "bus", "book", "concert") and \
-                re.fullmatch(r"[\w\s,，:：→>\-]{0,40}", str(intent.get("value", ""))):
+                re.fullmatch(r"[\w\s,，:：→>/\-]{0,40}", str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"],
                     "value": str(intent.get("value", "")).strip()}
         if k == "auto" and intent.get("action") in ("flow", "stop", "flows", "rules") and re.fullmatch(

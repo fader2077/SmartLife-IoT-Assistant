@@ -114,6 +114,37 @@ t, _, table = info.execute("hsr", "臺北 左營 08:00")
 assert "18:31→20:05（1時34分・最快）・高鐵 0661 往左營・經 1 站・$1490・標準 少量／商務 有位" in t, t
 assert "全票：標準 $1490・商務 $2440・自由座 $1445" in t and "thsrc" in t and table["rows"][0][7] == "少量／有位"
 assert "找不到車站" in info.execute("train", "臺北 火星")[0]
+
+# dates: 明天 / 12/05 / 2026-12-05; another day starts at 00:00 unless a time is given
+from datetime import datetime as _dt
+now = _dt(2026, 12, 28, 15, 0)
+assert info.parse_trip("臺北 新竹", now) == ["臺北", "新竹", "15:00", "2026-12-28"]
+assert info.parse_trip("臺北 新竹 明天", now) == ["臺北", "新竹", "00:00", "2026-12-29"]
+assert info.parse_trip("臺北 新竹 1/2 8:30", now) == ["臺北", "新竹", "08:30", "2027-01-02"]   # next year
+assert info.parse_trip("臺北 新竹 2026-12-30 18:00", now)[3] == "2026-12-30"
+assert info.parse_trip("臺北 新竹 2/30", now)[:2] == ["臺北", "新竹"]                        # not a date: ignored as a name
+# another day: whole-day seat levels from the OD endpoint (THSR publishes levels, not counts)
+from datetime import date, timedelta
+tomorrow = (date.today() + timedelta(days=1)).isoformat()
+seen = []
+real_tdx = info.tdx
+
+
+def tdx_tomorrow(path, **params):
+    seen.append(path)
+    if path == f"v2/Rail/THSR/AvailableSeatStatus/Train/OD/1000/to/1070/TrainDate/{tomorrow}":
+        return {"AvailableSeats": [{"TrainNo": "0661", "StandardSeatStatus": "X", "BusinessSeatStatus": "L"}]}
+    return real_tdx(path, **params)
+
+
+info.tdx = tdx_tomorrow
+t, _, table = info.execute("hsr", "臺北 左營 明天")
+assert "標準 售完／商務 少量" in t and "（" + str(int(tomorrow[5:7])) + "/" + str(int(tomorrow[8:])) in t, t
+assert f"v2/Rail/THSR/DailyTimetable/OD/1000/to/1070/{tomorrow}" in seen
+assert not any("AvailableSeatStatusList" in p for p in seen)            # no "leaving soon" fallback for tomorrow
+t = info.execute("train", "臺北 新竹 明天 18:00")[0]
+assert "誤點" not in t and "準點" not in t and "臺鐵不公開剩餘座位" in t, t   # no live delays for another day
+info.tdx = real_tdx
 t = info.execute("bus", "台北市 307")[0]
 assert "去程：西門 3 分" in t and "返程：撫遠街 尚未發車" in t, t
 assert "官方" in info.execute("book", "hsr")[0] and "kktix.com" in info.execute("book", "kktix")[0]

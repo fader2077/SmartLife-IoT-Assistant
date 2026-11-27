@@ -414,3 +414,9 @@
 - Dashboard 娛樂: 卡池一覽 (every card by rarity, owned counts, real rates and pity). Tab bar no longer squeezes labels on narrow screens.
 - Real E2E through IoTtalk for trains, THSR and concerts. test_info extended; 29/29 PASS.
 
+## 2026-11-28 — Seat availability for the whole day, timetable for any date
+
+- THSR seats from `v2/Rail/THSR/AvailableSeatStatus/Train/OD/{o}/to/{d}/TrainDate/{day}` (every train of the day, standard and business levels O / L / X); the per-station "leaving soon" list is only a fallback for today. THSR publishes levels, not seat counts.
+- TRA has no seat data in TDX (seat endpoints return 404); the reply says so instead of guessing. No scraping of the booking sites (CAPTCHA, terms).
+- `parse_trip` takes a date (今天 / 明天 / 後天, M/D, YYYY/MM/DD, YYYY-MM-DD; a past M/D means next year); another day starts at 00:00 and shows no live delays. The `info` intent accepts "/". Dashboard transit card: date field.
+

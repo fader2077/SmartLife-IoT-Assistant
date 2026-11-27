@@ -43,7 +43,7 @@ function Linked({text}) {
 
 export default function Info({s, from}) {
   const [county, setCounty] = useState('臺北市'), [dist, setDist] = useState('');
-  const [mode, setMode] = useState('train'), [a, setA] = useState('臺北'), [b, setB] = useState('新竹'), [t, setT] = useState('');
+  const [mode, setMode] = useState('train'), [a, setA] = useState('臺北'), [b, setB] = useState('新竹'), [t, setT] = useState(''), [dt, setDt] = useState('');
   const [bcounty, setBcounty] = useState('臺北市'), [route, setRoute] = useState('307'), [codes, setCodes] = useState('USD,JPY,EUR');
   const [kw, setKw] = useState(''), [ccounty, setCcounty] = useState('');
   const districts = useDistricts(county);
@@ -67,8 +67,11 @@ export default function Info({s, from}) {
           <input id="tfrom" value={a} onChange={e => setA(e.target.value)} maxLength={8} aria-label="起站" className="max-w-[6rem]" list="dl-station" />
           <input id="tto" value={b} onChange={e => setB(e.target.value)} maxLength={8} aria-label="迄站" className="max-w-[6rem]" list="dl-station" />
           <List id="dl-station" values={mode === 'hsr' ? HSR : TRA} />
+          <input id="tdate" type="date" aria-label="日期（空白＝今天）" className="max-w-[10rem]" value={dt} onChange={e => setDt(e.target.value)}
+                 min={new Date().toLocaleDateString('sv')} />
           <input id="ttime" type="time" aria-label="出發時間" className="max-w-[8rem]" value={t} onChange={e => setT(e.target.value)} /></Row>
-        <Row><button className="primary" onClick={() => act(info(mode, [a, b, t].map(x => x.trim()).filter(Boolean).join(' ')))}>查班次</button></Row>
+        <p className="muted small !mt-1">高鐵附剩餘座位等級（有位／少量／售完，官方不公開張數）；臺鐵不公開座位。</p>
+        <Row><button className="primary" onClick={() => act(info(mode, [a, b, dt, t].map(x => x.trim()).filter(Boolean).join(' ')))}>查班次</button></Row>
         <Grp>公車預估到站（各縣市）</Grp>
         <Row className="!mt-0">
           <select id="bcounty" aria-label="公車縣市" value={bcounty} onChange={e => setBcounty(e.target.value)}>{COUNTIES.map(c => <option key={c}>{c}</option>)}</select>
