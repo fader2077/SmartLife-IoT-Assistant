@@ -100,6 +100,7 @@
   .mod > * { flex-shrink: 0; }
   @media (min-width: 1200px) { .mod { min-height: 0; overflow: auto; } }
   .img.big { max-height: none; }
+  .rules .rule { grid-template-columns: auto 1fr auto auto auto; }
   #iotlive th, #iotlive td:last-child, .livetab thead th { white-space: nowrap; overflow-wrap: normal; }
 
   /* settings */

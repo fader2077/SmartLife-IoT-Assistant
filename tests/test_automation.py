@@ -91,7 +91,7 @@ assert [r[0] for r in p["rules"]] == [r["id"] for r in au.rules() if r["enabled"
 
 # verdicts: fire on the false -> true edge, then cooldown
 started = []
-au.start = lambda name, source="", sync=False: started.append(name) or "id"
+au.start = lambda name, source="", sync=False: started.append(name) or "0123456789ab"
 assert au.receive_verdict([json.dumps({"t": now, "true": [1], "n": 3})], now) == ["CO₂ 偏高又在讀書"]
 assert au.receive_verdict([json.dumps({"t": now, "true": [1], "n": 3})], now + 20) == []      # still true
 assert au.receive_verdict([json.dumps({"t": now, "true": [], "n": 3})], now + 40) == []
@@ -99,6 +99,20 @@ assert au.receive_verdict([json.dumps({"t": now, "true": [1], "n": 3})], now + 6
 assert au.receive_verdict([json.dumps({"t": now, "true": [1]})], now + 4000) == []           # stale
 assert au.receive_verdict([json.dumps({"t": now + 4000, "true": [1]})], now + 4000) == ["CO₂ 偏高又在讀書"]
 assert started == ["air", "air"] and au.read_state()["true"] == [1]
+# the notice carries Discord buttons the bot accepts (stop run, snooze, disable)
+with st.database() as db:
+    ev = json.loads(db.execute("SELECT body FROM timer_events WHERE source = 'auto' ORDER BY rowid DESC LIMIT 1").fetchone()[0])
+assert "規則成立" in ev["text"] and [b[1] for b in ev["buttons"]][-2:] == ["snooze:1:3600", "disable:1"], ev["buttons"]
+assert all(st.BUTTON_CMD.fullmatch(b[1]) for b in ev["buttons"])
+# snooze blocks the next rising edge; execute() is what the button sends through IoTtalk
+au.receive_verdict([json.dumps({"t": now + 4000, "true": []})], now + 4000)
+assert "暫停 60 分鐘" in au.execute("snooze", "1:3600")
+au.receive_verdict([json.dumps({"t": time.time(), "true": [1]})], time.time())
+assert started == ["air", "air"]
+au.snooze(1, 0)
+assert "已停用" in au.execute("disable", "1") and not au.rules()[0]["enabled"]
+assert "找不到" in au.execute("snooze", "999:60")
+au.set_rule(1, enabled=True)
 assert au.receive_verdict(["garbage"], now) == []
 del au.start
 import importlib

@@ -40,7 +40,7 @@ from datetime import datetime
 import settings
 import smart_timer as st
 
-ACTIONS = {"flow", "stop", "flows", "rules"}
+ACTIONS = {"flow", "stop", "flows", "rules", "snooze", "disable"}
 CONTEXT_EVERY = 15                 # seconds between Context-I samples
 ACK_TIMEOUT = 25                   # seconds a "do" step waits for its device
 STATE = st.DATA / "auto_state.json"   # last IoTtalk evaluation (Dashboard)
@@ -211,6 +211,9 @@ def init():
             id TEXT PRIMARY KEY, flow TEXT, source TEXT, status TEXT,
             steps TEXT, started REAL, updated REAL);
         """)
+        cols = {r[1] for r in db.execute("PRAGMA table_info(auto_rules)")}
+        if "snooze_until" not in cols:
+            db.execute("ALTER TABLE auto_rules ADD COLUMN snooze_until REAL DEFAULT 0")
         mark = st.DATA / ".auto_seeded"
         try:
             seeded = int(mark.read_text().strip() or 0)
@@ -268,6 +271,12 @@ def set_rule(rid, enabled=None, delete=False):
             return db.execute("DELETE FROM auto_rules WHERE id = ?", (rid,)).rowcount
         return db.execute("UPDATE auto_rules SET enabled = ?, active = 0 WHERE id = ?",
                           (1 if enabled else 0, rid)).rowcount
+
+
+def snooze(rid, seconds):
+    with st.database() as db:
+        return db.execute("UPDATE auto_rules SET snooze_until = ? WHERE id = ?",
+                          (time.time() + max(0, min(7 * 86400, int(seconds))), rid)).rowcount
 
 
 def runs(limit=6):
@@ -461,7 +470,7 @@ def receive_verdict(data, now=None):
             on = r["id"] in hold
             # edge: fire once per true period; a period that starts inside the
             # cooldown fires when the cooldown ends (if still true)
-            fire = on and not r["active"] and now - r["last_fired"] >= r["cooldown"]
+            fire = on and not r["active"] and now - r["last_fired"] >= r["cooldown"] and                 now >= (r["snooze_until"] or 0)
             if fire:
                 fired.append(dict(r))
                 db.execute("UPDATE auto_rules SET last_fired = ? WHERE id = ?", (now, r["id"]))
@@ -474,8 +483,11 @@ def receive_verdict(data, now=None):
     write_state({"t": now, "sent": sent, "true": sorted(hold), "n": v.get("n"), "ctx": ctx})
     for r in fired:
         label = FLOWS[r["flow"]][0]
-        announce(f"⚙️ IoTtalk 規則成立：「{r['name']}」→ 執行流程「{label}」")
-        start(r["flow"], f"規則：{r['name']}")
+        rid = start(r["flow"], f"規則：{r['name']}")
+        # Discord buttons (bot renders them; a click goes back through IoTtalk)
+        buttons = ([["停止這次流程", f"stop:{rid}"]] if rid else []) + [
+            ["暫停此規則 1 小時", f"snooze:{r['id']}:3600"], ["停用此規則", f"disable:{r['id']}"]]
+        announce(f"⚙️ IoTtalk 規則成立：「{r['name']}」→ 執行流程「{label}」", buttons=buttons)
     return [r["name"] for r in fired]
 
 
@@ -714,6 +726,17 @@ def execute(action, value):
     if action == "stop":
         n = stop(name or "all")
         return f"🤖 已要求停止 {n} 個流程" if n else "🤖 沒有執行中的流程"
+    if action in ("snooze", "disable"):
+        rid = name
+        rows = {r["id"]: r["name"] for r in rules()}
+        if not rid.isdigit() or int(rid) not in rows:
+            return "🤖 找不到這條規則"
+        if action == "disable":
+            set_rule(int(rid), enabled=False)
+            return f"🤖 規則「{rows[int(rid)]}」已停用（Dashboard 自動化分頁可重新啟用）"
+        sec = int(mode) if mode.isdigit() else 3600
+        snooze(int(rid), sec)
+        return f"🤖 規則「{rows[int(rid)]}」暫停 {sec // 60} 分鐘"
     if action == "flows":
         return "🤖 流程：" + "；".join(f"{k}（{v[0]}，{len(v[1])} 步）" for k, v in FLOWS.items())
     if action == "rules":

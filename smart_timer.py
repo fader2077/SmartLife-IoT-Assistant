@@ -25,6 +25,7 @@ This module must not import discord at top level: the DA processes import it.
 """
 
 import os
+import re
 import hmac
 import json
 import hashlib
@@ -334,6 +335,9 @@ def _claim(db, data, target):
                (cmd["id"],))
     return cmd
 
+
+# AutoEngine notice buttons: stop a flow run, snooze or disable a rule
+BUTTON_CMD = re.compile(r"stop:[0-9a-f]{12}|snooze:\d{1,6}:\d{1,6}|disable:\d{1,6}")
 
 PAUSED_DUE = 1e18          # due of a paused focus job: never fires
 
@@ -799,6 +803,38 @@ def register_timer(bot, state, save_state):
             f"已刪除待辦 #{task_id}" if n else "找不到該待辦"
         )
 
+    # Buttons under a device notice (AutoEngine: stop the flow, snooze or
+    # disable the rule). Only whitelisted command shapes become buttons; a
+    # click is sent back through IoTtalk like any other command. custom_id
+    # carries the command, so buttons keep working after a bot restart.
+    def buttons(spec):
+        if not isinstance(spec, list):
+            return discord.utils.MISSING
+        view = discord.ui.View(timeout=None)
+        for label, cmd in spec[:5]:
+            if isinstance(label, str) and isinstance(cmd, str) and BUTTON_CMD.fullmatch(cmd):
+                view.add_item(discord.ui.Button(label=label[:40], custom_id="sl:auto:" + cmd,
+                                                style=discord.ButtonStyle.secondary))
+        return view if view.children else discord.utils.MISSING
+
+    @bot.listen("on_interaction")
+    async def button_click(i):
+        cid = (i.data or {}).get("custom_id", "") if i.type == discord.InteractionType.component else ""
+        if not cid.startswith("sl:auto:") or not BUTTON_CMD.fullmatch(cid[8:]):
+            return
+        if not await allowed(i):
+            return
+        action, _, value = cid[8:].partition(":")
+        await asyncio.to_thread(submit, action, i.channel_id, target="auto", value=value)
+        await i.response.send_message("已送出命令至 IoTtalk，等待 AutoEngine 回應…", ephemeral=True)
+        try:                                        # one click per notice
+            view = discord.ui.View.from_message(i.message)
+            for b in view.children:
+                b.disabled = True
+            await i.message.edit(view=view)
+        except discord.HTTPException:
+            pass
+
     @tasks.loop(seconds=1)
     async def notify_loop():
         for row in await asyncio.to_thread(pending_events):
@@ -849,6 +885,7 @@ def register_timer(bot, state, save_state):
                 await channel.send(
                     text,
                     files=files,
+                    view=buttons(event.get("buttons")),
                     allowed_mentions=discord.AllowedMentions.none()
                 )
 

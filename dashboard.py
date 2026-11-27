@@ -366,6 +366,11 @@ def auto_rule():
             rid = int(body["id"])
         except (TypeError, ValueError):
             abort(400)
+        if "snooze" in body:
+            try:
+                return jsonify({"changed": au.snooze(rid, int(body["snooze"]))})
+            except (TypeError, ValueError):
+                abort(400)
         n = au.set_rule(rid, enabled=bool(body.get("enabled")), delete=bool(body.get("delete")))
         return jsonify({"changed": n})
     rule = au.clean_rule(body)

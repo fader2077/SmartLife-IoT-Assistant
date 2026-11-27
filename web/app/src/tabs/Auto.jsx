@@ -53,6 +53,7 @@ export default function Auto({from}) {
     await post('/api/auto/rule', {id: r.id, enabled: en, delete: del});
     reload();
   };
+  const snooze = async (r, sec) => { await post('/api/auto/rule', {id: r.id, snooze: sec}); reload(); };
   const plan = d.flows[pick];
 
   return (
@@ -68,7 +69,9 @@ export default function Auto({from}) {
             <li key={r.id} className={`rule ${r.enabled ? '' : 'off'} ${hold.has(r.id) ? 'hold' : ''}`}>
               <span className="dot" title={hold.has(r.id) ? 'IoTtalk：成立' : 'IoTtalk：不成立'} />
               <div><b>{r.name}</b><div className="muted small">{r.conds.map(cond).join(' 且 ')} → {d.flows[r.flow]?.[0] || r.flow}
-                {r.last_fired ? '　上次 ' + time(r.last_fired) : ''}</div></div>
+                {r.last_fired ? '　上次 ' + time(r.last_fired) : ''}
+                {r.snooze_until > d.now ? <span className="chip c-warn ml-2 !py-0">暫停到 {time(r.snooze_until)}</span> : ''}</div></div>
+              <button onClick={() => snooze(r, r.snooze_until > d.now ? 0 : 3600)}>{r.snooze_until > d.now ? '恢復' : '暫停 1 小時'}</button>
               <button onClick={() => change(r, !r.enabled, false)}>{r.enabled ? '停用' : '啟用'}</button>
               <button onClick={() => change(r, false, true)} aria-label={'刪除規則 ' + r.name}>刪除</button>
             </li>) : <li className="empty">沒有規則</li>}
