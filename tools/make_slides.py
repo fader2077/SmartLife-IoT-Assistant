@@ -1,4 +1,4 @@
-"""docs/SmartLife_期末簡報.pptx (python-pptx, .venv-docs). 14 slides, 16:9.
+"""docs/SmartLife_期末簡報.pptx (python-pptx, .venv-docs). 17 slides, 16:9, with Dashboard screenshots (docs/shots).
 Run: .venv-docs\\Scripts\\python.exe tools\\make_slides.py
 Content comes from docs/REPORT.md (real results only).
 """
@@ -12,6 +12,7 @@ from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.oxml.ns import qn
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
+SHOTS = DOCS / "shots"
 OUT = DOCS / "SmartLife_期末簡報.pptx"
 
 DARK = RGBColor(0x0B, 0x3C, 0x49)     # deep teal (dominant)
@@ -139,6 +140,21 @@ text(s, 0.9, 5.6, 11.5, 0.9, ["物聯網應用設計與實作　｜　國立陽�
      16, MINT)
 
 
+def shot(s, name, x, y, w=None, h=None, caption=None):
+    """Screenshot from docs/shots, fitted into the box (w x h inches), centred, thin border."""
+    from PIL import Image
+    iw, ih = Image.open(SHOTS / name).size
+    scale = min(w / iw, h / ih)
+    pw, ph = iw * scale, ih * scale
+    pic = s.shapes.add_picture(str(SHOTS / name), Inches(x + (w - pw) / 2), Inches(y + (h - ph) / 2),
+                               Inches(pw), Inches(ph))
+    pic.line.color.rgb = GRAY
+    pic.line.width = Pt(0.75)
+    if caption:
+        text(s, x, y + (h + ph) / 2 + 0.05, w, 0.4, caption, 12, MUTED, align=PP_ALIGN.CENTER)
+    return pic
+
+
 def table(s, x, y, widths, rows, h=0.5, fs=14):
     tbl = s.shapes.add_table(len(rows), len(widths), Inches(x), Inches(y),
                              Inches(sum(widths)), Inches(h * len(rows))).table
@@ -192,7 +208,7 @@ pic.left = int((prs.slide_width - pic.width) / 2)
 # 4 numbers -----------------------------------------------------------------
 s = page("IoTtalk 實作規模", "數字皆為實際 Project 內容（專案快照）與 bot 註冊數。")
 stats = [("19", "裝置物件"), ("33", "Joins"), ("100", "Slash Commands（上限）"),
-         ("28", "離線測試檔 PASS")]
+         ("30", "離線測試檔 PASS")]
 for i, (n, l) in enumerate(stats):
     x = 0.6 + i * 3.05
     card(s, x, 1.7, 2.8, 2.3, MINT)
@@ -201,6 +217,7 @@ for i, (n, l) in enumerate(stats):
 text(s, 0.6, 4.4, 12.1, 2.6, [
     [("電腦端裝置：", {"bold": True}), ("TimerBridge、SmartTimer、MusicPlayer、PCAgent、FunHub、"
                                       "MarketWatch、SceneController、InfoHub、AutoEngine", {})],
+    [("專案畫面：", {"bold": True}), ("AutoEngine 把即時狀態寫在 DF 名稱上（csmapi set_alias），例：RuleFired-O｜2/5 條成立", {})],
     [("既有裝置：", {"bold": True}), ("DiscordBridge → Bulb、M2 → WeatherReceiver_v2（Join 2／3／5／6／7 不動）", {})],
     [("命令匯流：", {"bold": True}), ("TimerCommand-I → *Control-O／*Request-O／FlowCommand-O", {})],
     [("事件回流：", {"bold": True}), ("各裝置 *-I → TimerNotify-O → Discord／Dashboard", {})]],
@@ -248,11 +265,30 @@ grid(s, [("📊", "監控", "CPU、RAM、磁碟、網路、程序\n吃滿 CPU、
 s = page("FunHub、MarketWatch、InfoHub", "三個新 IoTtalk 裝置，各有自己的命令 ODF 與結果 IDF。")
 grid(s, [("🔮", "FunHub", "塔羅、星座官方連結、梗圖\n幸運色 → Bulb、學習扭蛋、每日問答"),
          ("💹", "MarketWatch", "幣安公開行情、台股\n走勢圖、價格警示（不交易）"),
-         ("🌦", "InfoHub", "天氣、地震、匯率、新聞\n臺鐵／高鐵／公車、官方訂票連結")], h=3.0)
+         ("🌦", "InfoHub", "天氣、地震、匯率、新聞、公車\n臺鐵／高鐵（票價、座位）、演唱會、星鐵／鳴潮")], h=3.0)
 text(s, 0.6, 4.9, 12.1, 2.0, [
     "Join 22／23、24／25、28／29：TimerCommand-I → 裝置 ODF；結果 IDF → TimerNotify-O",
     "資料來源：中央氣象署、Open-Meteo、TDX、幣安、臺灣證交所等公開 API",
     "行情與運勢僅供參考或娛樂，不構成建議"], 16, bullet=True)
+
+# 8b transit & concerts ---------------------------------------------------------
+s = page("InfoHub：車票、剩餘座位、演唱會",
+         "TDX：高鐵每一班的座位等級（官方只公開有位／少量／售完）；臺鐵沒有公開座位。演唱會：文化部開放資料＋KKTIX。結果經 IoTtalk 回傳成表格。")
+shot(s, "info_hsr_seats.png", 0.5, 1.3, 6.3, 4.6, "高鐵臺北→左營（隔天 08:00 後）：票價與每班座位等級")
+shot(s, "info_concert.png", 7.0, 1.3, 5.8, 4.6, "演唱會：依時間排序，點名稱到官方售票頁")
+text(s, 0.6, 6.4, 12.1, 0.8, "可查任一天（明天、12/05）｜臺鐵：票價、誤點、山海線、設施｜系統不代訂、不搶票", 15, DARK, True,
+     PP_ALIGN.CENTER)
+
+# 8c gacha & games ----------------------------------------------------------------
+s = page("學習扭蛋與星鐵／鳴潮",
+         "讀書計時完成得抽卡券；兩種保底規則；卡片全部原創（程式繪製），不用遊戲角色或美術。抽卡規劃是精確機率（動態規劃），不是模擬。")
+shot(s, "gacha_all_cards.png", 0.5, 1.3, 4.6, 5.6, "18 張原創卡面（5★ 金、4★ 紫、3★ 藍）")
+text(s, 5.4, 1.35, 7.4, 2.4, [
+    "讀書計時完成 → SmartTimer 事件 → IoTtalk → FunHub 發 1 張抽卡券",
+    "星穹式：0.6%、第 74 抽起遞增、90 抽保底；鳴潮式：0.8%、第 66 抽起遞增、80 抽保底",
+    "各自計算保底、50:50 與大保底，每週輪替 UP 卡",
+    "星鐵／鳴潮：官方 YouTube 最新影片、角色／版本影片連結、抽卡規劃"], 15, bullet=True)
+shot(s, "fun_games.png", 5.4, 4.0, 7.4, 2.6, "鳴潮抽卡規劃：保底 20、3200 星聲、2 張 → 拿到 UP 機率 9%")
 
 # 9 iottalk compute ------------------------------------------------------------
 s = page("在 IoTtalk 上運算：IDF 函式與多輸入 Join",
@@ -291,19 +327,23 @@ text(s, 6.85, 3.1, 5.9, 3.9, [
     "燈光暫存與還原、漸變、等待事件、條件跳過",
     "Discord 按鈕：停止流程／暫停 1 小時／停用規則"], 15)
 
+# 10b flows & habits ------------------------------------------------------------
+s = page("流程設計與習慣建議",
+         "自己組流程，但裝置動作只能從固定清單挑；習慣建議從近 28 天紀錄找固定時段，使用者按採用才建立規則。")
+shot(s, "flows.png", 0.5, 1.3, 8.4, 5.3, "流程編輯器（7 步自訂流程）、我的流程、習慣建議")
+text(s, 9.2, 1.4, 3.6, 5.4, [
+    [("流程編輯器", {"bold": True, "color": DARK, "size": 18})],
+    "最多 20 步：訊息、通知、燈光、漸變、等待、等條件、等事件、裝置動作",
+    "可手動執行，也可給規則用；每步經 IoTtalk Join 35",
+    [("習慣建議", {"bold": True, "color": DARK, "size": 18})],
+    "例：11 點左右室溫常超過 28 °C → 先提醒",
+    "按「採用」才建立；「忽略」不再出現"], 14)
+
 # 11 dashboard -------------------------------------------------------------
 s = page("Web Dashboard（React＋Tailwind CSS）",
          "網頁按鈕只送白名單意圖給 bot，由同一個控制器經 IoTtalk 執行。")
-tiles = ["總覽", "生活", "電腦", "娛樂", "行情", "資訊", "IoTtalk", "自動化", "紀錄", "設定"]
-for i, t in enumerate(tiles):
-    x = 0.6 + (i % 5) * 1.55
-    y = 1.6 + (i // 5) * 1.35
-    card(s, x, y, 1.4, 1.15, MINT if t in ("IoTtalk", "自動化", "設定") else LIGHT)
-    text(s, x, y, 1.4, 1.15, t, 16, DARK, True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE)
-text(s, 0.6, 4.5, 7.6, 2.5, [
-    "IoTtalk 分頁：classgui 資料畫出實際接線圖、Bulb 實際收到的顏色、Join 即時數值",
-    "自動化分頁：IoTtalk 判斷結果、情境快照、流程逐步進度",
-    "設定分頁：住家地區、安靜時段、音樂；淺色／深色主題"], 15, bullet=True)
+shot(s, "overview.png", 0.5, 1.3, 7.9, 4.9, "總覽：裝置經 IoTtalk 回報時間、最新 Discord 訊息（Spotify 內容已模糊）")
+text(s, 0.6, 6.55, 7.8, 0.6, "11 個分頁：總覽、生活、電腦、娛樂、行情、資訊、IoTtalk、自動化、流程設計、紀錄、設定", 13, MUTED)
 text(s, 8.6, 1.6, 4.1, 5.3, [
     [("安全", {"bold": True, "size": 20, "color": DARK})],
     "只綁定 127.0.0.1",
@@ -316,9 +356,9 @@ text(s, 8.6, 1.6, 4.1, 5.3, [
 
 # 12 tests -----------------------------------------------------------------
 s = page("測試結果", "只列實際測試；不提供延遲或準確率統計，因為沒有系統性量測。")
-for i, (n, l, c) in enumerate([("28/28", "離線測試檔 PASS", GREEN),
+for i, (n, l, c) in enumerate([("30/30", "離線測試檔 PASS", GREEN),
                                ("40/40", "端到端項目 PASS（11/26）", GREEN),
-                               ("8", "進階功能真實驗證 PASS（11/27）", GREEN)]):
+                               ("8＋9", "進階功能真實驗證 PASS（11/27–29）", GREEN)]):
     x = 0.6 + i * 4.1
     card(s, x, 1.5, 3.85, 1.9, MINT)
     text(s, x, 1.55, 3.85, 1.1, n, 48, c, True, PP_ALIGN.CENTER)
@@ -328,7 +368,8 @@ text(s, 0.6, 3.8, 6.0, 3.2, [
     "Bulb、M2、計時、音樂、電腦 7 項、桌面 8 項",
     "FunHub 7 項、行情 6 項、情境 4 項",
     "AutoEngine 往返、11 步流程、Discord 按鈕、Join 37",
-    "Demo 錄影 13:27，67 段旁白（本機 Qwen3-TTS）"], 15)
+    "自訂流程、DF 狀態名稱、高鐵座位、演唱會、星鐵／鳴潮、扭蛋",
+    "Demo 錄影 14:56，75 段旁白（本機 Qwen3-TTS）"], 15)
 text(s, 6.85, 3.8, 5.9, 3.2, [
     [("NOT_RUN／BLOCKED", {"bold": True, "color": AMBER, "size": 18})],
     "讀書自動專注模式：離線 PASS，真實情境未測",

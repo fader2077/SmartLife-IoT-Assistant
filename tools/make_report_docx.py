@@ -2,7 +2,7 @@
 Run: .venv-docs\\Scripts\\python.exe tools\\make_report_docx.py
 Supports the Markdown subset used in REPORT.md: #/##/### headings, quotes,
 bullets, numbered lists, tables, `code`, **bold**, and the mermaid block
-(replaced by docs/architecture.png).
+(replaced by docs/architecture.png), and ![caption](path) images (path from the repo root).
 """
 import re
 from pathlib import Path
@@ -18,6 +18,10 @@ import sys
 SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else DOCS / "REPORT.md"
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else DOCS / "SmartLife_期末報告.docx"
 FONT, CJK, MONO = "Calibri", "Microsoft JhengHei", "Consolas"
+# narrow / tall screenshots are placed smaller (fraction of the 16.5 cm text width)
+WIDTH = {"docs/shots/iottalk_project.png": .55, "docs/shots/auto_flow.png": .5,
+         "docs/shots/info_hsr_seats.png": .75, "docs/shots/info_concert.png": .7,
+         "docs/shots/gacha_all_cards.png": .6}
 
 
 def set_font(run_or_style, size=None, bold=None, mono=False, color=None):
@@ -103,6 +107,7 @@ def main():
         st.paragraph_format.space_after = Pt(6)
 
     lines = SRC.read_text(encoding="utf-8").splitlines()
+    fig = [1]                                   # figure 1 is the architecture diagram
     i = 0
     while i < len(lines):
         line = lines[i].rstrip()
@@ -129,6 +134,14 @@ def main():
                 i += 1
             add_table(doc, rows)
             continue
+        elif re.match(r"^!\[[^\]]*\]\([^)]+\)$", line):
+            cap_text, path = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", line).groups()
+            fig[0] += 1
+            doc.add_picture(str(DOCS.parent / path), width=Cm(16.5 * float(WIDTH.get(path, 1))))
+            doc.paragraphs[-1].alignment = 1
+            cap = doc.add_paragraph()
+            cap.alignment = 1
+            add_inline(cap, f"圖 {fig[0]}　{cap_text}", 9)
         elif line.startswith("# "):
             p = doc.add_paragraph(style="Title")
             set_font(p.add_run(line[2:]), 22, bold=True, color="1F3864")
@@ -147,8 +160,11 @@ def main():
             p = doc.add_paragraph(style="List Bullet")
             add_inline(p, re.sub(r"^\s*- ", "", line))
         elif re.match(r"^\d+\. ", line):
-            p = doc.add_paragraph(style="List Number")
-            add_inline(p, re.sub(r"^\d+\. ", "", line))
+            # literal numbers: Word's List Number style keeps counting across sections
+            p = doc.add_paragraph()
+            p.paragraph_format.left_indent = Cm(0.75)
+            p.paragraph_format.first_line_indent = Cm(-0.75)
+            add_inline(p, line)
         elif line.strip() in ("", "---"):
             pass
         else:
