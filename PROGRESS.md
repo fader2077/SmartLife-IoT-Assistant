@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-29 20:20
+最後更新：2026-11-30 00:45
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -36,7 +36,13 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-11-29 20:20 卡片原創插圖、官方角色影片連結、娛樂分頁版面（最新）
+## 2026-11-30 00:45 期末報告 ACM 論文格式＋實際使用紀錄（最新）
+
+- `docs/paper/main.tex`（acmart acmsmall，ACM Trans. Internet of Things 版型、xeCJK 中文）→ `docs/paper/main.pdf`，10 頁、11 張圖。建置：`cd docs/paper; latexmk -xelatex main.tex`。
+- 新增 6.2 實際使用紀錄：`tools/report_stats.py` 從 pc_usage、pc_distract、PoseMonitor 事件與 discord_log 產生 `docs/paper/stats.json` 與 `figs/usage.png`、`figs/pose.png`。11/23–11/29：電腦 26.0 小時、分心 152 分、姿勢提醒 49、離席 29、回座 22、離螢幕太近 19、護眼 6；附 Bot 實際送出的姿態提醒、每日與週總結原文。
+- 專注時間多為 1 分鐘示範計時，報告中已註明。
+
+## 2026-11-29 20:20 卡片原創插圖、官方角色影片連結、娛樂分頁版面
 
 - 18 張卡都有原創插圖（Pillow 畫：稀有度漸層、光芒、光暈、彩色 emoji、星級、名稱），快取在 `gacha_art/`；抽卡結果圖、卡池一覽都用插圖，沒抽到的變灰，UP 金框；出 5★ 時結果圖有金光動畫（減少動態效果時不播）。不使用遊戲角色或美術（使用者要求過，已說明原因並改用原創插圖）。
 - 星鐵／鳴潮：官方 YouTube 動態加「類型」欄標出角色／版本影片；抽卡規劃附最新官方角色／版本影片連結（完整 PV 優先於片段）。

@@ -1,0 +1,418 @@
+% SmartLife Desktop final report, ACM acmsmall (ACM Transactions on Internet of Things) format.
+% Build: latexmk -xelatex main.tex   (figures: ../shots, ../architecture.png, figs/ from tools/report_stats.py)
+\documentclass[acmsmall,screen]{acmart}
+\usepackage{xeCJK}
+\setCJKmainfont{Microsoft JhengHei}
+\setCJKsansfont{Microsoft JhengHei}
+\setCJKmonofont{Microsoft JhengHei}
+\xeCJKsetup{CJKspace=true}
+\usepackage{tabularx}
+\usepackage{placeins}
+\graphicspath{{figs/}{../shots/}{../}}
+\renewcommand\tablename{表}
+\renewcommand\figurename{圖}
+
+\setcopyright{none}
+\acmJournal{TIOT}
+\acmYear{2027}
+\acmVolume{8}
+\acmNumber{1}
+\acmArticle{1}
+\acmMonth{1}
+\acmDOI{}
+\settopmatter{printacmref=true}
+
+\newcommand{\df}[1]{\texttt{#1}}
+\newenvironment{botmsg}{\begin{quote}\small\sffamily}{\end{quote}}
+
+\begin{document}
+
+\title{SmartLife Desktop：基於 IoTtalk 的 Windows 智慧電腦管理與自動化系統}
+\subtitle{IoTtalk-Mediated Desktop Management, Automation, and Self-Tracking}
+
+\author{學號 314833008}
+\affiliation{%
+  \institution{國立陽明交通大學}
+  \city{新竹}
+  \country{臺灣}}
+
+\renewcommand{\shortauthors}{314833008}
+
+\begin{abstract}
+本專題以 IoTtalk 為中介，把一台 Windows 電腦、Discord Bot、Web Dashboard、M2 微氣象站與 IoTtalk Bulb
+串成一套智慧電腦管理與自動化系統，不另購硬體。所有控制命令與裝置事件都經過 IoTtalk Join 轉送；
+降雨提醒、室內外溫差、舒適度與自動化規則判斷直接在 IoTtalk 的 IDF／Join 函式中執行。
+系統包含計時與提醒、本機音樂、電腦監控與桌面控制、Webcam 姿態監測、生活資訊、行情、娛樂與學習扭蛋，
+以及由 IoTtalk 判斷規則的多步驟自動化引擎。專案共 19 個裝置物件、33 條 Join；30 個離線測試檔全部 PASS，
+真實端到端測試 40 項 PASS，另有 17 項進階功能經 IoTtalk 實際驗證。我們也整理了 Discord Bot 在
+2026-11-23 至 11-29 實際送出的紀錄：一週記錄到 26.0 小時電腦使用、152 分鐘分心網站／程式、
+49 次姿勢提醒與 29 次離席事件，說明系統在日常使用中產生的回饋。
+\end{abstract}
+
+\begin{CCSXML}
+<ccs2012>
+<concept><concept_id>10010520.10010553.10010562</concept_id>
+<concept_desc>Computer systems organization~Embedded systems</concept_desc>
+<concept_significance>300</concept_significance></concept>
+<concept><concept_id>10003120.10003138</concept_id>
+<concept_desc>Human-centered computing~Ubiquitous and mobile computing</concept_desc>
+<concept_significance>500</concept_significance></concept>
+</ccs2012>
+\end{CCSXML}
+\ccsdesc[500]{Human-centered computing~Ubiquitous and mobile computing}
+\ccsdesc[300]{Computer systems organization~Embedded systems}
+
+\keywords{IoTtalk, Internet of Things, desktop automation, Discord bot, posture monitoring, self-tracking}
+
+\maketitle
+
+% ---------------------------------------------------------------------------
+\FloatBarrier
+\section{簡介}
+
+電腦是學生每天使用最久的裝置：讀書、休息、分心與資源使用都發生在這裡。本專題參考 NTTU 2024 年的
+Hikari 專題~\cite{hikari}（以 ESP32、Arduino、Node-RED 實作語音助理、燈光、GPS 與久坐提醒），
+保留「生活助理」的構想，但改變做法：
+
+\begin{itemize}
+\item 不另購感測器，只用課程提供的 IoTtalk Cyber Device、既有 M2 微氣象站與電腦本身（Webcam、喇叭）。
+\item 2026-11-26 起範圍調整為以 Windows 電腦為核心；手機 GPS、語音助理、STT／TTS 取消（程式保留，預設不啟動）。
+\item 每個功能都必須讓資料實際流經 IoTtalk，而不是只做一個普通的 Discord Bot。
+\end{itemize}
+
+本文貢獻：（1）一套經 IoTtalk 轉送、具去重、過期與確認機制的命令／事件協定，讓 13 個自建裝置共用同一組 Join 樣式；
+（2）把規則判斷、舒適度、降雨與溫差等運算放在 IoTtalk 函式中，本機只送資料與執行結果；
+（3）實際使用一週的電腦使用、分心與姿態紀錄，說明系統產生的回饋（第~\ref{sec:field} 節）。
+
+% ---------------------------------------------------------------------------
+\FloatBarrier
+\section{相關技術}
+
+IoTtalk 以 Device Feature（IDF／ODF）、Device Model 與 Join 描述裝置間的資料流，並允許在 IDF、ODF 與多輸入 Join
+上撰寫 Python 函式~\cite{iottalkmanual}；裝置端使用官方 Python DA（DAI.py、DAN.py、SA.py）~\cite{iottalkda}。
+介面方面使用 discord.py 2.7 的 Slash Commands 與按鈕~\cite{discordpy}，以及 Flask 後端加 React 19、Tailwind CSS 4
+的 Dashboard~\cite{react}。資料以 SQLite 保存並一律使用參數化 SQL~\cite{sqlite}；電腦狀態來自 psutil~\cite{psutil}；
+姿態監測使用 MediaPipe Pose Landmarker~\cite{mediapipe}，在獨立虛擬環境本機推論。公開資料來源包括中央氣象署~\cite{cwa}、
+Open-Meteo~\cite{openmeteo}、TDX~\cite{tdx}、文化部藝文活動~\cite{culture} 與幣安公開行情~\cite{binance}。
+Spotify 依開發者政策~\cite{spotifypolicy} 只使用官方連結與 Windows 媒體工作階段，不使用 Web API、不轉播音訊。
+
+% ---------------------------------------------------------------------------
+\FloatBarrier
+\section{需求分析}
+
+\begin{table}[h]
+\caption{需求與對應功能}
+\label{tab:req}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+需求 & 對應功能 \\
+\midrule
+讀書節奏 & /study、/break、/pomodoro、暫停／繼續；離開電腦自動暫停 \\
+生活提醒 & /remind、/water、/alarm（台灣時區）、待辦、行事曆、每日／每週總結 \\
+環境資訊 & M2 溫濕度與 CO$_2$（超過 30 秒未更新即標示過期，註明為遠端量測）、舒適度 \\
+電腦狀態 & CPU、RAM、磁碟、網路、程序、使用時間與分心統計、Defender 狀態（只讀） \\
+健康習慣 & Webcam 姿勢、離席、久坐、距離螢幕、20-20-20 護眼提醒 \\
+電腦操作 & 音量、Spotify 背景控制、通知、允許清單開程式、清理（破壞性操作預設只預覽） \\
+生活資訊 & 天氣、地震、匯率、新聞、臺鐵／高鐵票價與座位、公車、演唱會（不代訂） \\
+主動提醒 & 情境規則（CO$_2$ 預測、下雨、時間、讀書中…）自動執行流程 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\FloatBarrier
+\section{系統設計}
+
+\subsection{架構}
+
+圖~\ref{fig:arch} 為系統架構。命令方向為 Discord／Dashboard $\rightarrow$ SmartLife Engine $\rightarrow$
+TimerBridge IDF \df{TimerCommand-I} $\rightarrow$ Join $\rightarrow$ 各裝置 ODF；事件方向為各裝置 IDF $\rightarrow$
+Join $\rightarrow$ TimerBridge ODF \df{TimerNotify-O} $\rightarrow$ Discord／Dashboard／Windows 通知。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.92\linewidth]{architecture.png}
+\caption{系統架構：所有命令與事件都經過 IoTtalk Join}
+\label{fig:arch}
+\end{figure}
+
+設計重點：
+\begin{enumerate}
+\item 單一控制器：燈泡狀態只由 Bot 寫入；Discord、Dashboard、自動化流程共用同一個 \df{assistant.execute}，避免多條 Join 互搶同一個 ODF。
+\item 命令與事件分離：命令寫入 \df{timer\_commands}，各裝置以 \df{claim\_command()} 驗證命令是否存在、過期、被竄改或已處理，只接受指定給自己的 target；只有真的經過 IoTtalk 的事件（received=1）才會通知 Discord。
+\item 去重與過期：命令 120 秒過期、事件 300 秒過期；重複送達只處理一次。
+\item IoTtalk 端運算：Join 30、31、33、34、37 的判斷寫在 IoTtalk 的 IDF／Join 函式中。
+\item 維運：class.iottalk.tw 每天 05:00 重置，watchdog 自動重新綁定並開啟專案；05:20 再把專案設定與 Git 中的基準比對，有差異才通知。
+\end{enumerate}
+
+\subsection{IoTtalk 裝置與 Join}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[height=.55\textheight,keepaspectratio]{iottalk_project.png}
+\caption{IoTtalk 專案 SmartLife\_314833008（上半部）：左側 IDF、右側 ODF，中間為 Join}
+\label{fig:project}
+\end{figure}
+
+\begin{table}[htbp]
+\caption{Device Model 與 Device Feature（自建 DF 除 RainProb-I、OutdoorTemp-I 外皆為 1 個 string 參數）}
+\label{tab:dm}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Device Model & DF \\
+\midrule
+DiscordBridge\_314833008 & DiscordColor-I、DiscordBrightness-I \\
+Bulb（平台） & Color-O、Luminance-O \\
+M2\_314833008 & CO2、Humidity、Temperature\_314833008 \\
+WeatherReceiver\_314833008\_v2 & message-o-314833008-v2 \\
+TimerBridge／SmartTimer & TimerCommand-I、TimerNotify-O／TimerEvent-I、TimerControl-O \\
+MusicPlayer／PCAgent & MusicStatus-I、MusicControl-O／PCStatus-I、PCControl-O \\
+FunHub／MarketWatch／SceneController & 各一組 Result-I（IDF）與 Request-O（ODF） \\
+InfoHub\_314833008 & InfoResult-I、InfoRequest-O、RainProb-I（int）、OutdoorTemp-I（float） \\
+AutoEngine\_314833008 & Context-I、FlowResult-I、RuleFired-O、FlowCommand-O \\
+PoseMonitor\_314833008 & Posture-I、PoseControl-O \\
+SimPanel\_314833008 & DiscordColor-I、RainProb-I（永不綁定，只給 Simulation） \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\caption{主要 Join（共 33 條）}
+\label{tab:join}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Join & IDF $\rightarrow$ ODF 與函式 \\
+\midrule
+2／3 & DiscordColor-I $\rightarrow$ Color-O；DiscordBrightness-I $\rightarrow$ Luminance-O（ODF 固定 100，見 \S\ref{sec:problems}） \\
+5／6／7 & M2 CO2／Humidity／Temperature $\rightarrow$ message-o；IDF 函式加 DF 名稱前綴 \\
+10–29 & 各裝置命令（TimerCommand-I $\rightarrow$ *-O）與結果（*-I $\rightarrow$ TimerNotify-O），x1 \\
+30 & RainProb-I $\rightarrow$ message-o；IDF 函式 \df{rainalert\_314833008}：$\geq$60\% 輸出 RainAlert \\
+31 & M2 Temperature＋OutdoorTemp-I $\rightarrow$ message-o；Join 函式 \df{tempdiff\_314833008} \\
+32／33 & SimPanel $\rightarrow$ Bulb Color-O／message-o（Simulation 示範） \\
+34 & Context-I $\rightarrow$ RuleFired-O；IDF 函式 \df{autorules\_314833008} 判斷所有自動化規則 \\
+35／36 & TimerCommand-I $\rightarrow$ FlowCommand-O；FlowResult-I $\rightarrow$ TimerNotify-O \\
+37 & M2 溫度＋濕度＋CO$_2$ $\rightarrow$ message-o；Join 函式 \df{comfort\_314833008}（THI＋CO$_2$ 扣分） \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\FloatBarrier
+\section{模組設計}
+
+\subsection{計時、音樂與電腦}
+SmartTimer 以持久化的到期時間戳記保存計時，重啟後接續；MusicPlayer 先回「已送出命令」，播放器實際執行後才回
+「播放器已執行」。PCAgent 每 5 秒取樣前景程式，只記錄程式名稱與秒數（不記錄視窗標題），閒置 300 秒或鎖定視為離開；
+前景視窗含分心關鍵字（如 bilibili、instagram、巴哈姆特）連續 60 秒即累計分心時間，每項每日上限 30 分鐘，超過時提醒一次。
+清理、關閉程式等破壞性操作預設只預覽，只有 Discord 指令加 \df{confirm:True} 才執行，Dashboard 只能操作測試資料夾 \df{pc\_test/}。
+
+\subsection{姿態監測}
+PoseMonitor 以 MediaPipe 取得 33 個關鍵點，每秒 5 幀，畫面不儲存也不上傳。以鼻子與兩肩計算
+傾斜 $t=|y_L-y_R|/w$ 與頭部高度 $h=(\bar{y}_{sh}-y_{nose})/w$（$w$ 為肩寬）。開始時取 10 筆樣本校準正常坐姿 $h_0$、$w_0$；
+$t>0.18$ 或 $h<0.7h_0$ 持續 3 秒即發出姿勢提醒（冷卻 60 秒），肩寬超過 $1.35w_0$ 持續 5 秒提醒離螢幕太近，
+連續在座 20 分鐘提醒 20-20-20 護眼，無人 5 秒判定離席。姿勢分數為
+$100-\min(50, 50t/0.18)-\min(50, 50\max(0,1-h/h_0)/0.3)$，每 30 秒以靜默事件經 IoTtalk 送出，供每日總結與 Dashboard 使用。
+低信心或側面時輸出 UNKNOWN；結果僅為估計，不作醫療判斷。
+
+\subsection{AutoEngine 與流程設計}
+情境快照（CO$_2$、溫濕度、降雨、時間、讀書模式、CPU、閒置、前景程式、舒適度、CO$_2$ 趨勢／30 分鐘預測／z-score 異常程度）
+每 15 秒送到 Context-I，由 Join 34 的 IDF 函式判斷所有規則，成立的規則經 RuleFired-O 回來。
+規則只在「由不成立變成立」時觸發，並有冷卻與暫停。流程每一步經 IoTtalk 送出並等待裝置回應（圖~\ref{fig:flow}）。
+使用者可以在 Dashboard 組最多 20 步的自訂流程，但裝置動作只能從固定的 11 項清單挑選；系統也會從近 28 天紀錄找出固定時段，
+提出習慣建議，使用者按「採用」才建立。AutoEngine 以 csmapi \df{set\_alias} 把即時狀態寫在自己 DF 的名稱上，在 IoTtalk 畫面就看得到。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.49\linewidth]{auto_flow.png}\hfill
+\includegraphics[width=.49\linewidth]{flows.png}
+\caption{左：AutoEngine 示範流程 11 步，每步經 IoTtalk 送出並等待回應。右：流程設計分頁（流程編輯器、我的流程、習慣建議）}
+\label{fig:flow}
+\end{figure}
+
+\subsection{生活資訊、娛樂與學習扭蛋}
+InfoHub 提供天氣、地震、匯率、新聞與公車，並可查任一天的臺鐵／高鐵班次、票價與高鐵每班剩餘座位等級（官方只公開
+有位／少量／售完），以及文化部與 KKTIX 的演唱會資料；回覆附 \df{table} 欄位，經 IoTtalk 傳到 Dashboard 顯示成表格（圖~\ref{fig:info}）。
+完成一次讀書計時得 1 張抽卡券（SmartTimer 事件 $\rightarrow$ IoTtalk $\rightarrow$ FunHub）。扭蛋有星穹式（5$\star$ 0.6\%、90 抽保底）
+與鳴潮式（0.8\%、80 抽保底）兩種規則，各自計算保底、50:50 與大保底；18 張卡皆為程式繪製的原創插圖，不使用遊戲角色或美術。
+星鐵／鳴潮資訊讀官方 YouTube RSS~\cite{games}，抽卡規劃以動態規劃精確計算拿到限定角色的機率（圖~\ref{fig:gacha}）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.52\linewidth]{info_hsr_seats.png}\hfill
+\includegraphics[width=.46\linewidth]{info_concert.png}
+\caption{左：高鐵臺北$\rightarrow$左營隔天 08:00 後 8 班的票價與座位等級。右：演唱會查詢，附官方售票頁}
+\label{fig:info}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.40\linewidth]{gacha_all_cards.png}\hfill
+\includegraphics[width=.58\linewidth]{fun_games.png}
+\caption{左：18 張原創卡面（5$\star$ 金、4$\star$ 紫、3$\star$ 藍）。右：鳴潮抽卡規劃與官方角色影片連結}
+\label{fig:gacha}
+\end{figure}
+
+\subsection{操作介面}
+Discord Bot 共 100 個 Slash Commands（Discord 上限），新功能併入既有指令（例如 \df{/info} 的 kind 選項）；
+Bot 實際送到頻道的每則訊息都記錄在本機 \df{discord\_log}，Dashboard 可直接檢視。Web Dashboard 有 11 個分頁
+（總覽、生活、電腦、娛樂、行情、資訊、IoTtalk、自動化、流程設計、紀錄、設定；圖~\ref{fig:overview}），只綁定本機，API 採白名單。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.9\linewidth]{overview.png}
+\caption{Dashboard 總覽：各裝置經 IoTtalk 回報的時間與最新 Discord 訊息（Spotify 播放內容已模糊處理）}
+\label{fig:overview}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\FloatBarrier
+\section{測試結果}
+
+\subsection{離線與端到端測試}
+30 個離線測試檔全部 PASS（計時、音樂、電腦、娛樂、行情、資訊、自動化、Dashboard 安全、IoTtalk 維運、姿態等；
+\df{test\_commands} 以真實指令樹檢查 100 個指令的長度限制）。離線測試以程式模擬 IoTtalk 轉送，不等於真實端到端測試。
+
+2026-11-26 全功能端到端測試 40 項全部 PASS，每項都有 received=1（經過 IoTtalk）的證據：Bulb 2、M2 1、SmartTimer 3、
+MusicPlayer 1、PC Monitor 7、Desktop 8、FunHub 7、MarketWatch 6、SceneController 4、生活分類 1。
+表~\ref{tab:adv} 為之後新增功能的真實驗證。
+
+\begin{table}[htbp]
+\caption{進階功能真實驗證（Discord／Dashboard $\rightarrow$ IoTtalk $\rightarrow$ 裝置 $\rightarrow$ IoTtalk）}
+\label{tab:adv}
+\small
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+日期 & 項目 & 結果 \\
+\midrule
+11-27 & AutoEngine 往返（Context-I $\rightarrow$ Join 34 $\rightarrow$ RuleFired-O）、規則觸發流程、示範流程 11/11 步 & PASS \\
+11-27 & Discord 按鈕停用規則（經 Join 35）、Join 37 舒適度（參數順序驗證）、一句中文建規則 & PASS \\
+11-27 & 專案設定比對（33 條 Join 與基準相同）、Simulation（SimPanel $\rightarrow$ Join 32／33） & PASS \\
+11-27 & 讀書自動進入專注模式 & NOT\_RUN \\
+11-27 & 每日重置後 Bulb 自動重新綁定（平台網頁需手動重新整理） & BLOCKED \\
+11-28 & 自訂流程 7/7 步（手動與 Join 34 觸發）、DF 狀態名稱、臺鐵與高鐵座位、演唱會 & PASS \\
+11-29 & 星鐵官方影片、鳴潮抽卡規劃、讀書得券後鳴潮式單抽（保底 80$\rightarrow$79）、同步 100 個指令 & PASS \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\FloatBarrier
+\subsection{實際使用紀錄（Discord Bot 紀錄，2026-11-23 至 11-29）}
+\label{sec:field}
+
+以下資料取自本機 SQLite：PCAgent 的 \df{pc\_usage}、\df{pc\_distract}，PoseMonitor 經 IoTtalk 回報的事件，以及 Bot 實際送到
+Discord 的訊息（\df{discord\_log}）；由 \df{tools/report\_stats.py} 產生。程式名稱依類別合併，不記錄視窗標題。
+電腦使用時間自 11-25 開始記錄。此期間為開發與測試週，計時多為 1 分鐘的示範長度，因此專注時間偏短，不代表實際讀書時間。
+
+\begin{table}[htbp]
+\caption{每日電腦使用、分心與姿態事件（姿勢分數為每 30 秒一筆的平均，括號內為筆數；— 表示沒有資料）}
+\label{tab:daily}
+\small
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+日期 & 電腦(h) & 分心(分) & 專注(次) & 姿勢分數 & 姿勢提醒 & 離席 & 回座 & 太近 & 久坐 \\
+\midrule
+11/23 & — & 0 & 0 & — & 0 & 1 & 0 & 0 & 1 \\
+11/24 & — & 0 & 3 & — & 1 & 3 & 2 & 0 & 1 \\
+11/25 & 0.2 & 0 & 0 & — & 0 & 0 & 0 & 0 & 0 \\
+11/26 & 7.5 & 27 & 9 & 87 (3) & 0 & 4 & 1 & 0 & 0 \\
+11/27 & 7.1 & 29 & 5 & 75 (519) & 44 & 19 & 18 & 19 & 1 \\
+11/28 & 7.6 & 65 & 0 & — & 0 & 0 & 0 & 0 & 0 \\
+11/29 & 3.7 & 31 & 7 & 39 (10) & 4 & 2 & 1 & 0 & 0 \\
+\midrule
+合計 & 26.0 & 152 & 24 & & 49 & 29 & 22 & 19 & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.75\linewidth]{usage.png}\\[2pt]
+\includegraphics[width=.75\linewidth]{pose.png}
+\caption{上：每日電腦使用時間（依程式類別）與分心網站／程式時間。下：每日 PoseMonitor 經 IoTtalk 回報的姿態事件}
+\label{fig:field}
+\end{figure}
+
+表~\ref{tab:daily} 與圖~\ref{fig:field} 顯示：
+\begin{itemize}
+\item 一週電腦使用 26.0 小時，依類別為瀏覽器 782 分（50\%）、其他 470 分（30\%，主要是遊戲）、開發 174 分（11\%）、溝通 90 分（6\%）、娛樂 37 分（2\%）。
+\item 分心網站／程式共 152 分鐘：巴哈姆特 67 分、bilibili 66 分、instagram 13 分、steam 6 分；11/28 達 65 分鐘，其中巴哈姆特 37 分超過每日上限 30 分鐘，系統提醒一次。
+\item 11/27 姿態監測約 4.3 小時（519 筆分數），平均 75 分，期間 44 次姿勢提醒、19 次離螢幕太近、6 次護眼提醒，19 次離席與 18 次回座；11/29 校準後 5 分鐘內 4 次提醒，平均 39 分。
+\end{itemize}
+
+以下為 Bot 實際送到 Discord 的訊息（原文，省略表情符號）：
+
+\begin{botmsg}
+姿態校準完成（以目前坐姿為正常姿勢）\hfill 2026-11-29 20:07\\
+姿勢提醒：肩膀傾斜或頭部前傾，請調整坐姿（tilt 0.41, head 0.186, width 0.272）\hfill 20:11
+\end{botmsg}
+
+\begin{botmsg}
+11/29 每日總結\hfill 2026-11-29 22:00\\
+專注 7 次，共 2 分鐘\\
+使用電腦 3.3 小時（SandFall-Win64-Shipping 94 分、msedge 63 分、Discord 11 分）\\
+分心網站／程式 27 分（巴哈姆特 22 分、steam 5 分、instagram 1 分）\\
+姿勢平均 39 分（10 筆，約 5 分鐘監測）\\
+M2 站點 溫度 20.1–32.3°C、濕度 31–55\%、CO$_2$ 394–445 ppm（M2 實際位置未確認）\\
+專注分數 13/100：專注 2 分，離目標 120 分還差一些，明天試試 /pomodoro
+\end{botmsg}
+
+\begin{botmsg}
+週總結 11/23–11/29\hfill 2026-11-29 22:00\\
+專注 24 次，共 8 分鐘\\
+電腦 25.6 小時（平均每天 3.7，最多 11/28 7.6 小時）\\
+分心網站／程式 149 分（巴哈姆特 66 分、bilibili 66 分、instagram 10 分、steam 6 分）\\
+姿勢平均 74 分（3 天有監測）\\
+專注分數平均 21/100（6 天，最高 34）；這週有 31 次資料過期告警
+\end{botmsg}
+
+週總結在 11/29 22:00 產生，當天之後的使用仍在累計，因此與表~\ref{tab:daily} 的合計略有差異（25.6 對 26.0 小時、149 對 152 分鐘）。
+姿態事件的數量受監測時間影響很大（11/27 監測約 4.3 小時，其他天只有幾分鐘），只能說明系統確實產生提醒，不能用來比較各天的坐姿好壞。
+本文不提供端到端延遲或姿態辨識準確率，因為沒有做系統性量測。
+
+\subsection{Demo 錄影}
+Demo 影片 14 分 56 秒、75 段中文旁白，旁白以 Qwen3-TTS~\cite{qwentts} 在本機產生（內建聲音）；錄影只操作測試資料夾與測試視窗。
+
+% ---------------------------------------------------------------------------
+\FloatBarrier
+\section{技術問題與修正}
+\label{sec:problems}
+
+\begin{enumerate}
+\item 亮度縮放：IoTtalk 依 Min/Max 縮放 Luminance-O，同樣送 0.5 觀察到 0.0、99.0、0.298。Join 3 改用固定回傳 100 的 ODF 函式，DiscordBridge 改送顏色乘亮度。
+\item WeatherReceiver 收不到資料：產生的 ODF wrapper 未實作，改在 SA.py 直接解析並原子寫入 JSON。
+\item 每日 05:00 平台重置：綁定遺失、專案被停止。\df{iottalk\_rebind.py} 自動重新綁定並開啟專案，並每日比對專案設定。
+\item 多輸入 Join 參數順序由 join\_index 決定，與畫面上的連線順序不同；以 classgui 的連線設定 API 明確指定，並用已知值驗證。
+\item 規則在冷卻期間被標成成立，冷卻結束後永遠不再觸發；改為只有真的觸發或已在成立中才保持成立。
+\item 多裝置共用一條命令佇列：命令與事件加上 target 與 source，並拒絕過期、竄改與重複的命令。
+\item TDX 免費額度限流（HTTP 429）：全域鎖、呼叫間隔至少 0.6 秒、退避重試並快取。
+\item Discord 指令說明超過 100 字會讓整批同步失敗；新增 \df{test\_commands.py} 檢查所有長度限制。
+\end{enumerate}
+
+\FloatBarrier
+\section{系統限制}
+\begin{itemize}
+\item Bulb 網頁每次重新整理都會產生新名稱，需要手動重新綁定。
+\item 多個裝置共用單一 FIFO 命令佇列：某裝置沒在執行時，送給它的命令最多延誤後面的命令 120 秒。
+\item M2 是遠端氣象站，不能代表使用者房間的空氣品質；舒適度與 CO$_2$ 預測只是參考值。
+\item 姿態監測為單一 Webcam 的估計，受鏡頭角度與光線影響，不作醫療判斷；分心統計只依程式名稱與視窗關鍵字。
+\item Discord 斜線指令已到 100 個上限；一句話建規則採規則式解析，超出規則就拒絕。
+\item 高鐵只公開座位等級，臺鐵沒有公開座位資料；行情資料僅供參考。
+\end{itemize}
+
+\FloatBarrier
+\section{結論與未來展望}
+本專題在不另購硬體的條件下，以 IoTtalk 串起 19 個裝置物件、33 條 Join，把 Discord 與 Web Dashboard 兩種輸入和燈泡、電腦、
+音樂、姿態、生活資訊等輸出整合成同一套系統。統一的命令／事件協定處理去重、過期與確認；規則判斷與環境運算直接在 IoTtalk
+函式中執行；每日自動重新綁定與設定比對讓系統在平台重置後仍能運作。一週的實際紀錄顯示，系統能持續統計電腦使用與分心、
+在坐姿不良或離螢幕太近時即時提醒，並把結果彙整成每日與每週總結。
+
+未來可以讓 Bulb 使用固定 ID、為每個裝置建立獨立命令佇列、以較長期間與對照組評估提醒對使用習慣的影響，
+並系統性量測端到端延遲與規則誤觸發率。
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\end{document}

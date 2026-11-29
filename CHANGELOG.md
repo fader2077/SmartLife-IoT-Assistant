@@ -433,3 +433,8 @@
 - `info.banner_videos()` picks official videos announcing characters / versions (title patterns per game, full trailer preferred over excerpts); shown in the planner and tagged in the video list.
 - Dashboard `/fun_card?n=` serves only pool cards. Fun tab: fixed top row height and a scrolling tab so the lower cards no longer squeeze 30-32.
 
+## 2026-11-30 — Final report in ACM format with real usage data
+
+- `docs/paper/` holds the report as an ACM acmsmall paper (acmart + xeCJK, built with `latexmk -xelatex`).
+- `tools/report_stats.py` builds per-day computer use (by category), distraction time, focus sessions, posture score and posture / presence events from the local SQLite and the bot's Discord log, plus two figures.
+

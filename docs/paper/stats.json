@@ -1,0 +1,265 @@
+{
+ "days": [
+  {
+   "date": "11/23",
+   "computer_h": 0.0,
+   "categories_min": {},
+   "distract_min": 0,
+   "distract_top": [],
+   "focus_sessions": 0,
+   "focus_min": 0.0,
+   "away_events_pc": 0,
+   "posture_score": null,
+   "posture_beats": 0,
+   "pose": {
+    "posture": 0,
+    "away": 1,
+    "back": 0,
+    "sedentary": 0,
+    "distance": 0,
+    "eye": 0
+   },
+   "score": null
+  },
+  {
+   "date": "11/24",
+   "computer_h": 0.0,
+   "categories_min": {},
+   "distract_min": 0,
+   "distract_top": [],
+   "focus_sessions": 3,
+   "focus_min": 1.6,
+   "away_events_pc": 0,
+   "posture_score": null,
+   "posture_beats": 0,
+   "pose": {
+    "posture": 1,
+    "away": 3,
+    "back": 2,
+    "sedentary": 1,
+    "distance": 0,
+    "eye": 0
+   },
+   "score": 34
+  },
+  {
+   "date": "11/25",
+   "computer_h": 0.21,
+   "categories_min": {
+    "其他": 6,
+    "瀏覽器": 3,
+    "開發": 2,
+    "溝通": 2
+   },
+   "distract_min": 0,
+   "distract_top": [],
+   "focus_sessions": 0,
+   "focus_min": 0.0,
+   "away_events_pc": 0,
+   "posture_score": null,
+   "posture_beats": 0,
+   "pose": {
+    "posture": 0,
+    "away": 0,
+    "back": 0,
+    "sedentary": 0,
+    "distance": 0,
+    "eye": 0
+   },
+   "score": 33
+  },
+  {
+   "date": "11/26",
+   "computer_h": 7.49,
+   "categories_min": {
+    "瀏覽器": 254,
+    "開發": 105,
+    "其他": 41,
+    "溝通": 34,
+    "娛樂": 12,
+    "文書": 3
+   },
+   "distract_min": 27,
+   "distract_top": [
+    [
+     "bilibili",
+     23
+    ],
+    [
+     "instagram",
+     3
+    ],
+    [
+     "巴哈姆特",
+     1
+    ]
+   ],
+   "focus_sessions": 9,
+   "focus_min": 3.4,
+   "away_events_pc": 1,
+   "posture_score": 87,
+   "posture_beats": 3,
+   "pose": {
+    "posture": 0,
+    "away": 4,
+    "back": 1,
+    "sedentary": 0,
+    "distance": 0,
+    "eye": 0
+   },
+   "score": 26
+  },
+  {
+   "date": "11/27",
+   "computer_h": 7.05,
+   "categories_min": {
+    "瀏覽器": 289,
+    "其他": 57,
+    "開發": 50,
+    "溝通": 13,
+    "娛樂": 12,
+    "文書": 2
+   },
+   "distract_min": 29,
+   "distract_top": [
+    [
+     "bilibili",
+     21
+    ],
+    [
+     "巴哈姆特",
+     7
+    ],
+    [
+     "instagram",
+     1
+    ]
+   ],
+   "focus_sessions": 5,
+   "focus_min": 1.1,
+   "away_events_pc": 0,
+   "posture_score": 75,
+   "posture_beats": 519,
+   "pose": {
+    "posture": 44,
+    "away": 19,
+    "back": 18,
+    "sedentary": 2,
+    "distance": 19,
+    "eye": 6
+   },
+   "score": 20
+  },
+  {
+   "date": "11/28",
+   "computer_h": 7.58,
+   "categories_min": {
+    "其他": 266,
+    "瀏覽器": 168,
+    "溝通": 11,
+    "開發": 5,
+    "娛樂": 3
+   },
+   "distract_min": 65,
+   "distract_top": [
+    [
+     "巴哈姆特",
+     37
+    ],
+    [
+     "bilibili",
+     22
+    ],
+    [
+     "instagram",
+     5
+    ]
+   ],
+   "focus_sessions": 0,
+   "focus_min": 0.0,
+   "away_events_pc": 0,
+   "posture_score": null,
+   "posture_beats": 0,
+   "pose": {
+    "posture": 0,
+    "away": 0,
+    "back": 0,
+    "sedentary": 0,
+    "distance": 0,
+    "eye": 0
+   },
+   "score": 0
+  },
+  {
+   "date": "11/29",
+   "computer_h": 3.68,
+   "categories_min": {
+    "其他": 100,
+    "瀏覽器": 68,
+    "溝通": 30,
+    "開發": 12,
+    "娛樂": 10,
+    "文書": 0
+   },
+   "distract_min": 31,
+   "distract_top": [
+    [
+     "巴哈姆特",
+     22
+    ],
+    [
+     "steam",
+     6
+    ],
+    [
+     "instagram",
+     4
+    ]
+   ],
+   "focus_sessions": 7,
+   "focus_min": 2.3,
+   "away_events_pc": 0,
+   "posture_score": 39,
+   "posture_beats": 10,
+   "pose": {
+    "posture": 4,
+    "away": 2,
+    "back": 1,
+    "sedentary": 0,
+    "distance": 0,
+    "eye": 0
+   },
+   "score": 11
+  }
+ ],
+ "discord": {
+  "usage": {
+   "time": "2026-11-29 20:30",
+   "text": "🖥️ 今天使用電腦 2.9 小時；最多：SandFall-Win64-Shipping 94 分、msedge 63 分、steamwebhelper 5 分、WindowsTerminal 5 分、python 4 分。📵 分心網站／程式 27 分（巴哈姆特 22 分、steam 5 分、instagram 1 分）。"
+  },
+  "daily": {
+   "time": "2026-11-29 22:00",
+   "text": "📊 11/29 每日總結\n📚 專注 7 次，共 2 分鐘\n🖥️ 使用電腦 3.3 小時（SandFall-Win64-Shipping 94 分、msedge 63 分、Discord 11 分）\n📵 分心網站／程式 27 分（巴哈姆特 22 分、steam 5 分、instagram 1 分）\n🧍 姿勢平均 39 分（10 筆，約 5 分鐘監測）\n🌡️ M2 站點 溫度 20.1–32.3°C、濕度 31–55%、CO₂ 394–445 ppm（M2 實際位置未確認）\n✅ 今天完成 0 項待辦；還有 1 項：完成期末報告\n🎯 專注分數 13/100：專注 2 分，離目標 120 分還差一些，明天試試 /pomodoro\n⚠️ 今天有 2 次資料過期告警（詳見 Dashboard）"
+  },
+  "weekly": {
+   "time": "2026-11-29 22:00",
+   "text": "🗓️ 週總結 11/23–11/29\n📚 專注 24 次，共 8 分鐘\n🖥️ 電腦 25.6 小時（平均每天 3.7，最多 11/28 7.6 小時）；最常用：msedge 12.1 小時、SandFall-Win64-Shipping 6.8 小時、WindowsTerminal 2.3 小時\n📵 分心網站／程式 149 分（巴哈姆特 66 分、bilibili 66 分、instagram 10 分、steam 6 分）\n🧍 姿勢平均 74 分（3 天有監測）\n🌡️ M2 站點一週 溫度 20.1–32.3°C、CO₂ 394–447 ppm（M2 實際位置未確認）\n✅ 這週完成 1 項待辦；目前還有 1 項\n🎯 專注分數平均 21/100（6 天，最高 34）\n⚠️ 這週有 31 次資料過期告警"
+  },
+  "posture": {
+   "time": "2026-11-29 20:11",
+   "text": "⚠️ 姿勢提醒：肩膀傾斜或頭部前傾，請調整坐姿（{'tilt': 0.41, 'head': 0.186, 'width': 0.272}）"
+  },
+  "calib": {
+   "time": "2026-11-29 20:07",
+   "text": "📐 姿態校準完成（以目前坐姿為正常姿勢）"
+  },
+  "life": {
+   "time": "2026-11-29 20:31",
+   "text": "📊 生活紀錄（只存程式名稱）\n今天：其他 96 分（55%）、瀏覽器 63 分（36%）、開發 9 分（5%）、娛樂 5 分（3%）、溝通 2 分（1%）\n近 7 天：瀏覽器 778 分（51%）、其他 466 分（31%）、開發 172 分（11%）、溝通 62 分（4%）、娛樂 33 分（2%）、文書 5 分（0%）"
+  },
+  "limit": {
+   "time": "2026-11-29 20:31",
+   "text": "⏰ 分心每日上限：每個項目 30 分鐘；超過時提醒一次。今天：巴哈姆特 22/30 分、steam 5/30 分、instagram 1/30 分。"
+  }
+ }
+}
