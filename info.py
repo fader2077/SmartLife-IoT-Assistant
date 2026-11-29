@@ -758,6 +758,24 @@ GAMES = {
                        ["官方新聞", "https://wutheringwaves.kurogames.com/zh-tw/main/news/"]]},
 }
 GAME_WORDS = {"hsr": ("星鐵", "星穹", "崩鐵", "hsr", "starrail"), "wuwa": ("鳴潮", "wuwa", "ww")}
+# official video titles that announce a new character / banner / version
+BANNER = {"hsr": re.compile(r"Character Trailer|Character Demo|Welcome to Version|Version \d|Drip Marketing", re.I),
+          "wuwa": re.compile(r"Resonator (Preview|Showcase|Demo)|Version \d|Convene", re.I)}
+
+
+def banner_videos(key, n=3):
+    """Latest official videos about new characters / banners (empty list if the feed fails)."""
+    try:
+        vids = cached(("yt", key), 1800, lambda: youtube_feed(GAMES[key]["yt"]))
+    except Exception:
+        return []
+    seen, out = set(), []
+    for x in sorted(vids, key=lambda x: "Excerpt" in x["title"]):      # full trailer before its excerpts
+        base = re.sub(r"\s*\(Excerpt \d+\)", "", x["title"])       # one trailer, not every excerpt
+        if BANNER[key].search(x["title"]) and base not in seen:
+            seen.add(base)
+            out.append(x)
+    return sorted(out, key=lambda x: x["when"], reverse=True)[:n]
 
 
 def youtube_feed(channel):
@@ -787,8 +805,9 @@ def game(value):
             vids = cached(("yt", key), 1800, lambda: youtube_feed(g["yt"]))[:6]
         except Exception as e:
             return f"🎮 {g['name']} 官方影片讀取失敗（{type(e).__name__}），官網：{g['links'][0][1]}", None
-        table = {"title": f"🎮 {g['name']} 官方最新影片（YouTube 官方頻道）", "cols": ["日期", "影片"],
-                 "rows": [[x["when"], x["title"][:80]] for x in vids], "urls": [x["url"] for x in vids],
+        kind = lambda x: "角色／版本" if BANNER[key].search(x["title"]) else ""
+        table = {"title": f"🎮 {g['name']} 官方最新影片（YouTube 官方頻道）", "cols": ["日期", "影片", "類型"],
+                 "rows": [[x["when"], x["title"][:80], kind(x)] for x in vids], "urls": [x["url"] for x in vids],
                  "note": f"抽卡規劃：/info kind:game query:{GAME_WORDS[key][0]} 目前保底抽數 {r['cur']} [{r['ticket']}] [大保底]",
                  "links": g["links"] + [["YouTube 頻道", f"https://www.youtube.com/channel/{g['yt']}"]]}
         return (f"🎮 {g['name']} 官方最新影片：\n" + "\n".join(f"{x['when']}｜{x['title'][:60]}\n  {x['url']}" for x in vids)
@@ -810,11 +829,15 @@ def game(value):
             f"拿到 UP 角色的機率：{chance:.0%}\n"
             + "\n".join(f"{p} 需要 {n} 抽" + (f"（還差 {need(n)} {r['cur']}）" if n > have else "（夠了）") for p, n in marks)
             + "\n機率依官方公布的基礎機率與保底；軟保底為社群統計，僅供參考。")
+    news = banner_videos(key)
+    if news:
+        text += "\n最新角色／版本影片（官方）：\n" + "\n".join(f"{x['when']}｜{x['title'][:60]}\n  {x['url']}" for x in news)
     table = {"title": f"🎮 {g['name']} 抽卡規劃：可抽 {have} 抽，拿到 UP 機率 {chance:.0%}",
              "cols": ["目標", "需要抽數", "目前可抽", "還差"],
              "rows": [[p, str(n), str(have), "夠了" if n <= have else f"{n - have} 抽／{need(n)} {r['cur']}"] for p, n in marks],
              "note": f"{r['name']}：5★ {r['base5']:.1%}，第 {r['soft']} 抽起機率遞增，第 {r['hard5']} 抽保底；50:50 沒中則下一個 5★ 必定 UP。"
-                     "軟保底是社群統計，僅供參考。", "links": g["links"]}
+                     "軟保底是社群統計，僅供參考。",
+             "links": g["links"] + [[f"🎬 {x['when'][5:]} {x['title'][:28]}", x["url"]] for x in news]}
     return text, None, table
 
 

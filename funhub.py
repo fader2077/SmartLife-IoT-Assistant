@@ -373,6 +373,71 @@ def banner_state(g, rule):
     return s
 
 
+# ---------- card art (original: gradient, glow, rays and a colour emoji, drawn with Pillow) ----------
+
+ART = {"論文之神": "📜", "零 Bug 傳說": "🛡️", "期末全勝": "🏆", "凌晨三點的靈感": "💡",
+       "除錯大師": "🔍", "咖啡鍊金術士": "☕", "番茄鐘騎士": "🍅", "準時下班的人": "🏃",
+       "GitHub 綠格收藏家": "🌱", "IoTtalk 接線員": "🔌",
+       "一杯水": "💧", "便利貼": "🗒️", "橡皮擦": "🧽", "充電線": "🔋", "耳機": "🎧",
+       "書籤": "🔖", "螢光筆": "🖍️", "草稿紙": "📝"}
+TONE = {5: ((255, 214, 102), (196, 92, 22), (255, 236, 170)),     # top, bottom, frame
+        4: ((176, 132, 255), (58, 34, 120), (214, 190, 255)),
+        3: ((110, 176, 255), (24, 52, 110), (170, 210, 255))}
+CARD_W, CARD_H = 300, 420
+
+
+def card_art(name, stars):
+    """One card picture (cached on disk). Unknown names get a sparkle."""
+    import math
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    stars = stars if stars in TONE else 3
+    key = hashlib.sha1(f"v2|{name}|{stars}".encode()).hexdigest()[:16]
+    path = Path(st.DATA) / "gacha_art" / f"{key}.png"
+    if path.exists():
+        return path
+    top, bottom, frame = TONE[stars]
+    img = Image.new("RGBA", (CARD_W, CARD_H))
+    d = ImageDraw.Draw(img)
+    for y in range(CARD_H):                                   # vertical gradient
+        t = y / CARD_H
+        d.line([(0, y), (CARD_W, y)], fill=tuple(int(a + (b - a) * t) for a, b in zip(top, bottom)))
+    cx, cy = CARD_W // 2, 190
+    glow = Image.new("RGBA", img.size)
+    g = ImageDraw.Draw(glow)
+    if stars >= 4:                                            # light rays
+        for k in range(16 if stars == 5 else 10):
+            a = k * 2 * math.pi / (16 if stars == 5 else 10)
+            g.polygon([(cx, cy), (cx + 260 * math.cos(a - .08), cy + 260 * math.sin(a - .08)),
+                       (cx + 260 * math.cos(a + .08), cy + 260 * math.sin(a + .08))], fill=(255, 255, 255, 70 if stars == 5 else 46))
+    g.ellipse((cx - 95, cy - 95, cx + 95, cy + 95), fill=(255, 255, 255, 120))
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(14)))
+    rng = random.Random(key)                                  # sparkles, same every time
+    for _ in range(18 if stars == 5 else 8):
+        x, y, r = rng.randint(14, CARD_W - 14), rng.randint(50, 330), rng.choice((2, 3, 4))
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 200))
+    emo = ImageFont.truetype(str(Path(os.getenv("WINDIR", r"C:\Windows")) / "Fonts" / "seguiemj.ttf"), 109) \
+        if (Path(os.getenv("WINDIR", r"C:\Windows")) / "Fonts" / "seguiemj.ttf").exists() else None
+    if emo:
+        layer = Image.new("RGBA", (220, 220))
+        ImageDraw.Draw(layer).text((110, 110), ART.get(name, "✨").replace("️", ""), font=emo, embedded_color=True, anchor="mm")
+        layer = layer.resize((200, 200), Image.LANCZOS)
+        img.alpha_composite(layer, (cx - 100, cy - 100))
+    d.text((cx, 34), "★" * stars, font=font(30), fill="white", anchor="mm", stroke_width=3, stroke_fill=bottom)
+    d.rounded_rectangle((16, 318, CARD_W - 16, 398), 14, fill=(16, 16, 30, 200))
+    a, sp, b = name.rpartition(" ")
+    lines = [name] if len(name) <= 7 else [a, b] if sp else [name[:7], name[7:14]]
+    for k, line in enumerate(lines):
+        d.text((cx, 358 + (k - (len(lines) - 1) / 2) * 30), line, font=font(26), fill="white", anchor="mm")
+    mask = Image.new("L", img.size)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, CARD_W - 1, CARD_H - 1), 22, fill=255)
+    out = Image.new("RGBA", img.size)
+    out.paste(img, mask=mask)
+    ImageDraw.Draw(out).rounded_rectangle((3, 3, CARD_W - 4, CARD_H - 4), 20, outline=frame, width=6)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out.save(path)
+    return path
+
+
 def gacha_state():
     g = kv_json("gacha", {})
     for k, v in (("tickets", 0), ("bag", {}), ("pulls", 0)):
@@ -382,20 +447,16 @@ def gacha_state():
 
 
 def gacha_image(results):
-    from PIL import Image, ImageDraw
+    from PIL import Image
     cols = min(5, len(results))
     rows = (len(results) + cols - 1) // cols
-    img = Image.new("RGB", (cols * 180 + 20, rows * 240 + 20), (24, 24, 40))
-    d = ImageDraw.Draw(img)
-    colour = {5: (240, 190, 60), 4: (170, 110, 240), 3: (90, 150, 230)}
+    w, h = CARD_W * 3 // 5, CARD_H * 3 // 5                    # 180 x 252 per card
+    width = max(cols, 4) * (w + 20) + 20                       # single pull: landscape, card centred
+    left = (width - (cols * (w + 20) + 20)) // 2
+    img = Image.new("RGB", (width, rows * (h + 20) + 20), (18, 18, 32))
     for k, (stars, name) in enumerate(results):
-        x, y = 20 + k % cols * 180, 20 + k // cols * 240
-        d.rounded_rectangle((x, y, x + 160, y + 220), 14, fill=(40, 40, 64),
-                            outline=colour[stars], width=6)
-        d.text((x + 80, y + 40), "★" * stars, font=font(24), fill=colour[stars], anchor="mm")
-        d.text((x + 80, y + 130), name[:6], font=font(24), fill="white", anchor="mm")
-        if len(name) > 6:
-            d.text((x + 80, y + 165), name[6:12], font=font(24), fill="white", anchor="mm")
+        card = Image.open(card_art(name, stars)).resize((w, h), Image.LANCZOS)
+        img.paste(card, (left + 20 + k % cols * (w + 20), 20 + k // cols * (h + 20)), card)
     return img
 
 

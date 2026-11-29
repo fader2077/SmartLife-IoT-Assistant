@@ -69,6 +69,12 @@ g = f.gacha_state()
 assert set(g["banners"]) == {"hsr", "wuwa"} and "p5" not in g      # each rule keeps its own pity
 assert assistant.validate({"intent": "fun", "action": "gacha", "value": "wuwa:10"})
 assert assistant.validate({"intent": "fun", "action": "gacha", "value": "x:10"}) is None
+# card art: one picture per card, cached; the ten-pull sheet is built from them
+art = f.card_art("論文之神", 5)
+assert art.is_file() and f.card_art("論文之神", 5) == art
+from PIL import Image
+assert Image.open(art).size == (f.CARD_W, f.CARD_H)
+assert Image.open(f.save(f.gacha_image([(5, "論文之神"), (3, "沒有這張")]), "t")).size[0] > 2 * 180
 
 # dashboard / LLM whitelist
 v = assistant.validate

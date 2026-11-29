@@ -426,3 +426,10 @@
 - `featured_chance()` gives the exact chance of the rate-up 5★ within N pulls (dynamic programming over pity and guarantee); expected Star Rail rate-up pulls come out at 93.4, matching the published 0.6% / 90 / 50:50 rules with the community soft-pity curve.
 - InfoHub `game`: latest videos from the official YouTube channels (public RSS, no key) plus official site links, or the pull planner when numbers are given. Dashboard 娛樂: 星鐵／鳴潮 card.
 - `tests/test_commands.py` builds the real command tree and checks Discord's length limits so a too-long description cannot break the bot's command sync.
+
+## 2026-11-29 — Card art, official character videos, Fun tab layout
+
+- `funhub.card_art()` draws an original picture per card (rarity gradient, rays, glow, sparkles, colour emoji via Segoe UI Emoji, stars, name plate), cached under `gacha_art/`. Pull sheets and the Dashboard pool use it; missing cards are greyed, the rate-up card has a gold frame; a 5★ result plays a gold glow (skipped with reduced motion). Game characters and art are deliberately not used.
+- `info.banner_videos()` picks official videos announcing characters / versions (title patterns per game, full trailer preferred over excerpts); shown in the planner and tagged in the video list.
+- Dashboard `/fun_card?n=` serves only pool cards. Fun tab: fixed top row height and a scrolling tab so the lower cards no longer squeeze 30-32.
+

@@ -54,6 +54,8 @@ with st.database() as db:
 # path traversal: only FunHub .png files are served
 assert c.get("/fun_out/..%2f.env", **LOCAL).status_code == 404
 assert c.get("/fun_out/x.txt", **LOCAL).status_code == 404
+assert c.get("/fun_card?n=..%2f.env", **LOCAL).status_code == 404          # only pool card names
+assert c.get("/fun_card?n=%E8%AB%96%E6%96%87%E4%B9%8B%E7%A5%9E", **LOCAL).status_code == 200
 
 # oversized body
 assert c.post("/api/action", data="x" * 1_100_000, content_type="application/json", **LOCAL).status_code == 413

@@ -14,7 +14,7 @@ export default function Fun({s, from}) {
     <TabPanel id="fun" from={from} className="desk:grid-cols-[1.3fr_1fr_1fr] desk:grid-rows-[26rem_max-content_max-content] desk:overflow-y-auto">
       <Card idx="30" title="FunHub" note="娛樂，不代表真實預測">
         <Typed id="funtext" text={s?.fun ? s.fun.text : '尚無結果，按下方任一按鈕'} />
-        <Img id="funimg" className="img big" name={s?.fun?.image} alt="FunHub 最新圖片" />
+        <Img id="funimg" className={'img big' + (/出金/.test(s?.fun?.text || '') ? ' gold5' : '')} name={s?.fun?.image} alt="FunHub 最新圖片" />
       </Card>
       <Card idx="31" title="塔羅、星座、梗圖">
         <Row className="!mt-0">
@@ -90,8 +90,10 @@ function GachaPool({p}) {
         <div key={star} className="pool">
           <span className={`stars s${star}`}>{'★'.repeat(+star)}</span>
           <div className="cards">{cards.map(([n, c]) =>
-            <span key={n} className={`gcard ${STAR[star]} ${c ? 'have' : 'miss'}${n === p.up ? ' isup' : ''}`} title={c ? `已有 ${c} 張` : '還沒抽到'}>
-              {n === p.up && <b className="uptag">UP</b>}{n}{c > 0 && <b className="cnt">×{c}</b>}</span>)}</div>
+            <figure key={n} className={`gart ${STAR[star]} ${c ? 'have' : 'miss'}${n === p.up ? ' isup' : ''}`} title={c ? `已有 ${c} 張` : '還沒抽到'}>
+              <img src={'/fun_card?n=' + encodeURIComponent(n)} alt={n} loading="lazy" />
+              {n === p.up && <b className="uptag">UP</b>}
+              <figcaption>{n}{c > 0 && <b className="cnt">×{c}</b>}</figcaption></figure>)}</div>
         </div>)}
     </Card>
   );

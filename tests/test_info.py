@@ -239,4 +239,13 @@ info.youtube_feed = lambda ch: [{"title": "PV", "when": "2026-11-27", "url": "ht
 info._cache.clear()
 text, _, table = info.game("鳴潮")
 assert "鳴潮" in text and table["urls"] == ["https://www.youtube.com/watch?v=x"]
+info.youtube_feed = lambda ch: [
+    {"title": "Resonator Preview | A (Excerpt 1)", "when": "2026-11-22", "url": "https://www.youtube.com/watch?v=e"},
+    {"title": "Resonator Preview | A", "when": "2026-11-21", "url": "https://www.youtube.com/watch?v=a"},
+    {"title": "Music Vol.4", "when": "2026-11-20", "url": "https://www.youtube.com/watch?v=m"}]
+info._cache.clear()
+assert [x["url"][-1] for x in info.banner_videos("wuwa")] == ["a"]       # full trailer, not the excerpt
+text, _, table = info.game("鳴潮 10 1600")
+assert "最新角色／版本影片" in text and table["links"][-1][1].endswith("=a")
+assert info.game("鳴潮")[2]["rows"][2][2] == ""
 print("PASS test_info")

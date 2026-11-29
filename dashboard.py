@@ -134,6 +134,18 @@ def fun_image(name):
     return send_from_directory(st.BASE / "fun_out", name)
 
 
+@app.get("/fun_card")
+def fun_card():
+    # picture of one card in the gacha pool (drawn locally, cached); only pool names
+    n = request.args.get("n", "")
+    import funhub
+    stars = next((s for s, names in funhub.pool().items() if n in names), None)
+    if stars is None:
+        abort(404)
+    p = funhub.card_art(n, stars)
+    return send_from_directory(p.parent, p.name)
+
+
 def gacha_pool(g):
     """Every card by rarity with how many the user owns, and the real rates."""
     import funhub
