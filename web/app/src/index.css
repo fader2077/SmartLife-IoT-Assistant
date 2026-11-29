@@ -115,6 +115,9 @@
   .gcard.gold.have { border-color: #d9a514; box-shadow: 0 0 0 .2rem rgba(217,165,20,.18); }
   .gcard.purple.have { border-color: #9b5de5; } .gcard.blue.have { border-color: #3a86d4; }
   .gcard.miss { opacity: .45; border-style: dashed; }
+  .gcard.isup { border-width: 2.5px; border-color: #d9a514; border-style: solid; opacity: 1; }
+  .gcard .uptag { margin-right: .35rem; padding: 0 .3rem; border-radius: .25rem; background: #d9a514; color: #fff; font: 600 .7rem var(--mono); }
+  .rules p { margin: .15rem 0; } b.up { color: #b8860b; }
   .gcard .cnt { margin-left: .35rem; font: 500 .75rem var(--mono); color: var(--gray); }
 
   /* settings */

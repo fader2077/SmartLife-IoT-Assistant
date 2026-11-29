@@ -54,6 +54,22 @@ assert stars[89] == 5 and 5 not in stars[:89], stars
 assert all(stars[k] == 4 for k in range(9, 89, 10)), stars
 assert "收藏" in f.bag()[0]
 
+# Wuthering Waves rules: hard pity at 80; 50:50 lost -> next 5★ is the rate-up
+w = {"p5": 0, "p4": 0}
+stars = [f.roll(w, unlucky, "wuwa")[0] for _ in range(80)]
+assert stars[79] == 5 and 5 not in stars[:79], stars
+assert w["guar"] is True                                   # unlucky rng lost the 50:50
+assert f.roll({"p5": 79, "p4": 0, "guar": True}, unlucky, "wuwa") == (5, f.featured())
+assert f.featured_chance("hsr", 90, 0, True) > 0.999999 and f.featured_chance("wuwa", 80, 0, True) > 0.999999
+assert 0.5 < f.featured_chance("hsr", 90) < 0.65               # 5★ certain, UP about half
+assert f.worst_case("hsr") == 180 and f.worst_case("wuwa", 30, True) == 50
+f.reward("study"); text = f.gacha("wuwa:1")[0]
+assert "鳴潮式" in text and "UP" in text
+g = f.gacha_state()
+assert set(g["banners"]) == {"hsr", "wuwa"} and "p5" not in g      # each rule keeps its own pity
+assert assistant.validate({"intent": "fun", "action": "gacha", "value": "wuwa:10"})
+assert assistant.validate({"intent": "fun", "action": "gacha", "value": "x:10"}) is None
+
 # dashboard / LLM whitelist
 v = assistant.validate
 assert v({"intent": "fun", "action": "tarot", "value": "daily:bulb"})

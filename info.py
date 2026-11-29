@@ -45,7 +45,7 @@ from xml.etree import ElementTree
 import settings
 import smart_timer as st
 
-ACTIONS = {"weather", "quake", "rate", "news", "train", "hsr", "bus", "book", "concert"}
+ACTIONS = {"weather", "quake", "rate", "news", "train", "hsr", "bus", "book", "concert", "game"}
 UA = {"User-Agent": "SmartLife-InfoHub/1.0"}
 CWA = "https://opendata.cwa.gov.tw/api/v1/rest/datastore/"
 TDX = "https://tdx.transportdata.tw/api/basic/"
@@ -747,6 +747,77 @@ def concert(value):
             "\n購票請到官方售票網站（系統不代購、不搶票）。"), None, table
 
 
+# ---------- games: official video feed + pull planner (Star Rail, Wuthering Waves) ----------
+
+GAMES = {
+    "hsr": {"name": "崩壞：星穹鐵道", "yt": "UC2PeMPA8PAOp-bynLoCeMLA",
+            "links": [["星穹鐵道官網", "https://hsr.hoyoverse.com/zh-tw/home"],
+                      ["官方新聞", "https://hsr.hoyoverse.com/zh-tw/news"]]},
+    "wuwa": {"name": "鳴潮", "yt": "UC0Bi5KMcECRVYis5Gb_ZYZQ",
+             "links": [["鳴潮官網", "https://wutheringwaves.kurogames.com/zh-tw/main"],
+                       ["官方新聞", "https://wutheringwaves.kurogames.com/zh-tw/main/news/"]]},
+}
+GAME_WORDS = {"hsr": ("星鐵", "星穹", "崩鐵", "hsr", "starrail"), "wuwa": ("鳴潮", "wuwa", "ww")}
+
+
+def youtube_feed(channel):
+    """Official channel's public RSS feed (no key)."""
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    root = ElementTree.fromstring(get("https://www.youtube.com/feeds/videos.xml",
+                                      params={"channel_id": channel}).content)
+    return [{"title": e.findtext("a:title", "", ns).strip(),
+             "when": e.findtext("a:published", "", ns)[:10],
+             "url": e.find("a:link", ns).get("href")} for e in root.findall("a:entry", ns)]
+
+
+def parse_game(value):
+    """'星鐵 70 大保底 12000 5' -> ('hsr', [70, 12000, 5], True)."""
+    v = str(value or "").lower()
+    game = next((k for k, words in GAME_WORDS.items() if any(w in v for w in words)), "hsr")
+    nums = [int(n) for n in re.findall(r"\d+", v)]
+    return game, nums, "大保底" in v
+
+
+def game(value):
+    import funhub
+    key, nums, guar = parse_game(value)
+    g, r = GAMES[key], funhub.RULES[key]
+    if not nums:                                         # no numbers: latest official videos
+        try:
+            vids = cached(("yt", key), 1800, lambda: youtube_feed(g["yt"]))[:6]
+        except Exception as e:
+            return f"🎮 {g['name']} 官方影片讀取失敗（{type(e).__name__}），官網：{g['links'][0][1]}", None
+        table = {"title": f"🎮 {g['name']} 官方最新影片（YouTube 官方頻道）", "cols": ["日期", "影片"],
+                 "rows": [[x["when"], x["title"][:80]] for x in vids], "urls": [x["url"] for x in vids],
+                 "note": f"抽卡規劃：/info kind:game query:{GAME_WORDS[key][0]} 目前保底抽數 {r['cur']} [{r['ticket']}] [大保底]",
+                 "links": g["links"] + [["YouTube 頻道", f"https://www.youtube.com/channel/{g['yt']}"]]}
+        return (f"🎮 {g['name']} 官方最新影片：\n" + "\n".join(f"{x['when']}｜{x['title'][:60]}\n  {x['url']}" for x in vids)
+                + f"\n官網：{g['links'][0][1]}"), None, table
+    pity = min(nums[0], r["hard5"] - 1)
+    cur = nums[1] if len(nums) > 1 else 0
+    tickets = nums[2] if len(nums) > 2 else 0
+    have = cur // r["cost"] + tickets
+    chance = funhub.featured_chance(key, have, pity, guar)
+    worst = funhub.worst_case(key, pity, guar)
+    marks = []
+    for target in (0.5, 0.75, 0.9):                      # pulls needed for 50 / 75 / 90 %
+        n = next(n for n in range(worst + 1) if funhub.featured_chance(key, n, pity, guar) >= target)
+        marks.append((f"{int(target * 100)}%", n))
+    marks.append(("100%（最差）", worst))
+    need = lambda n: max(0, (n - have) * r["cost"] - cur % r["cost"])      # currency still missing
+    text = (f"🎮 {g['name']} 限定角色抽卡規劃（{r['name']}規則）\n"
+            f"目前保底 {pity} 抽・{'大保底' if guar else '小保底（50:50）'}・{cur} {r['cur']}＋{tickets} 張{r['ticket']} = 可抽 {have} 抽\n"
+            f"拿到 UP 角色的機率：{chance:.0%}\n"
+            + "\n".join(f"{p} 需要 {n} 抽" + (f"（還差 {need(n)} {r['cur']}）" if n > have else "（夠了）") for p, n in marks)
+            + "\n機率依官方公布的基礎機率與保底；軟保底為社群統計，僅供參考。")
+    table = {"title": f"🎮 {g['name']} 抽卡規劃：可抽 {have} 抽，拿到 UP 機率 {chance:.0%}",
+             "cols": ["目標", "需要抽數", "目前可抽", "還差"],
+             "rows": [[p, str(n), str(have), "夠了" if n <= have else f"{n - have} 抽／{need(n)} {r['cur']}"] for p, n in marks],
+             "note": f"{r['name']}：5★ {r['base5']:.1%}，第 {r['soft']} 抽起機率遞增，第 {r['hard5']} 抽保底；50:50 沒中則下一個 5★ 必定 UP。"
+                     "軟保底是社群統計，僅供參考。", "links": g["links"]}
+    return text, None, table
+
+
 def execute(action, value, channel=""):
     try:
         if action == "weather":
@@ -765,6 +836,8 @@ def execute(action, value, channel=""):
             return book(value)
         if action == "concert":
             return concert(value)
+        if action == "game":
+            return game(value)
     except Exception as e:                    # network / API change: say so, never crash the DA
         return f"資訊查詢失敗（{action}）：{type(e).__name__}", None
     return f"不支援的資訊指令：{action}", None
@@ -790,13 +863,13 @@ def register_info(bot):
     from typing import Literal
     import discord
 
-    @bot.tree.command(name="info", description="生活資訊：天氣、地震、匯率、新聞、臺鐵、高鐵、公車、演唱會、訂票連結")
+    @bot.tree.command(name="info", description="生活資訊：天氣、地震、匯率、新聞、臺鐵、高鐵、公車、演唱會、訂票連結、星鐵／鳴潮")
     @discord.app_commands.describe(
         kind="查什麼",
-        query="天氣：臺北市大安區｜匯率：USD,JPY｜新聞：top/finance/world/tech｜"
-              "臺鐵/高鐵：臺北 新竹 明天 18:00（日期可用 12/05）｜公車：臺北市 307｜演唱會：五月天 臺北市｜訂票：tra/hsr/kktix/tixcraft…")
+        query="天氣:臺北市大安區｜匯率:USD,JPY｜新聞:tech｜車票:臺北 新竹 12/05 18:00｜公車:臺北市 307｜"
+              "演唱會:五月天｜遊戲:星鐵 70 大保底 12000｜訂票:kktix")
     async def info_cmd(i: discord.Interaction,
-                       kind: Literal["weather", "quake", "rate", "news", "train", "hsr", "bus", "concert", "book"],
+                       kind: Literal["weather", "quake", "rate", "news", "train", "hsr", "bus", "concert", "game", "book"],
                        query: str = ""):
         await asyncio.to_thread(st.submit, kind, i.channel_id, target="info", value=query[:60])
         await i.response.send_message("已送出命令至 IoTtalk，等待 InfoHub 回應…", ephemeral=True)

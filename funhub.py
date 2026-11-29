@@ -272,13 +272,22 @@ def meme(value):
     return "😂 梗圖完成：", [save(meme_image(top, bottom), "meme")], None
 
 
-# ---------- study gacha (Star Rail style rates, original cards) ----------
+# ---------- study gacha (Star Rail / Wuthering Waves style rules, original cards) ----------
 
 POOL = {5: ["論文之神", "零 Bug 傳說", "期末全勝", "凌晨三點的靈感"],
         4: ["除錯大師", "咖啡鍊金術士", "番茄鐘騎士", "準時下班的人",
             "GitHub 綠格收藏家", "IoTtalk 接線員"],
         3: ["一杯水", "便利貼", "橡皮擦", "充電線", "耳機", "書籤", "螢光筆", "草稿紙"]}
-BASE5, BASE4, SOFT, HARD5, HARD4 = 0.006, 0.051, 74, 90, 10
+# Character event banner rules. Star Rail: published 0.6% / 90 hard pity / 50:50,
+# soft pity from 74 is the community-measured curve. Wuthering Waves: published
+# 0.8% / 80 hard pity / 50:50; soft pity from 66 is approximate (not published).
+RULES = {
+    "hsr": {"name": "星穹式", "game": "崩壞：星穹鐵道", "base5": 0.006, "soft": 74, "step": 0.06,
+            "hard5": 90, "base4": 0.051, "hard4": 10, "cost": 160, "cur": "星瓊", "ticket": "星軌專票"},
+    "wuwa": {"name": "鳴潮式", "game": "鳴潮", "base5": 0.008, "soft": 66, "step": 0.04,
+             "hard5": 80, "base4": 0.06, "hard4": 10, "cost": 160, "cur": "星聲", "ticket": "浮金波紋"},
+}
+BASE5, BASE4, SOFT, HARD5, HARD4 = 0.006, 0.051, 74, 90, 10      # Star Rail rules (default)
 
 
 def pool():
@@ -290,27 +299,85 @@ def pool():
         return POOL
 
 
-def roll(g, rng):
-    """One pull; mutates pity counters in g. -> (stars, name)."""
+def featured(when=None):
+    """This week's rate-up 5★ (changes every Monday, like a banner rotation)."""
+    five = pool()[5]
+    return five[(when or datetime.now()).isocalendar()[1] % len(five)]
+
+
+def rate5(rule, n):
+    """Chance that pull number n since the last 5★ is a 5★."""
+    r = RULES[rule]
+    return 1.0 if n >= r["hard5"] else min(1.0, r["base5"] + max(0, n - r["soft"] + 1) * r["step"])
+
+
+def roll(g, rng, rule="hsr"):
+    """One pull; mutates pity counters in g (p5, p4, guar). -> (stars, name)."""
+    r = RULES[rule]
     g["p5"] += 1
     g["p4"] += 1
-    rate5 = BASE5 + max(0, g["p5"] - SOFT + 1) * 0.06
-    if g["p5"] >= HARD5 or rng.random() < rate5:
-        g["p5"] = 0
+    p = rate5(rule, g["p5"])
+    if rng.random() < p:
         stars = 5
-    elif g["p4"] >= HARD4 or rng.random() < BASE4 / (1 - rate5):
+    elif g["p4"] >= r["hard4"] or rng.random() < r["base4"] / (1 - p):
         stars = 4
     else:
         stars = 3
     if stars >= 4:
         g["p4"] = 0
-    return stars, rng.choice(pool()[stars])
+    if stars < 5:
+        return stars, rng.choice(pool()[stars])
+    g["p5"] = 0
+    up, five = featured(), pool()[5]
+    if g.get("guar") or rng.random() < 0.5 or len(five) == 1:
+        g["guar"] = False
+        return 5, up
+    g["guar"] = True                                  # lost the 50:50, next 5★ is the rate-up
+    return 5, rng.choice([x for x in five if x != up])
+
+
+def featured_chance(rule, pulls, pity=0, guar=False, copies=1):
+    """Exact chance of getting the rate-up 5★ `copies` times within `pulls` pulls."""
+    r = RULES[rule]
+    # state: (pulls since last 5★, guaranteed, copies got) -> probability
+    states, done = {(pity, guar, 0): 1.0}, 0.0
+    for _ in range(pulls):
+        nxt = {}
+        for (p, gu, c), w in states.items():
+            q = rate5(rule, p + 1)
+            if q < 1:
+                nxt[(p + 1, gu, c)] = nxt.get((p + 1, gu, c), 0) + w * (1 - q)
+            win = 1.0 if gu else 0.5
+            for ww, ng, nc in ((win, False, c + 1), (1 - win, True, c)):
+                if ww == 0:
+                    continue
+                if nc >= copies:
+                    done += w * q * ww
+                else:
+                    nxt[(0, ng, nc)] = nxt.get((0, ng, nc), 0) + w * q * ww
+        states = nxt
+    return done
+
+
+def worst_case(rule, pity=0, guar=False, copies=1):
+    h = RULES[rule]["hard5"]
+    return (h - pity) + (0 if guar else h) + (copies - 1) * 2 * h
+
+
+def banner_state(g, rule):
+    b = g.setdefault("banners", {})
+    if rule == "hsr" and "hsr" not in b:            # older saves kept Star Rail pity at the top level
+        b["hsr"] = {"p5": g.pop("p5", 0), "p4": g.pop("p4", 0), "guar": False}
+    s = b.setdefault(rule, {"p5": 0, "p4": 0, "guar": False})
+    g.pop("p5", None), g.pop("p4", None)
+    return s
 
 
 def gacha_state():
     g = kv_json("gacha", {})
-    for k, v in (("tickets", 0), ("p5", 0), ("p4", 0), ("bag", {}), ("pulls", 0)):
+    for k, v in (("tickets", 0), ("bag", {}), ("pulls", 0)):
         g.setdefault(k, v)
+    banner_state(g, "hsr")
     return g
 
 
@@ -333,23 +400,29 @@ def gacha_image(results):
 
 
 def gacha(value, rng=None):
-    n = 10 if str(value) == "10" else 1
+    """value: '1' / '10' / 'wuwa:10' / 'hsr:1' (rules: Star Rail or Wuthering Waves style)."""
+    rule, _, count = str(value).rpartition(":")
+    rule = rule if rule in RULES else "hsr"
+    n = 10 if count == "10" else 1
     g = gacha_state()
     if g["tickets"] < n:
         return (f"🎫 抽卡券不夠：有 {g['tickets']} 張，需要 {n} 張。"
                 "完成一次讀書計時（/study）可得 1 張。"), None, None
     rng = rng or secrets.SystemRandom()
     g["tickets"] -= n
-    results = [roll(g, rng) for _ in range(n)]
+    b = banner_state(g, rule)
+    results = [roll(b, rng, rule) for _ in range(n)]
     g["pulls"] += n
     for _, name in results:
         g["bag"][name] = g["bag"].get(name, 0) + 1
     summary.kv_set("gacha", json.dumps(g, ensure_ascii=False))
     best = max(s for s, _ in results)
-    text = (("🌟 出金了！" if best == 5 else "🎰 抽卡結果：") +
+    r, up = RULES[rule], featured()
+    text = (f"【{r['name']}・UP {up}】" + ("🌟 出金了！" if best == 5 else "🎰 抽卡結果：") +
             "、".join(f"{'★' * s}{name}" for s, name in sorted(results, reverse=True)[:5]) +
             ("…" if n > 5 else "") +
-            f"\n剩 {g['tickets']} 張券；距離保底 5★ 還有 {HARD5 - g['p5']} 抽。")
+            f"\n剩 {g['tickets']} 張券；距離保底 5★ 還有 {r['hard5'] - b['p5']} 抽"
+            + ("，下一個 5★ 必定是 UP（大保底）。" if b["guar"] else "，下一個 5★ 有 50% 是 UP。"))
     return text, [save(gacha_image(results), "gacha")], None
 
 
@@ -492,9 +565,11 @@ def register_fun(bot):
                        preset: Literal["none", "cpu", "study", "bug", "paper"] = "none"):
         await send(i, "meme", preset if preset != "none" else f"{top[:40]}|{bottom[:40]}")
 
-    @bot.tree.command(name="gacha", description="學習扭蛋：完成讀書計時得抽卡券，單抽或十連")
-    async def gacha_cmd(i: discord.Interaction, count: Literal["1", "10"] = "1"):
-        await send(i, "gacha", count)
+    @bot.tree.command(name="gacha", description="學習扭蛋：完成讀書計時得抽卡券，單抽或十連；星穹式或鳴潮式規則")
+    @discord.app_commands.describe(rules="星穹式：90 抽保底；鳴潮式：80 抽保底；兩者各自計算保底與 50:50")
+    async def gacha_cmd(i: discord.Interaction, count: Literal["1", "10"] = "1",
+                        rules: Literal["星穹式", "鳴潮式"] = "星穹式"):
+        await send(i, "gacha", ("wuwa:" if rules == "鳴潮式" else "hsr:") + count)
 
     @bot.tree.command(name="gacha_bag", description="扭蛋收藏與抽卡券")
     async def bag_cmd(i: discord.Interaction):

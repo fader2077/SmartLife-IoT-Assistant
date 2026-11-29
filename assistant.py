@@ -68,7 +68,7 @@ def validate(intent):
                                                   "morning"):
             return {"intent": k, "action": intent["action"]}
         fun = {"tarot": r"(daily|three)(:bulb)?", "horoscope": r"|\w{2,4}",
-               "lucky": r"bulb|nobulb", "gacha": r"1|10", "bag": r"", "cat": r"",
+               "lucky": r"bulb|nobulb", "gacha": r"((hsr|wuwa):)?(1|10)", "bag": r"", "cat": r"",
                "quiz": r"", "answer": r"[ABCD]",
                "meme": r"(cpu|study|bug|paper)|[^|]{0,40}\|[^|]{0,40}"}
         mk = {"price": r"[A-Za-z0-9]{0,20}", "history": r"[A-Za-z0-9]{1,20}:\d{1,3}",
@@ -85,7 +85,7 @@ def validate(intent):
             return {"intent": k, "action": intent["action"],
                     "value": str(intent.get("value", ""))}
         if k == "info" and intent.get("action") in (
-                "weather", "quake", "rate", "news", "train", "hsr", "bus", "book", "concert") and \
+                "weather", "quake", "rate", "news", "train", "hsr", "bus", "book", "concert", "game") and \
                 re.fullmatch(r"[\w\s,，:：→>/\-]{0,40}", str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"],
                     "value": str(intent.get("value", "")).strip()}

@@ -228,4 +228,15 @@ d = json.loads(info.DERIVED.read_text("utf-8"))
 assert d["rain"]["alert"] is True and d["rain"]["value"] == 80
 info.receive_derived("tempdiff_314833008", "nan")           # ignored
 assert json.loads(info.DERIVED.read_text("utf-8"))["temp_diff"]["value"] == 5.6
+# games: pull planner (pure) and official video feed (stubbed)
+assert info.parse_game("鳴潮 10 1600 大保底") == ("wuwa", [10, 1600], True)
+assert info.parse_game("星鐵 小保底 70")[0] == "hsr" and info.parse_game("星鐵 小保底 70")[2] is False
+text, _, table = info.game("星鐵 0 0 0")
+assert "可抽 0 抽" in text and table["rows"][-1][:2] == ["100%（最差）", "180"]
+text, _, table = info.game("星鐵 70 12000 5 大保底")
+assert "可抽 80 抽" in text and "100%" in text and table["rows"][-1][3] == "夠了"
+info.youtube_feed = lambda ch: [{"title": "PV", "when": "2026-11-27", "url": "https://www.youtube.com/watch?v=x"}]
+info._cache.clear()
+text, _, table = info.game("鳴潮")
+assert "鳴潮" in text and table["urls"] == ["https://www.youtube.com/watch?v=x"]
 print("PASS test_info")

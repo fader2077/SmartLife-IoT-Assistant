@@ -138,9 +138,13 @@ def gacha_pool(g):
     """Every card by rarity with how many the user owns, and the real rates."""
     import funhub
     bag = (g or {}).get("bag", {})
+    banners = funhub.gacha_state().get("banners", {}) if g else {}
+    rules = {k: {"name": r["name"], "base5": r["base5"], "base4": r["base4"], "soft": r["soft"],
+                 "hard5": r["hard5"], "hard4": r["hard4"],
+                 "left": r["hard5"] - banners.get(k, {}).get("p5", 0),
+                 "guar": banners.get(k, {}).get("guar", False)} for k, r in funhub.RULES.items()}
     return {"cards": {str(k): [[n, bag.get(n, 0)] for n in v] for k, v in sorted(funhub.pool().items(), reverse=True)},
-            "rates": {"5": funhub.BASE5, "4": funhub.BASE4}, "soft": funhub.SOFT, "hard5": funhub.HARD5,
-            "hard4": funhub.HARD4, "pulls": (g or {}).get("pulls", 0)}
+            "rules": rules, "up": funhub.featured(), "pulls": (g or {}).get("pulls", 0)}
 
 
 def fun_state(db):
@@ -159,7 +163,7 @@ def fun_state(db):
     g = json.loads(summary.kv_get("gacha") or "null")
     q = json.loads(summary.kv_get("quiz") or "null")
     return {"fun": fun,
-            "gacha": {"tickets": g.get("tickets", 0), "pity": 90 - g.get("p5", 0)} if g else None,
+            "gacha": {"tickets": g.get("tickets", 0)} if g else None,
             "gacha_pool": gacha_pool(g),
             "quiz": q.get("shown") if q and q.get("day") == time.strftime("%Y-%m-%d") else None}
 

@@ -24,7 +24,7 @@ const ext = {target: '_blank', rel: 'noopener noreferrer'};
 const safe = u => /^https:\/\//.test(u || '') ? u : null;      // only https links from the reply
 
 // timetable / concert list InfoHub sent with its reply (event field "table")
-function ResultTable({t}) {
+export function ResultTable({t}) {
   return <div id="infotable">
     <b className="block">{t.title}</b>
     <div className="overflow-x-auto"><table className={`livetab results ${t.urls ? 'wide' : ''}`}><thead><tr>{t.cols.map(c => <th key={c}>{c}</th>)}</tr></thead>

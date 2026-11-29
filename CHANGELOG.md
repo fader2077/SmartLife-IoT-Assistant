@@ -420,3 +420,9 @@
 - TRA has no seat data in TDX (seat endpoints return 404); the reply says so instead of guessing. No scraping of the booking sites (CAPTCHA, terms).
 - `parse_trip` takes a date (今天 / 明天 / 後天, M/D, YYYY/MM/DD, YYYY-MM-DD; a past M/D means next year); another day starts at 00:00 and shows no live delays. The `info` intent accepts "/". Dashboard transit card: date field.
 
+## 2026-11-29 — Star Rail / Wuthering Waves rules, official videos, pull planner
+
+- Study gacha: `RULES` for Star Rail style (0.6%, soft pity from 74, hard 90) and Wuthering Waves style (0.8%, soft pity from 66 approximate, hard 80), each with its own pity, 50:50 and guarantee; weekly rate-up card. Cards stay original. Old saves migrate their top-level pity into `banners.hsr`. `/gacha` gains a `rules` option; the fun intent accepts `hsr:10` / `wuwa:1`.
+- `featured_chance()` gives the exact chance of the rate-up 5★ within N pulls (dynamic programming over pity and guarantee); expected Star Rail rate-up pulls come out at 93.4, matching the published 0.6% / 90 / 50:50 rules with the community soft-pity curve.
+- InfoHub `game`: latest videos from the official YouTube channels (public RSS, no key) plus official site links, or the pull planner when numbers are given. Dashboard 娛樂: 星鐵／鳴潮 card.
+- `tests/test_commands.py` builds the real command tree and checks Discord's length limits so a too-long description cannot break the bot's command sync.
