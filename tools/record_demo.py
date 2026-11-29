@@ -387,10 +387,26 @@ def dashboard(page, windows):
        "st.submit('reward', ch, target='fun')")
     page.wait_for_timeout(5000)
     show(page, "#tickets", 2)
-    cap(page, "學習扭蛋：單抽、收藏")
+    cap(page, "學習扭蛋：可選星穹式（90 抽保底）或鳴潮式（80 抽保底），各自計算保底和 50:50")
+    page.select_option("#grule", "wuwa")
     press(page, "單抽", 6)
     show(page, "#funimg", 3)
+    show(page, "#tickets", 2)
     press(page, "收藏", 5)
+    cap(page, "卡池一覽：本週 UP、兩種規則的機率與目前保底，抽到的卡會亮起來")
+    page.locator("#gachapool").scroll_into_view_if_needed()
+    show(page, "#gachapool", 5)
+    cap(page, "星鐵、鳴潮：InfoHub 讀官方 YouTube 頻道的最新影片")
+    page.locator("#games").scroll_into_view_if_needed()
+    press(page, "崩壞：星穹鐵道 官方最新影片", 7)
+    show(page, "#games table", 3)
+    cap(page, "抽卡規劃：輸入目前保底和星聲，算出拿到限定角色的機率和還差多少")
+    page.select_option("#game", "wuwa")
+    page.locator("#gpity").fill("20")
+    page.locator("#gcur").fill("3200")
+    page.locator("#gtk").fill("2")
+    press(page, "算機率", 7)
+    show(page, "#games table", 4)
     cap(page, "每日問答（Open Trivia DB）：出題、作答")
     press(page, "今日題目", 6)
     show(page, "#quiz", 3)
@@ -432,7 +448,16 @@ def dashboard(page, windows):
     page.select_option("#tmode", "hsr")
     page.locator("#tto").fill("左營")
     press(page, "查班次", 6)
+    cap(page, "可以查別天；高鐵每一班都有標準、商務的剩餘座位等級，臺鐵不公開座位")
+    page.locator("#tdate").fill(time.strftime("%Y-%m-%d", time.localtime(time.time() + 86400)))
+    page.locator("#ttime").fill("08:00")
+    press(page, "查班次", 8)
+    show(page, "#infotable", 4)
     press(page, "查公車", 6)
+    cap(page, "演唱會：文化部藝文開放資料加 KKTIX，依時間排序，點名稱到官方售票頁")
+    page.locator("#ckw").fill("演唱會")
+    press(page, "查演唱會", 8)
+    show(page, "#infotable", 4)
     cap(page, "訂票只開官方網站，系統不代訂，因為要驗證碼、身分證和付款")
     show(page, "a.btn", 3)
     shot(page, "查詢結果", "12_info")
@@ -488,6 +513,20 @@ def dashboard(page, windows):
     shot(page, "自動化流程", "14_auto")
     py("import automation as au; "
        "[au.set_rule(r['id'], delete=True) for r in au.rules() if r['name'].startswith('濕度超過 95')]")
+
+    # ---------- 流程設計 ----------
+    tab(page, "flows", 2)
+    cap(page, "流程設計：自己組流程，每一步只能從安全的裝置動作清單挑，存好可以給規則用")
+    page.locator("#myflows button", has_text="編輯").first.click()
+    page.wait_for_timeout(1500)
+    show(page, "#fsteps", 4)
+    cap(page, "執行自訂流程：經 IoTtalk Join 35 送到 AutoEngine，一步一步回報")
+    page.locator("#myflows button", has_text="執行").first.evaluate(MARK_JS)
+    page.locator("#myflows button", has_text="執行").first.click()
+    page.wait_for_timeout(25000)
+    cap(page, "習慣建議：從近 28 天的讀書和環境紀錄找出固定時段，一鍵變成規則")
+    show(page, "#habits", 5)
+    shot(page, "流程編輯器", "14b_flows")
 
     # ---------- 設定 ----------
     tab(page, "settings", 2)
@@ -554,7 +593,8 @@ def bind_bulb(name):
     """Bind the project's Bulb block to `name`; returns the previous name."""
     out = subprocess.run(["py", "iottalk_rebind.py", "--bulb", name], cwd=ROOT,
                          capture_output=True, text=True, encoding="utf-8", check=True).stdout
-    return out.strip().removeprefix("previous:").strip() or None
+    prev = out.strip().removeprefix("previous:").strip()
+    return None if prev in ("", "None") else prev            # nothing was bound before
 
 
 def main():
