@@ -391,7 +391,7 @@ def card_art(name, stars):
     import math
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
     stars = stars if stars in TONE else 3
-    key = hashlib.sha1(f"v2|{name}|{stars}".encode()).hexdigest()[:16]
+    key = hashlib.sha1(f"v3|{name}|{stars}".encode()).hexdigest()[:16]
     path = Path(st.DATA) / "gacha_art" / f"{key}.png"
     if path.exists():
         return path
