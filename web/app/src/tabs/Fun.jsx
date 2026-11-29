@@ -11,7 +11,7 @@ export default function Fun({s, from}) {
   const [sign, setSign] = useState('牡羊'), [top, setTop] = useState(''), [bot, setBot] = useState('');
   const [rule, setRule] = useState('hsr'), r = s?.gacha_pool?.rules?.[rule];
   return (
-    <TabPanel id="fun" from={from} className="desk:grid-cols-[1.3fr_1fr_1fr] desk:grid-rows-[1fr_auto_auto]">
+    <TabPanel id="fun" from={from} className="desk:grid-cols-[1.3fr_1fr_1fr] desk:grid-rows-[26rem_max-content_max-content] desk:overflow-y-auto">
       <Card idx="30" title="FunHub" note="娛樂，不代表真實預測">
         <Typed id="funtext" text={s?.fun ? s.fun.text : '尚無結果，按下方任一按鈕'} />
         <Img id="funimg" className="img big" name={s?.fun?.image} alt="FunHub 最新圖片" />
@@ -57,7 +57,7 @@ function Games({s}) {
   const plan = `${word} ${num(pity)} ${num(cur)} ${num(tk)}${big ? ' 大保底' : ''}`;
   const t = s?.info_table?.title?.startsWith('🎮') ? s.info_table : null;
   return (
-    <Card idx="34" title="星鐵／鳴潮" note="官方 YouTube 動態＋限定角色抽卡規劃｜InfoHub 經 IoTtalk" id="games" className="desk:col-span-3">
+    <Card idx="34" title="星鐵／鳴潮" note="官方 YouTube 動態＋限定角色抽卡規劃｜InfoHub 經 IoTtalk" id="games" className="desk:col-span-3 desk:min-h-max">
       <Row className="!mt-0">
         <select id="game" aria-label="遊戲" value={g} onChange={e => setG(e.target.value)}>
           {Object.entries(GAME).map(([k, [n]]) => <option key={k} value={k}>{n}</option>)}</select>
@@ -81,7 +81,7 @@ function GachaPool({p}) {
   if (!p) return null;
   const all = Object.values(p.cards).flat(), owned = all.filter(([, n]) => n).length;
   return (
-    <Card idx="33" title="卡池一覽" note={`收集 ${owned}/${all.length}｜共抽 ${p.pulls} 次`} id="gachapool" className="desk:col-span-3">
+    <Card idx="33" title="卡池一覽" note={`收集 ${owned}/${all.length}｜共抽 ${p.pulls} 次`} id="gachapool" className="desk:col-span-3 desk:min-h-max">
       <p className="muted small !mt-0">本週 UP：<b className="up">★★★★★ {p.up}</b>（每週一輪替）。出 5★ 時 50% 是 UP，沒中的話下一個 5★ 必定是 UP（大保底）。完成一次讀書計時得 1 張券。</p>
       <div className="rules">{Object.entries(p.rules).map(([k, r]) =>
         <p key={k} className="small"><b>{r.name}</b>：5★ {pct(r.base5)}，第 {r.soft} 抽起機率遞增，第 {r.hard5} 抽保底・4★ {pct(r.base4)}，每 {r.hard4} 抽至少一張・
