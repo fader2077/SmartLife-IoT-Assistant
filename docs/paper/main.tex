@@ -342,7 +342,7 @@ Discord 的訊息（\df{discord\_log}）；由 \df{tools/report\_stats.py} 產�
 \item 11/27 姿態監測約 4.3 小時（519 筆分數），平均 75 分，期間 44 次姿勢提醒、19 次離螢幕太近、6 次護眼提醒，19 次離席與 18 次回座；11/29 校準後 5 分鐘內 4 次提醒，平均 39 分。
 \end{itemize}
 
-以下為 Bot 實際送到 Discord 的訊息（原文，省略表情符號）：
+以下為 Bot 實際送到 Discord 的訊息（原文，省略表情符號；Discord 畫面截圖見附錄~\ref{app:discord}，例如圖~\ref{fig:dc_posture1}、圖~\ref{fig:dc_summary}）：
 
 \begin{botmsg}
 姿態校準完成（以目前坐姿為正常姿勢）\hfill 2026-11-29 20:07\\
@@ -414,5 +414,100 @@ Demo 影片 14 分 56 秒、75 段中文旁白，旁白以 Qwen3-TTS~\cite{qwent
 
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{refs}
+
+\appendix
+\FloatBarrier
+\section{Discord \#iottalk 訊息截圖}
+\label{app:discord}
+
+以下為 Bot（laoda）在 Discord \#iottalk 頻道實際送出的訊息截圖，取自 2026-11-29 的使用與測試紀錄。
+截圖時隱藏了 Discord 的伺服器列表、頻道列表與成員列表，只保留訊息區；訊息 ID 與本機 \df{discord\_log} 紀錄一一對應。
+連續訊息在 Discord 中合併顯示，因此部分截圖沒有發送者名稱與時間，時間標在圖說中。
+截圖範圍刻意避開了 Spotify 播放內容等私人資訊。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.54\linewidth]{dc_study.png}
+\caption{讀書模式：Dashboard 啟動後，計時、音樂、姿態監測經 IoTtalk 回報；計時結束得抽卡券並以鳴潮式規則單抽（11-29 19:30–19:31）}
+\label{fig:dc_study}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.66\linewidth]{dc_posture1.png}
+\caption{姿態監測：校準完成、偵測回座、姿勢提醒（附傾斜 tilt、頭部高度 head、肩寬 width）（11-29 20:07–20:08）}
+\label{fig:dc_posture1}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.64\linewidth]{dc_posture2.png}
+\caption{姿態監測：連續姿勢提醒後偵測到離席（11-29 20:10–20:11）}
+\label{fig:dc_posture2}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=1.00\linewidth]{dc_pc.png}
+\caption{電腦：今日使用時間與分心統計、網路、磁碟（只列出可清理項目，不自動刪除）（11-29 19:40–19:41）}
+\label{fig:dc_pc}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=1.00\linewidth]{dc_health_daily.png}
+\caption{系統體檢（各裝置經 IoTtalk 的往返時間）與每日總結（11-29 19:41）}
+\label{fig:dc_health_daily}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{dc_limit_life.png}
+\caption{分心每日上限與生活紀錄（依程式類別，附近 7 天圖表）（11-29 19:41）}
+\label{fig:dc_limit_life}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=1.00\linewidth]{dc_summary.png}
+\caption{排程自動送出的每日總結與週總結（11-29 22:00）}
+\label{fig:dc_summary}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.49\linewidth]{dc_flow.png}
+\caption{AutoEngine：示範流程 11 步與自訂流程 7 步，每步經 IoTtalk 完成後回報（11-29 19:49–19:50）}
+\label{fig:dc_flow}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.68\linewidth]{dc_sim.png}
+\caption{IoTtalk Simulation：模擬降雨 96\%，由 IoTtalk Join 函式判定要帶傘（11-29 19:47）}
+\label{fig:dc_sim}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.71\linewidth]{dc_hsr.png}
+\caption{InfoHub：高鐵臺北→左營班次、票價與每班座位等級（11-29 19:46）}
+\label{fig:dc_hsr}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=1.00\linewidth]{dc_concert.png}
+\caption{InfoHub：近期演唱會與官方售票頁（11-29 19:47）}
+\label{fig:dc_concert}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=1.00\linewidth]{dc_gacha.png}
+\caption{學習扭蛋：讀書得券、抽卡結果與收藏（11-29 19:43–19:44）}
+\label{fig:dc_gacha}
+\end{figure}
+
 
 \end{document}
