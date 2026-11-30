@@ -446,3 +446,10 @@
 - Real E2E (06:35): Dashboard → IoTtalk → PoseMonitor → IoTtalk → Discord: calibration, head-down, posture warning, away, back, end.
 - AutoEngine context gets `pose`, `pose_score` and `distract_10m` (head-down / turned-away reminders in 10 min, counted only after they came back through IoTtalk). New flow `refocus` and default rule (seed 3) "studying and distract_10m >= 2"; flow event steps can wait for `head_down`, `look_away`, `away`, `back`. Real E2E (06:54, clean rerun) with a temporary rule: false before the demo, true at the first Join 34 verdict after the head-down event, refocus 10/10 ok. (The 06:43 run was triggered by an earlier head-down still inside the 10 min window.)
 - `tools/pose_demo_video.py` renders `docs/SmartLife_Pose_Demo.mp4` (skeleton left, the run's Discord messages right). Paper: head-direction formulas, demo camera, figure, 3 table rows (21 pages).
+
+## 2026-12-01 — IoTtalk manual features: variant Join, official Remote_control
+
+- Join 38: M2 CO2 joined in variant mode; IDF function `airjump_314833008` (fn 1026) outputs AirJump when the change between samples is at least 15 ppm (real data: 99.9% of steps are at most 6 ppm). WeatherReceiver -> info.receive_derived stores `co2_jump` and posts one Discord notice per 3 h. Monitor verified Input 470.81 -> Type 0.00 -> Function None.
+- Virtual remote: IoTtalk's official `Remote_control` model (Knob1 brightness, Knob2 volume, Switch1 light), new DA `remotecontrol314833008` (service `remote`, HTTP push). Join 39 multi-input with join function `remote_314833008` (fn 1025) -> WeatherReceiver -> `remote.py` (brightness as a Bot light event, volume via the Windows mixer, only changed values). Dashboard card 74 (React and /classic), `/api/remote`. Real E2E: brightness 0.6 and back to 1.0.
+- `tools/iottalk_admin.py`: classgui calls for joins, functions (draft -> version with `save_a_temp_function`), device objects, binding (d_id is the third candidate field). Baseline updated (35 joins).
+- Pose demo button added to the React Dashboard (it was only on /classic).

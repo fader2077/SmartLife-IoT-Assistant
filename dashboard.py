@@ -454,6 +454,24 @@ def auto_rule():
     return jsonify({"id": au.add_rule(rule)})
 
 
+@app.get("/api/remote")
+def remote_view():
+    import remote
+    return jsonify(remote.view())
+
+
+@app.post("/api/remote")
+def remote_set():
+    """Virtual remote (Remote_control IDFs Knob1 / Knob2 / Switch1): only
+    brightness / volume 0-100 and light 0/1 are accepted."""
+    import remote
+    body = request.get_json(silent=True) or {}
+    s = remote.set_controls({k: body[k] for k in ("brightness", "volume", "light") if k in body})
+    if s is None:
+        abort(400)
+    return jsonify(s)
+
+
 @app.get("/api/settings")
 def settings_view():
     import settings

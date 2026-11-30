@@ -45,7 +45,11 @@ def message_o_314833008_v2(data):
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     # values computed by IoTtalk Join functions (Join 30 / 31, InfoHub)
-    if name.startswith(("rainprob", "rainalert", "tempdiff", "comfort")):
+    if name.startswith("remote"):          # Join 39: virtual remote (remote.py)
+        import remote
+        remote.receive(value.strip())
+        return
+    if name.startswith(("rainprob", "rainalert", "tempdiff", "comfort", "airjump")):
         import info
         info.receive_derived(name, value.strip())
         return

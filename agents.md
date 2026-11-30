@@ -46,6 +46,9 @@
 - SimPanel_314833008（dm_id 323，永遠不綁定，只給 IoTtalk Simulation 用）：DiscordColor-I → Join 32 → Bulb Color-O；RainProb-I → Join 33 → message-o-314833008-v2（IDF 函式同 Join 30）。class.iottalk.tw 的 Simulation 只驅動未綁定方塊。
 - AutoEngine（2026-11-27 建立）：DF `Context-I_314833008`（803）、`FlowResult-I_314833008`（804）、`RuleFired-O_314833008`（805）、`FlowCommand-O_314833008`（806），皆 string；DM `AutoEngine_314833008`（dm_id 324）；Device `autoengine314833008`。Join 34 Context-I → RuleFired-O（IDF 函式 `autorules_314833008`，規則在 IoTtalk 判斷）；Join 35 TimerCommand-I → FlowCommand-O；Join 36 FlowResult-I → TimerNotify-O。流程只能用 `automation.py` 內固定的安全步驟。Dashboard「流程設計」可組自訂流程（`auto_flows`，key `c<id>`），裝置動作只能選 `DO_MENU`。AutoEngine 會把即時狀態寫進自己 DF 的 alias（IoTtalk 畫面方塊名稱「DF｜狀態」），讀 GUI 方塊名稱時用 `iottalk_rebind.feature()` 去掉狀態。
 - Join 37（2026-11-27）：M2 Temperature＋Humidity＋CO2 → message-o-314833008-v2，Join 函式 `comfort_314833008`（fn 1001，參數順序 溫度、濕度、CO2）。
+- Join 38（2026-12-01）：M2 CO2_314833008 以 **variant** 模式（IoTtalk 送「與上一筆的差」）→ IDF 函式 `airjump_314833008`（fn 1026，|變化| ≥ 15 ppm 才輸出 AirJump）→ message-o-314833008-v2；Join 5／37 不動。
+- 虛擬遙控器（2026-12-01）：IoTtalk 官方 DM `Remote_control`（device object 6347，只選 Knob1／Knob2／Switch1），Device `remotecontrol314833008`（UUID 76659d68-…，DA 用 HTTP push）。Join 39：三個 IDF 進同一個 Join，join 函式 `remote_314833008`（fn 1025，參數順序 Knob1、Knob2、Switch1）→ message-o-314833008-v2 → WeatherReceiver 交給 `remote.py`（亮度走 Bot 燈光事件，音量用 Windows 混音器）。Dashboard「IoTtalk」分頁卡片 74。
+- 用程式改 IoTtalk 專案：`tools/iottalk_admin.py`（classgui 同一組 API；新函式要 `save_a_temp_function` 才不是草稿；綁定用 candidates 的第 3 欄 d_id）。
 - IoTtalk 專案基準：`iottalk/project_baseline.json`（`py iottalk_snapshot.py --save` 更新；改動 Join／函式後要更新基準，否則每日比對會回報差異）。
 - classgui `/get_project_status` 回 "Exec" 代表專案「停止」；每日 05:00 重置後要確認專案已開啟（iottalk_rebind 會自動處理）。
 - Discord 斜線指令已到 100 個（上限）：新增功能必須合併到既有指令（例如 `/info` 的 kind 選項）。

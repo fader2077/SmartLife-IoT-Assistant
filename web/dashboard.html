@@ -378,6 +378,14 @@
     <div class="row"><button class="primary" id="simbtn">開始 Simulation 示範</button></div>
     <ul class="plain scroll" id="simlog"></ul>
   </section>
+  <section class="mod">
+    <h2><span class="idx">74</span>虛擬遙控器<span class="note">IoTtalk 官方 Remote_control 裝置 → Join 39</span></h2>
+    <p class="muted small">Knob1 燈泡亮度、Knob2 電腦音量、Switch1 開關燈。三個 IDF 進同一個 Join，由 IoTtalk 的 join 函式合成一個指令，再由 WeatherReceiver 套用。</p>
+    <label class="row">Knob1 亮度 <input type="range" id="rc_b" min="0" max="100" step="5"> <span id="rc_bv">--</span></label>
+    <label class="row">Knob2 音量 <input type="range" id="rc_v" min="0" max="100" step="5"> <span id="rc_vv">--</span></label>
+    <label class="row"><input type="checkbox" id="rc_on"> Switch1 開燈</label>
+    <div id="rc_done" class="bubble">--</div>
+  </section>
 </section>
 
 <section role="tabpanel" id="auto" aria-labelledby="tab-auto" hidden>

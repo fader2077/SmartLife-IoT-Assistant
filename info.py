@@ -280,6 +280,18 @@ def receive_derived(name, value):
         state["temp_diff"] = {"value": round(v, 1), "timestamp": now}
     elif name.startswith("comfort"):                # Join 37 join function (3 M2 inputs)
         state["comfort"] = {"value": round(v), "timestamp": now}
+    elif name.startswith("airjump"):    # Join 38: CO2 in variant mode, |change| >= 15 ppm
+        last = state.get("co2_jump", {}).get("alerted", 0)
+        state["co2_jump"] = {"value": round(v, 1), "timestamp": now,
+                             "alerted": now if now - last > ALERT_GAP else last}
+        if now - last > ALERT_GAP:
+            with st.database() as db:
+                r = db.execute("SELECT channel FROM timer_commands WHERE channel != '' "
+                               "ORDER BY created DESC LIMIT 1").fetchone()
+                ch = os.getenv("SMARTLIFE_CHANNEL_ID") or (r["channel"] if r else "")
+                if ch:
+                    st.notify_direct(db, ch, f"🌬️ IoTtalk Join 38（variant）：M2 CO₂ 兩筆之間變化 {v:+.1f} ppm，"
+                                             "空氣突然改變（開窗或有人靠近感測器）。", "info", kind="co2_jump")
     else:
         alert = name.startswith("rainalert")
         last = state.get("rain", {}).get("alerted", 0)

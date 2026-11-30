@@ -115,6 +115,7 @@ export default function Pc({s, from}) {
         <div id="pose" className="bubble">{poseEv ? `${poseEv.text}（${ago(Math.round(s.now - poseEv.time))}）` : '未啟動（選配功能）'}</div>
         <Row>
           <Btn intent={{intent: 'pose_start'}}>啟動</Btn>
+          <Btn intent={{intent: 'pose_demo'}} title="開源授權人物影片，非使用者本人">示範影片</Btn>
           <Btn intent={{intent: 'pose_stop'}}>停止並釋放攝影機</Btn>
           <Btn intent={{intent: 'posture'}}>查詢</Btn>
           <Btn intent={{intent: 'pose_snooze', minutes: 30}}>提醒暫停 30 分</Btn>

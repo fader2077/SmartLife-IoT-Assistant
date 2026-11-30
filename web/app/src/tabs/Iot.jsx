@@ -1,7 +1,7 @@
 // IoTtalk: the real project wiring (devices, joins) drawn from classgui data,
 // live Monitor values (what IoTtalk actually delivered), the colour the Bulb
 // receives, and the scripted Simulation demo. Polled only while this tab is open.
-import {useMemo} from 'react';
+import {useMemo, useState} from 'react';
 import {TabPanel} from '../App.jsx';
 import {Card, Row, toast, post, usePoll, time} from '../lib.jsx';
 
@@ -63,6 +63,36 @@ function Drift() {
   );
 }
 
+// Virtual remote: official Remote_control IDFs Knob1 / Knob2 / Switch1 -> one
+// Join (39) whose join function packs them -> WeatherReceiver applies them.
+function Remote() {
+  const [d] = usePoll('/api/remote', 3000);
+  const [drag, setDrag] = useState({});
+  const s = d?.state || {}, a = d?.applied || {};
+  const send = async body => {
+    const r = await post('/api/remote', body);
+    toast(r.ok ? '已送出：遙控器 → IoTtalk Join 39' : '遙控器送出失敗');
+  };
+  const pct = (k, f) => drag[k] ?? (s[f] != null ? Math.round(s[f] * 100) : 50);
+  const knob = (k, f, label) => (
+    <label className="row items-center gap-3">{label}
+      <input type="range" id={'rc_' + k} min="0" max="100" step="5" value={pct(k, f)}
+             onChange={e => setDrag({...drag, [k]: +e.target.value})}
+             onPointerUp={e => { send({[k]: +e.target.value}); setDrag({...drag, [k]: undefined}); }}
+             onKeyUp={e => send({[k]: +e.target.value})} />
+      <span className="num">{pct(k, f)}%</span></label>);
+  return (
+    <Card idx="74" title="虛擬遙控器" note="IoTtalk 官方 Remote_control 裝置 → Join 39">
+      <p className="muted small">Knob1 燈泡亮度、Knob2 電腦音量、Switch1 開關燈。三個 IDF 進同一個 Join，IoTtalk 的 join 函式把它們合成一個指令，再由 WeatherReceiver 套用。</p>
+      {knob('brightness', 'knob1', 'Knob1 亮度')}
+      {knob('volume', 'knob2', 'Knob2 音量')}
+      <label className="row items-center gap-3"><input type="checkbox" id="rc_on" checked={!!s.switch1}
+             onChange={e => send({light: e.target.checked ? 1 : 0})} /> Switch1 開燈</label>
+      <div id="rc_done" className="bubble">{a.t ? `IoTtalk 送達 ${time(a.t)}：${JSON.stringify(a.cmd)}` : '尚未收到 IoTtalk 回傳'}</div>
+    </Card>
+  );
+}
+
 export default function Iot({from}) {
   const [d, err, reload] = usePoll('/api/iottalk', 3000);
   const L = d?.live || {}, j2 = L['Join 2']?.out, j32 = L['Join 32']?.out;
@@ -108,6 +138,7 @@ export default function Iot({from}) {
           {(dm.log || []).length ? dm.log.map(([t, x], i) => <li key={i}><span className="tag">{t}</span>{x}</li>) : <li className="empty">尚未執行</li>}
         </ul>
       </Card>
+      <Remote />
       <Drift />
     </TabPanel>
   );

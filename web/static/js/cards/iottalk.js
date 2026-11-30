@@ -92,6 +92,29 @@ export function init() {
     toast(r.ok && (await r.json()).started ? 'Simulation 示範開始（約 40 秒）' : '示範已在進行中');
     poll();
   };
+  // virtual remote (Join 39): send on release, show what IoTtalk delivered
+  const send = async body => {
+    const r = await fetch('/api/remote', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    toast(r.ok ? '已送出：遙控器 → IoTtalk Join 39' : '遙控器送出失敗');
+  };
+  $('rc_b').onchange = e => send({brightness: +e.target.value});
+  $('rc_v').onchange = e => send({volume: +e.target.value});
+  $('rc_on').onchange = e => send({light: e.target.checked ? 1 : 0});
+  $('rc_b').oninput = e => { $('rc_bv').textContent = e.target.value + '%'; };
+  $('rc_v').oninput = e => { $('rc_vv').textContent = e.target.value + '%'; };
+  const remotePoll = async () => {
+    if (document.hidden) return;
+    try {
+      const d = await (await fetch('/api/remote')).json();
+      const s = d.state || {}, a = d.applied || {};
+      if (document.activeElement !== $('rc_b') && s.knob1 != null) { $('rc_b').value = Math.round(s.knob1 * 100); $('rc_bv').textContent = $('rc_b').value + '%'; }
+      if (document.activeElement !== $('rc_v') && s.knob2 != null) { $('rc_v').value = Math.round(s.knob2 * 100); $('rc_vv').textContent = $('rc_v').value + '%'; }
+      if (s.switch1 != null) $('rc_on').checked = !!s.switch1;
+      $('rc_done').textContent = a.t ? `IoTtalk 送達 ${new Date(a.t * 1000).toLocaleTimeString()}：${JSON.stringify(a.cmd)}` : '尚未收到 IoTtalk 回傳';
+    } catch (e) { /* dashboard restarting */ }
+  };
+  remotePoll();
+  setInterval(remotePoll, 3000);
   setInterval(poll, 3000);
   document.addEventListener('visibilitychange', poll);
   document.addEventListener('tab', poll);

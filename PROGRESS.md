@@ -36,7 +36,21 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-12-01 07:05 姿態：視線離開螢幕、低頭看手機；開源人物示範影片（最新）
+## 2026-12-01 07:45 IoTtalk 手冊功能：variant 模式 Join 38、官方 Remote_control 虛擬遙控器 Join 39（最新）
+
+- Join 38：M2 CO₂ 用 variant 模式接到 WeatherReceiver，IDF 函式 `airjump_314833008` 在 |變化| ≥ 15 ppm 時輸出 AirJump → Discord 提醒（3 小時最多一次）、Dashboard 存 `co2_jump`。門檻來自實際資料（相鄰兩筆變化 99.9% ≤ 6 ppm）。
+  - IoTtalk Monitor 實測：Input 470.81 → Type（variant）0.00 → Function None。PASS。
+  - 真的 ≥ 15 ppm 的提醒：NOT_RUN（M2 讀值一直停在 470.81）；接收端有離線測試。
+- 虛擬遙控器：IoTtalk 官方 `Remote_control` 裝置模型（Knob1 亮度、Knob2 音量、Switch1 開關燈），新 DA `remotecontrol314833008`（start_all 服務 `remote`）。三個 IDF 進同一個 Join 39，join 函式 `remote_314833008` 合成指令 → WeatherReceiver → `remote.py`：亮度走 Bot 燈光事件（Bot 仍是唯一寫 bulb_state 的程式）、音量用 Windows 混音器；只套用有變的值。
+  - Dashboard「IoTtalk」分頁「74 虛擬遙控器」（React 與 /classic 都有），`/api/remote`。
+  - 真實 E2E PASS（07:40）：亮度 60% → Join 39 → bulb_state 0.6 → 還原 1.0；音量維持 100（送的就是原本音量）。參數順序用這次的值驗證。
+- `tools/iottalk_admin.py`：用 classgui API 建 Join、函式、裝置方塊、綁定（GUI 要專案密碼，程式在本機讀 pass.txt，不經瀏覽器）。
+- 中間遇到的問題：新函式預設是草稿（要 `save_a_temp_function`）；綁定時用錯欄位，方塊其實沒綁上；當時 MQTT 送不到，改用 HTTP push。
+- 專案基準已更新：35 條 Join、20 個裝置模型。測試 31/31 PASS（新增 test_remote）。
+- Supervisor 重啟過一次（為了加入 `remote` 服務），現在是最小化的命令列視窗。
+- **Bulb 目前沒有綁定**（07:20 查到）：今天早上的「拉回專注」紅閃與遙控器亮度都只到 bulb_state／IoTtalk，沒有真的燈。請重新整理 Bulb 網頁並在 IoTtalk 綁定。
+
+## 2026-12-01 07:05 姿態：視線離開螢幕、低頭看手機；開源人物示範影片
 
 - 新偵測：頭轉向一側 8 秒（視線提醒）、比校準時低頭 8 秒（低頭提醒，疑似看手機）；用鼻子與兩耳估計頭部左右／上下角度。
 - 示範影片鏡頭：`/posture_start camera:demo` 或 Dashboard「示範影片」按鈕，用 CDC 公有領域影片（非使用者本人）代替 webcam，走同一條 IoTtalk 路徑；Discord 訊息前面標 `[示範影片]`；骨架標註影片存 `evidence\pose_tests\demo_annotated.mp4`。影片來源與授權 `downloads\people\LICENSES.md`，重建 `py tools\pose_demo_clip.py`。
