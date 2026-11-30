@@ -43,7 +43,7 @@
 串成一套智慧電腦管理與自動化系統，不另購硬體。所有控制命令與裝置事件都經過 IoTtalk Join 轉送；
 降雨提醒、室內外溫差、舒適度與自動化規則判斷直接在 IoTtalk 的 IDF／Join 函式中執行。
 系統包含計時與提醒、本機音樂、電腦監控與桌面控制、Webcam 姿態監測、生活資訊、行情、娛樂與學習扭蛋，
-以及由 IoTtalk 判斷規則的多步驟自動化引擎。專案共 19 個裝置物件、33 條 Join；30 個離線測試檔全部 PASS，
+以及由 IoTtalk 判斷規則的多步驟自動化引擎。專案共 20 個裝置物件、35 條 Join；31 個離線測試檔全部 PASS，
 真實端到端測試 40 項 PASS，另有 17 項進階功能經 IoTtalk 實際驗證。我們也整理了 Discord Bot 在
 2026-11-23 至 11-29 實際送出的紀錄：一週記錄到 26.0 小時電腦使用、152 分鐘分心網站／程式、
 49 次姿勢提醒與 29 次離席事件，說明系統在日常使用中產生的回饋。
@@ -174,12 +174,13 @@ InfoHub\_314833008 & InfoResult-I、InfoRequest-O、RainProb-I（int）、Outdoo
 AutoEngine\_314833008 & Context-I、FlowResult-I、RuleFired-O、FlowCommand-O \\
 PoseMonitor\_314833008 & Posture-I、PoseControl-O \\
 SimPanel\_314833008 & DiscordColor-I、RainProb-I（永不綁定，只給 Simulation） \\
+Remote\_control（平台官方） & Knob1、Knob2、Switch1（虛擬遙控器，只選這 3 個） \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \begin{table}[htbp]
-\caption{主要 Join（共 33 條）}
+\caption{主要 Join（共 35 條）}
 \label{tab:join}
 \small
 \begin{tabularx}{\linewidth}{@{}lX@{}}
@@ -195,9 +196,13 @@ Join & IDF $\rightarrow$ ODF 與函式 \\
 34 & Context-I $\rightarrow$ RuleFired-O；IDF 函式 \df{autorules\_314833008} 判斷所有自動化規則 \\
 35／36 & TimerCommand-I $\rightarrow$ FlowCommand-O；FlowResult-I $\rightarrow$ TimerNotify-O \\
 37 & M2 溫度＋濕度＋CO$_2$ $\rightarrow$ message-o；Join 函式 \df{comfort\_314833008}（THI＋CO$_2$ 扣分） \\
+38 & M2 CO$_2$（variant 模式）$\rightarrow$ message-o；IDF 函式 \df{airjump\_314833008}：與上一筆相差 $\geq$15 ppm 輸出 AirJump \\
+39 & Remote\_control Knob1＋Knob2＋Switch1 $\rightarrow$ message-o；Join 函式 \df{remote\_314833008} 合成遙控指令 \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+Join 38 與 39 用到 IoTtalk 手冊中前面尚未使用的兩項功能。Join 38 把 M2 CO$_2$ 設為 variant 模式，IoTtalk 送進函式的是與上一筆的差；實際資料中相鄰兩筆的變化 99.9\% 不超過 6 ppm，因此以 15 ppm 作為「空氣突然改變」的門檻。Join 39 使用平台官方的 Remote\_control 裝置模型，三個 IDF 進同一個 Join，由 join 函式合成一個指令；亮度仍經 Bot 寫入目標狀態再由 DiscordBridge 送出，避免兩條 Join 同時寫 Bulb。這兩條 Join 由 \df{tools/iottalk\_admin.py} 以 GUI 使用的同一組 classgui API 建立。
 
 % ---------------------------------------------------------------------------
 \FloatBarrier
@@ -285,7 +290,7 @@ Bot 實際送到頻道的每則訊息都記錄在本機 \df{discord\_log}，Dash
 \section{測試結果}
 
 \subsection{離線與端到端測試}
-30 個離線測試檔全部 PASS（計時、音樂、電腦、娛樂、行情、資訊、自動化、Dashboard 安全、IoTtalk 維運、姿態等；
+31 個離線測試檔全部 PASS（計時、音樂、電腦、娛樂、行情、資訊、自動化、Dashboard 安全、IoTtalk 維運、姿態等；
 \df{test\_commands} 以真實指令樹檢查 100 個指令的長度限制）。離線測試以程式模擬 IoTtalk 轉送，不等於真實端到端測試。
 
 2026-11-26 全功能端到端測試 40 項全部 PASS，每項都有 received=1（經過 IoTtalk）的證據：Bulb 2、M2 1、SmartTimer 3、
@@ -310,6 +315,9 @@ MusicPlayer 1、PC Monitor 7、Desktop 8、FunHub 7、MarketWatch 6、SceneContr
 12-01 & 示範影片鏡頭（Dashboard $\rightarrow$ IoTtalk $\rightarrow$ PoseMonitor）：校準、低頭、姿勢、離席、回座 6 則事件經 IoTtalk 到 Discord & PASS \\
 12-01 & 低頭事件進入 Context-I，Join 34 判定規則由不成立變成立，「拉回專注」10/10 步（含 Bulb 紅閃後還原） & PASS \\
 12-01 & 轉頭（視線離開螢幕）提醒：只有離線測試，開源影片沒有夠長的轉頭片段 & NOT\_RUN \\
+12-01 & Join 38 variant：Monitor 顯示 Input 470.81 $\rightarrow$ Type 0.00 $\rightarrow$ 函式不輸出 & PASS \\
+12-01 & Join 38 實際 $\geq$15 ppm 提醒（M2 讀值未變動） & NOT\_RUN \\
+12-01 & 虛擬遙控器 Knob1 60\% $\rightarrow$ Join 39 $\rightarrow$ WeatherReceiver $\rightarrow$ 目標亮度 0.6，再還原 & PASS \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -421,7 +429,7 @@ Demo 影片 14 分 56 秒、75 段中文旁白，旁白以 Qwen3-TTS~\cite{qwent
 
 \FloatBarrier
 \section{結論與未來展望}
-本專題在不另購硬體的條件下，以 IoTtalk 串起 19 個裝置物件、33 條 Join，把 Discord 與 Web Dashboard 兩種輸入和燈泡、電腦、
+本專題在不另購硬體的條件下，以 IoTtalk 串起 20 個裝置物件、35 條 Join，把 Discord 與 Web Dashboard 兩種輸入和燈泡、電腦、
 音樂、姿態、生活資訊等輸出整合成同一套系統。統一的命令／事件協定處理去重、過期與確認；規則判斷與環境運算直接在 IoTtalk
 函式中執行；每日自動重新綁定與設定比對讓系統在平台重置後仍能運作。一週的實際紀錄顯示，系統能持續統計電腦使用與分心、
 在坐姿不良或離螢幕太近時即時提醒，並把結果彙整成每日與每週總結。
