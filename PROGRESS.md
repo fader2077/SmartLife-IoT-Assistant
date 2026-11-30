@@ -42,9 +42,11 @@
 - 示範影片鏡頭：`/posture_start camera:demo` 或 Dashboard「示範影片」按鈕，用 CDC 公有領域影片（非使用者本人）代替 webcam，走同一條 IoTtalk 路徑；Discord 訊息前面標 `[示範影片]`；骨架標註影片存 `evidence\pose_tests\demo_annotated.mp4`。影片來源與授權 `downloads\people\LICENSES.md`，重建 `py tools\pose_demo_clip.py`。
 - 真實 E2E PASS（06:35）：校準 → 低頭提醒 → 姿勢提醒 → 離席 → 回座 → 播放完畢，6 則都經 IoTtalk 送到 Discord。
 - 視線提醒只有單元測試（開源影片裡沒有夠長的轉頭片段）。
+- AutoEngine 規則加姿態：Context-I 多了 `pose`（狀態）、`pose_score`、`distract_10m`（10 分鐘內低頭／轉頭提醒數，只算經 IoTtalk 收到的）；IoTtalk Join 34 判斷。新流程「拉回專注」（Discord、Windows 通知、Bulb 紅閃兩次後還原）；預設規則「讀書中常低頭或轉頭」（讀書中且 10 分鐘內 ≥ 2 次）；流程「等待事件」可選低頭／轉頭／離席／回座。
+- 真實 E2E PASS（06:50）：臨時規則 distract_10m ≥ 1 → 示範影片低頭 → IoTtalk 判定成立 → 拉回專注 10 步全部 ✓；測試規則已刪除。
 - 測試：test_pose、test_commands（仍 100 個指令）、test_assistant、test_dashboard、test_dashboard_security PASS。
 
-## 2026-11-30 00:45 期末報告 ACM 論文格式＋實際使用紀錄（最新）
+## 2026-11-30 00:45 期末報告 ACM 論文格式＋實際使用紀錄
 
 - `docs/paper/main.tex`（acmart acmsmall，ACM Trans. Internet of Things 版型、xeCJK 中文）→ `docs/paper/main.pdf`，10 頁、11 張圖。建置：`cd docs/paper; latexmk -xelatex main.tex`。
 - 新增 6.2 實際使用紀錄：`tools/report_stats.py` 從 pc_usage、pc_distract、PoseMonitor 事件與 discord_log 產生 `docs/paper/stats.json` 與 `figs/usage.png`、`figs/pose.png`。11/23–11/29：電腦 26.0 小時、分心 152 分、姿勢提醒 49、離席 29、回座 22、離螢幕太近 19、護眼 6；附 Bot 實際送出的姿態提醒、每日與週總結原文。

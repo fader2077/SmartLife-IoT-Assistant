@@ -64,6 +64,8 @@ CTX = {
     "comfort": ("舒適度", "0–100（Join 37）"),
     "co2_trend": ("CO₂ 趨勢", "ppm／10 分"), "co2_30m": ("CO₂ 30 分後", "ppm（預測）"),
     "co2_z": ("CO₂ 異常度", "z（6 小時）"),
+    "pose": ("姿態", "PRESENT / AWAY / POSTURE_WARNING"), "pose_score": ("姿勢分數", "0–100"),
+    "distract_10m": ("低頭／轉頭提醒", "次／10 分"),
 }
 OPS = (">", ">=", "<", "<=", "==", "!=")
 
@@ -192,6 +194,13 @@ FLOWS = {
         {"light": [0, 120, 255]}, {"wait": 2}, {"light": "restore"}, {"wait": 2},
         {"light": [0, 120, 255]}, {"wait": 2}, {"light": "restore"},
     ]),
+    "refocus": ("拉回專注", [
+        {"say": "📵 讀書中一直低頭或轉頭（{rule}），手機先放旁邊，回到螢幕"},
+        {"notify": "讀書中常低頭或轉頭，手機先放旁邊"},
+        {"light": "save"},
+        {"light": [255, 60, 60]}, {"wait": 2}, {"light": "restore"}, {"wait": 1},
+        {"light": [255, 60, 60]}, {"wait": 2}, {"light": "restore"},
+    ]),
     "cpu_hot": ("電腦過熱", [
         {"say": "🔥 你離開電腦，但 CPU 一直很忙，回來看看是哪個程式"},
         {"do": ("pc", "status")},
@@ -214,7 +223,9 @@ DO_MENU = {
     "news": ("查今日新聞", ("info", "news", "")),
     "pc_status": ("回報電腦狀態", ("pc", "status")),
 }
-EVENTS = {"study_done": "讀書時間結束", "break_done": "休息時間結束"}
+EVENTS = {"study_done": "讀書時間結束", "break_done": "休息時間結束",
+          "head_down": "低頭（姿態）", "look_away": "轉頭（姿態）",
+          "away": "離席（姿態）", "back": "回座（姿態）"}
 STEP_KINDS = ("say", "notify", "light", "ramp", "wait", "until", "event", "do")
 
 DEFAULT_RULES = [
@@ -224,6 +235,7 @@ DEFAULT_RULES = [
     ("平日 18:00 下班", [["weekday", "<=", 5], ["hhmm", ">=", 1800], ["hhmm", "<", 1810]], "leave", 43200, 0, 1),
     ("CO₂ 預測 30 分後超標", [["co2_30m", ">", 1000], ["co2_trend", ">", 20]], "air", 3600, 1, 2),
     ("室內不舒適", [["comfort", "<", 60]], "air", 3600, 0, 2),
+    ("讀書中常低頭或轉頭", [["mode", "==", "study"], ["distract_10m", ">=", 2]], "refocus", 1200, 1, 3),
 ]
 
 
@@ -505,6 +517,24 @@ def analytics(now):
             "co2_z": round(z, 1)}
 
 
+def pose_context(now):
+    """PoseMonitor events that came back through IoTtalk: latest state and
+    score (heartbeat within 90 s) and head-down / turned-away reminders in
+    the last 10 minutes."""
+    with st.database() as db:
+        hb = db.execute("SELECT body, created FROM timer_events WHERE source = 'pose' AND "
+                        "json_extract(body, '$.kind') = 'pose_score' AND received = 1 "
+                        "ORDER BY rowid DESC LIMIT 1").fetchone()
+        n = db.execute("SELECT COUNT(*) FROM timer_events WHERE source = 'pose' AND received = 1 "
+                       "AND json_extract(body, '$.kind') IN ('head_down', 'look_away') "
+                       "AND created > ?", (now - 600,)).fetchone()[0]
+    out = {"distract_10m": n}
+    if hb and now - hb["created"] < 90:
+        b = json.loads(hb["body"])
+        out["pose"], out["pose_score"] = b.get("state"), b.get("score")
+    return out
+
+
 def context(now=None, need=()):
     now = time.time() if now is None else now
     c = {}
@@ -537,6 +567,7 @@ def context(now=None, need=()):
             if s.get(k) is not None:
                 c[k] = s[k] if k == "app" else round(float(s[k]))
     c.update(analytics(now))
+    c.update(pose_context(now))
     try:
         d = json.loads((st.DATA / "outdoor_state.json").read_text("utf-8")).get("comfort", {})
         if now - d.get("timestamp", 0) < 300:
