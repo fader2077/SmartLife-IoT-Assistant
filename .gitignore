@@ -52,3 +52,5 @@ docs/paper/*.log
 docs/paper/*.out
 docs/paper/*.xdv
 docs/paper/*.synctex.gz
+remote_state.json
+remote_applied.json
