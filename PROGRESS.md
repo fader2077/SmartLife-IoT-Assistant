@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-11-30 00:45
+最後更新：2026-12-01 06:40
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -35,6 +35,14 @@
 - [x] 6. FunHub（12:26）：新 IoTtalk 裝置＋塔羅、星座官方連結、幸運色→Bulb、梗圖、學習扭蛋、貓咪。下一步：每日問答（Open Trivia DB）、Dashboard 卡片。
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
+
+## 2026-12-01 06:40 姿態：視線離開螢幕、低頭看手機；開源人物示範影片（最新）
+
+- 新偵測：頭轉向一側 8 秒（視線提醒）、比校準時低頭 8 秒（低頭提醒，疑似看手機）；用鼻子與兩耳估計頭部左右／上下角度。
+- 示範影片鏡頭：`/posture_start camera:demo` 或 Dashboard「示範影片」按鈕，用 CDC 公有領域影片（非使用者本人）代替 webcam，走同一條 IoTtalk 路徑；Discord 訊息前面標 `[示範影片]`；骨架標註影片存 `evidence\pose_tests\demo_annotated.mp4`。影片來源與授權 `downloads\people\LICENSES.md`，重建 `py tools\pose_demo_clip.py`。
+- 真實 E2E PASS（06:35）：校準 → 低頭提醒 → 姿勢提醒 → 離席 → 回座 → 播放完畢，6 則都經 IoTtalk 送到 Discord。
+- 視線提醒只有單元測試（開源影片裡沒有夠長的轉頭片段）。
+- 測試：test_pose、test_commands（仍 100 個指令）、test_assistant、test_dashboard、test_dashboard_security PASS。
 
 ## 2026-11-30 00:45 期末報告 ACM 論文格式＋實際使用紀錄（最新）
 

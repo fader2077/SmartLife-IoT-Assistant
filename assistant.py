@@ -22,7 +22,7 @@ MUSIC_ALIASES = {"月光": "Moonlight", "貝多芬": "Beethoven", "蕭邦": "Cho
 
 
 SIMPLE = {"light_on", "light_off", "weather", "sleep", "snapshot", "posture",
-          "pose_start", "pose_stop", "todo_list"}
+          "pose_start", "pose_stop", "pose_demo", "todo_list"}
 MUSIC = {"play", "pause", "resume", "stop", "next", "previous", "volume", "status"}
 
 
@@ -472,6 +472,10 @@ def register_assistant(bot, state, save_state, rgb):
                                             target="pc",
                                             value=intent.get("value"))
                     reply = "電腦指令已送出，等待 PCAgent 回應。"
+                elif intent["intent"] == "pose_demo":
+                    await asyncio.to_thread(st.submit, "start", cid,
+                                            target="pose", value="demo")
+                    reply = "姿態監測（示範影片）啟動命令已送出。"
                 elif intent["intent"] in ("pose_start", "pose_stop"):
                     await asyncio.to_thread(
                         st.submit, intent["intent"][5:], cid, target="pose")

@@ -96,6 +96,35 @@ feed(wide(), 70)
 assert not any("姿勢提醒" in x or "距離" in x or "護眼" in x for x in texts), texts
 pose.EYE_REST = 0
 
+# --- head direction: turned away / looking down (ears 7, 8)
+def face(yaw=0.0, pitch=0.1, ear_vis=0.9):
+    lms = body()
+    lms[7] = P(x=0.55, y=0.3 - 0.1 * pitch, visibility=ear_vis)
+    lms[8] = P(x=0.45, y=0.3 - 0.1 * pitch, visibility=ear_vis)
+    lms[0] = P(x=0.5 + 0.1 * yaw, y=0.3, visibility=0.9)
+    return lms
+
+
+m = pose.classify(face(yaw=0.6))[1]
+assert m["yaw"] == 0.6 and abs(m["pitch"] - 0.1) < 1e-6, m
+assert "yaw" not in pose.head_pose(face(ear_vis=0.1))          # no ears
+mon = pose.Monitor(sedentary_seconds=10_000)
+t, texts = 0.0, []
+feed(face(), 3)
+assert abs(mon.pitch_base - 0.1) < 1e-6
+feed(face(yaw=0.6), 5)
+assert not any("視線提醒" in x for x in texts), "needs LOOK_HOLD s"
+feed(face(yaw=0.6), 5)
+assert sum("視線提醒" in x for x in texts) == 1, texts
+feed(face(pitch=0.6), 10)
+assert sum("低頭提醒" in x for x in texts) == 1, texts
+feed(face(yaw=0.6), 20)
+assert sum("視線提醒" in x for x in texts) == 1, "cooldown"
+feed(None, 10)                                  # away: no look reminders
+texts.clear()
+feed(face(yaw=0.6), 1)
+assert not any("視線" in x for x in texts)
+
 # --- real MediaPipe on a person-free video file, via the command path
 import cv2
 import numpy as np

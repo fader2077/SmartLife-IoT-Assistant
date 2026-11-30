@@ -438,3 +438,9 @@
 - `docs/paper/` holds the report as an ACM acmsmall paper (acmart + xeCJK, built with `latexmk -xelatex`).
 - `tools/report_stats.py` builds per-day computer use (by category), distraction time, focus sessions, posture score and posture / presence events from the local SQLite and the bot's Discord log, plus two figures.
 - Paper Appendix A: screenshots of the bot's real Discord #iottalk messages for every day 11/24-11/30 (27 figures). The local `discord_log` only keeps the last 500 messages, so older message IDs were listed read-only through the Discord REST API with the bot token (GET channel messages, 2677 messages that week). Each range was opened in a new browser tab and its message elements were copied into a top-level overlay before taking an element screenshot, because viewport screenshots time out when the Chrome window is in the background. Memory and disk messages that list file names were left out.
+
+## 2026-12-01 — PoseMonitor: head direction and demo camera
+
+- `pose.py`: head yaw / pitch from the nose and both ears (`head_pose`). Turned away for 8 s, or looking down 0.35 below the calibrated pitch for 8 s (phone), sends a reminder (`look_away`, `head_down`). A glance back under 2 s does not restart the hold; reminders share the 60 s cooldown and snooze. Ideas from open-source posture / classroom-attention repos on GitHub.
+- Demo camera `/posture_start camera:demo` and Dashboard button "示範影片": plays `downloads/people/video/demo_clip.mp4` (CDC public-domain video, built by `tools/pose_demo_clip.py`) through the same IoTtalk path; messages are prefixed `[示範影片]`; the annotated run is recorded to `evidence/pose_tests/demo_annotated.mp4`. Overlay text now has a dark background; nose-ear lines are drawn.
+- Real E2E (06:35): Dashboard → IoTtalk → PoseMonitor → IoTtalk → Discord: calibration, head-down, posture warning, away, back, end.
