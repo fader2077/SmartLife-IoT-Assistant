@@ -36,14 +36,15 @@
 - [ ] 7. 選配：Webcam 姿態（已可用，只需維持）。
 - [x] 加做（14:04）：MarketWatch 幣安行情（組員先前作業的查詢、紀錄、警示，改由 IoTtalk 傳遞，前端是 Discord＋Dashboard）。
 
-## 2026-12-01 06:40 姿態：視線離開螢幕、低頭看手機；開源人物示範影片（最新）
+## 2026-12-01 07:05 姿態：視線離開螢幕、低頭看手機；開源人物示範影片（最新）
 
 - 新偵測：頭轉向一側 8 秒（視線提醒）、比校準時低頭 8 秒（低頭提醒，疑似看手機）；用鼻子與兩耳估計頭部左右／上下角度。
 - 示範影片鏡頭：`/posture_start camera:demo` 或 Dashboard「示範影片」按鈕，用 CDC 公有領域影片（非使用者本人）代替 webcam，走同一條 IoTtalk 路徑；Discord 訊息前面標 `[示範影片]`；骨架標註影片存 `evidence\pose_tests\demo_annotated.mp4`。影片來源與授權 `downloads\people\LICENSES.md`，重建 `py tools\pose_demo_clip.py`。
 - 真實 E2E PASS（06:35）：校準 → 低頭提醒 → 姿勢提醒 → 離席 → 回座 → 播放完畢，6 則都經 IoTtalk 送到 Discord。
 - 視線提醒只有單元測試（開源影片裡沒有夠長的轉頭片段）。
 - AutoEngine 規則加姿態：Context-I 多了 `pose`（狀態）、`pose_score`、`distract_10m`（10 分鐘內低頭／轉頭提醒數，只算經 IoTtalk 收到的）；IoTtalk Join 34 判斷。新流程「拉回專注」（Discord、Windows 通知、Bulb 紅閃兩次後還原）；預設規則「讀書中常低頭或轉頭」（讀書中且 10 分鐘內 ≥ 2 次）；流程「等待事件」可選低頭／轉頭／離席／回座。
-- 真實 E2E PASS（06:50）：臨時規則 distract_10m ≥ 1 → 示範影片低頭 → IoTtalk 判定成立 → 拉回專注 10 步全部 ✓；測試規則已刪除。
+- 真實 E2E PASS（06:54，乾淨重測）：臨時規則 distract_10m ≥ 1，示範前 IoTtalk 判定不成立；06:54:22 低頭事件經 IoTtalk 收到後，下一次 Join 34 判定成立 → 拉回專注 10/10 步。測試規則已刪除。（06:43 第一次測試是被前一輪的低頭事件觸發，不算數。）
+- 錄影：`docs\SmartLife_Pose_Demo.mp4`（43 秒；左邊骨架標註，右邊同一次執行的 Discord 訊息，依實際送出時間），`tools\pose_demo_video.py` 產生。論文 4.2 節加頭部方向公式與示範影片、圖 pose_demo、表 2 加 3 列；PDF 21 頁。
 - 測試：test_pose、test_commands（仍 100 個指令）、test_assistant、test_dashboard、test_dashboard_security PASS。
 
 ## 2026-11-30 00:45 期末報告 ACM 論文格式＋實際使用紀錄

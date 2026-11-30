@@ -215,10 +215,23 @@ PoseMonitor 以 MediaPipe 取得 33 個關鍵點，每秒 5 幀，畫面不儲�
 $t>0.18$ 或 $h<0.7h_0$ 持續 3 秒即發出姿勢提醒（冷卻 60 秒），肩寬超過 $1.35w_0$ 持續 5 秒提醒離螢幕太近，
 連續在座 20 分鐘提醒 20-20-20 護眼，無人 5 秒判定離席。姿勢分數為
 $100-\min(50, 50t/0.18)-\min(50, 50\max(0,1-h/h_0)/0.3)$，每 30 秒以靜默事件經 IoTtalk 送出，供每日總結與 Dashboard 使用。
+頭部方向參考 GitHub 上的開源姿勢與課堂專注專案，以鼻子與兩耳估計：左右 $\mathit{yaw}=(x_{nose}-\bar{x}_{ear})/d$、
+上下 $\mathit{pitch}=(y_{nose}-\bar{y}_{ear})/d$（$d$ 為兩耳距離）。$|\mathit{yaw}|>0.45$ 持續 8 秒提醒視線離開螢幕，
+$\mathit{pitch}$ 比校準值高 0.35 持續 8 秒提醒低頭（疑似看手機）；短於 2 秒的回看不重新計時。
 低信心或側面時輸出 UNKNOWN；結果僅為估計，不作醫療判斷。
 
+測試不使用真人鏡頭：鏡頭來源可選「示範影片」，播放 Wikimedia Commons 上 CDC 公有領域影片剪成的片段（坐姿、低頭、離開畫面），
+走與 webcam 相同的 IoTtalk 路徑，訊息前加上「[示範影片]」，並錄下骨架標註影片（圖~\ref{fig:posedemo}）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{pose_demo.png}
+\caption{示範影片鏡頭（CDC 公有領域影片，非使用者本人）：校準、低頭提醒、離席、回座；左上為狀態與 yaw／pitch／姿勢分數，下方為經 IoTtalk 送到 Discord 的事件}
+\label{fig:posedemo}
+\end{figure}
+
 \subsection{AutoEngine 與流程設計}
-情境快照（CO$_2$、溫濕度、降雨、時間、讀書模式、CPU、閒置、前景程式、舒適度、CO$_2$ 趨勢／30 分鐘預測／z-score 異常程度）
+情境快照（CO$_2$、溫濕度、降雨、時間、讀書模式、CPU、閒置、前景程式、舒適度、CO$_2$ 趨勢／30 分鐘預測／z-score 異常程度，以及姿態狀態、姿勢分數與 10 分鐘內低頭／轉頭提醒次數）
 每 15 秒送到 Context-I，由 Join 34 的 IDF 函式判斷所有規則，成立的規則經 RuleFired-O 回來。
 規則只在「由不成立變成立」時觸發，並有冷卻與暫停。流程每一步經 IoTtalk 送出並等待裝置回應（圖~\ref{fig:flow}）。
 使用者可以在 Dashboard 組最多 20 步的自訂流程，但裝置動作只能從固定的 11 項清單挑選；系統也會從近 28 天紀錄找出固定時段，
@@ -294,6 +307,9 @@ MusicPlayer 1、PC Monitor 7、Desktop 8、FunHub 7、MarketWatch 6、SceneContr
 11-27 & 每日重置後 Bulb 自動重新綁定（平台網頁需手動重新整理） & BLOCKED \\
 11-28 & 自訂流程 7/7 步（手動與 Join 34 觸發）、DF 狀態名稱、臺鐵與高鐵座位、演唱會 & PASS \\
 11-29 & 星鐵官方影片、鳴潮抽卡規劃、讀書得券後鳴潮式單抽（保底 80$\rightarrow$79）、同步 100 個指令 & PASS \\
+12-01 & 示範影片鏡頭（Dashboard $\rightarrow$ IoTtalk $\rightarrow$ PoseMonitor）：校準、低頭、姿勢、離席、回座 6 則事件經 IoTtalk 到 Discord & PASS \\
+12-01 & 低頭事件進入 Context-I，Join 34 判定規則由不成立變成立，「拉回專注」10/10 步（含 Bulb 紅閃後還原） & PASS \\
+12-01 & 轉頭（視線離開螢幕）提醒：只有離線測試，開源影片沒有夠長的轉頭片段 & NOT\_RUN \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -374,6 +390,7 @@ M2 站點 溫度 20.1–32.3°C、濕度 31–55\%、CO$_2$ 394–445 ppm（M2 �
 
 \subsection{Demo 錄影}
 Demo 影片 14 分 56 秒、75 段中文旁白，旁白以 Qwen3-TTS~\cite{qwentts} 在本機產生（內建聲音）；錄影只操作測試資料夾與測試視窗。
+另有姿態示範影片（\df{docs/SmartLife\_Pose\_Demo.mp4}，43 秒）：左側為示範影片鏡頭的骨架標註，右側依實際時間顯示同一次執行經 IoTtalk 送到 Discord 的訊息。
 
 % ---------------------------------------------------------------------------
 \FloatBarrier
