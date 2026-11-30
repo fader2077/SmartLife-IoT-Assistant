@@ -42,6 +42,7 @@
 - 新增 6.2 實際使用紀錄：`tools/report_stats.py` 從 pc_usage、pc_distract、PoseMonitor 事件與 discord_log 產生 `docs/paper/stats.json` 與 `figs/usage.png`、`figs/pose.png`。11/23–11/29：電腦 26.0 小時、分心 152 分、姿勢提醒 49、離席 29、回座 22、離螢幕太近 19、護眼 6；附 Bot 實際送出的姿態提醒、每日與週總結原文。
 - 專注時間多為 1 分鐘示範計時，報告中已註明。
 - 附錄 A：12 張 Discord #iottalk 實際訊息截圖（11/29；讀書模式、姿態提醒、電腦使用、體檢、每日／週總結、自動化流程、Simulation、高鐵、演唱會、扭蛋）。用 Browser MCP 開新分頁、只讀不打字，隱藏伺服器／頻道／成員列表後截圖，`tools/crop_discord.py` 裁切；避開 Spotify 歌名。PDF 14 頁。
+- 附錄 A 擴充到 11/24–11/30 每天（再加 15 張，共 27 張；PDF 19 頁）：用 Bot 的 Discord API 唯讀列出該週 2677 則訊息找位置，瀏覽器分頁只截圖不打字；記憶體／磁碟清單（含檔名）略去。
 
 ## 2026-11-29 20:20 卡片原創插圖、官方角色影片連結、娛樂分頁版面
 

@@ -437,4 +437,4 @@
 
 - `docs/paper/` holds the report as an ACM acmsmall paper (acmart + xeCJK, built with `latexmk -xelatex`).
 - `tools/report_stats.py` builds per-day computer use (by category), distraction time, focus sessions, posture score and posture / presence events from the local SQLite and the bot's Discord log, plus two figures.
-
+- Paper Appendix A: screenshots of the bot's real Discord #iottalk messages for every day 11/24-11/30 (27 figures). The local `discord_log` only keeps the last 500 messages, so older message IDs were listed read-only through the Discord REST API with the bot token (GET channel messages, 2677 messages that week). Each range was opened in a new browser tab and its message elements were copied into a top-level overlay before taking an element screenshot, because viewport screenshots time out when the Chrome window is in the background. Memory and disk messages that list file names were left out.
