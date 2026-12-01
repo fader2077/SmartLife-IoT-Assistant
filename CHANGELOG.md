@@ -453,3 +453,11 @@
 - Virtual remote: IoTtalk's official `Remote_control` model (Knob1 brightness, Knob2 volume, Switch1 light), new DA `remotecontrol314833008` (service `remote`, HTTP push). Join 39 multi-input with join function `remote_314833008` (fn 1025) -> WeatherReceiver -> `remote.py` (brightness as a Bot light event, volume via the Windows mixer, only changed values). Dashboard card 74 (React and /classic), `/api/remote`. Real E2E: brightness 0.6 and back to 1.0.
 - `tools/iottalk_admin.py`: classgui calls for joins, functions (draft -> version with `save_a_temp_function`), device objects, binding (d_id is the third candidate field). Baseline updated (35 joins).
 - Pose demo button added to the React Dashboard (it was only on /classic).
+
+## 2026-12-01 — Pose snapshots in SQLite, pose demo recording
+
+- `pose.snapshot()` also stores each photo in the new SQLite table `pose_photos` (id, created, source webcam/phone/demo/file, status, metrics, raw JPEG, skeleton JPEG). The Discord reply gets the photo number and still carries both images. Photos are only taken on an explicit command (`/posture_snapshot`, Dashboard "拍照").
+- Dashboard: "拍照" button on the pose card (23), latest skeleton photo served from SQLite by `GET /api/pose/photo/<id>/<raw|pose>`, `pose_photo` in `/api/state`.
+- Real E2E (23:51): Dashboard → IoTtalk → PoseMonitor (demo clip) → snapshot #1 POSTURE_WARNING → IoTtalk → Discord with both images; row in `pose_photos`; endpoint returns the JPEG.
+- `tools/record_demo.py`: pose section (demo clip, snapshot, reminders, away/back) inside the full demo; `record_demo.py pose` records only that part to `docs/SmartLife_Pose_Record.mp4`.
+- `record_demo.py pose webcam`: the real person (browser shown, captions are the cues; each step waits for its event to come back through IoTtalk). Recorded 00:00-00:02 (12-02): calibration, posture warning, head-down, snapshot #2 (webcam, Discord + SQLite), look-away, away, back, stop; all events arrived. Output `docs/SmartLife_Pose_Live.mp4` (2:08, not committed: shows the user). Song titles are now blurred during recordings (Desktop Controller line, overview Spotify tile, log lines); the Spotify area of this video was blurred afterwards with ffmpeg.

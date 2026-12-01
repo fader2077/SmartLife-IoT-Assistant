@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-最後更新：2026-12-01 06:40
+最後更新：2026-12-01 23:55
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
@@ -49,6 +49,7 @@
 - 專案基準已更新：35 條 Join、20 個裝置模型。測試 31/31 PASS（新增 test_remote）。
 - Supervisor 重啟過一次（為了加入 `remote` 服務），現在是最小化的命令列視窗。
 - Bulb 重新綁定（08:13）：重新整理 Bulb 網頁 → `7e4a.Bulb`，用 `iottalk_rebind.bind_bulb('7e4a.Bulb')` 只綁這個名字（候選裡還有別人的 4fe8、1c50）。實測遙控器亮度 40%：Join 2 送 Bulb 102,102,102，Bulb 網頁變暗；還原 100% 後 255,255,255。（亮度是顏色乘亮度走 Join 2；Join 3 固定 100 是 11/23 的設計。）
+- 姿態拍照存 SQLite（23:51）：`pose_photos` 資料表存原圖＋骨架圖 JPEG；Discord 照常附兩張圖，訊息帶照片編號。Dashboard 姿態卡片新增「拍照」按鈕與最新照片。實測：示範影片 → 拍照 #1 POSTURE_WARNING → IoTtalk → Discord（2 張附件）＋ SQLite 一列。錄影：`.venv-docs\Scripts\python.exe tools\record_demo.py pose`（只錄姿態段）。
 
 ## 2026-12-01 07:05 姿態：視線離開螢幕、低頭看手機；開源人物示範影片
 

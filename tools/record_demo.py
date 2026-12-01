@@ -49,8 +49,14 @@ W, H = 1440, 900
 DASH = "http://127.0.0.1:5000/"
 SHOTS = ROOT / "evidence" / "desktop_shots"
 # folder listings / startup programs are personal: blur them (pc_test sandbox stays visible)
-PRIVACY_JS = """() => setInterval(() => document.querySelectorAll('#events li, #dlog li, #mtext, #funtext')
-  .forEach(li => { li.style.filter = /^(?![\\s\\S]*pc_test)[\\s\\S]*(📂|📁|🚀 開機)/u.test(li.textContent) ? 'blur(6px)' : ''; }), 300)"""
+# song titles too: Discord log lines, the Desktop Controller line, the overview Spotify tile
+PRIVACY_JS = """() => setInterval(() => {
+  document.querySelectorAll('#events li, #dlog li, #mtext, #funtext')
+    .forEach(li => { li.style.filter = /^(?![\\s\\S]*pc_test)[\\s\\S]*(📂|📁|🚀 開機|🎵|Spotify：)/u.test(li.textContent) ? 'blur(6px)' : ''; });
+  document.querySelectorAll('#media').forEach(e => { e.style.filter = 'blur(8px)'; });
+  document.querySelectorAll('div, span').forEach(e => { if (!e.childElementCount && e.textContent.trim() === 'Spotify')
+    e.parentElement.style.filter = 'blur(8px)'; });
+}, 300)"""
 
 
 def shot(page, title, name):
@@ -244,6 +250,89 @@ def sandbox():
     return d
 
 
+def pose(page):
+    """PoseMonitor with the open-licence demo clip (43 s, not the user) and a
+    snapshot: Discord attachment + SQLite pose_photos, shown on the card."""
+    tab(page, "pc")
+    sec = page.locator("section.mod", has=page.locator("h2", has_text="姿態監測")).first
+    sec.scroll_into_view_if_needed()
+    cap(page, "姿態辨識：開源授權人物的示範影片（不是本人），MediaPipe 在本機推論")
+    t = time.time()
+    press(page, "示範影片", 5)
+    cap(page, "命令經 IoTtalk 送到 PoseMonitor；先校準，再判斷低頭、轉頭、離席、姿勢與分數")
+    show(page, "#pose", 4)
+    # the clip has a person for ~33 s, then 10 s of black: photograph early
+    cap(page, "拍照：原圖加骨架圖，經 IoTtalk 傳到 Discord，同時存進後端 SQLite")
+    press(page, "拍照", 8)
+    show(page, "#pose_photo", 4)
+    cap(page, "照片編號就是 SQLite pose_photos 的列；Dashboard 直接從資料庫讀出來")
+    show(page, "#pose_photo", 3)
+    cap(page, "低頭超過 8 秒、肩膀傾斜：PoseMonitor IDF → IoTtalk → Discord 提醒")
+    show(page, "#pose", 5)
+    cap(page, "人離開畫面再回來：離席與回座事件，影片播完自動停止並釋放攝影機")
+    page.wait_for_timeout(int(max(0, 52 - (time.time() - t)) * 1000))   # clip end + delivery
+    show(page, "#pose", 4)
+    print("pose section", round(time.time() - t), "s", flush=True)
+    shot(page, "姿態監測", "06c_pose")
+    cap(page, "")
+
+
+def wait_pose(page, word, since, timeout):
+    """Wait until a pose event containing `word` (created after `since`)
+    reached the Dashboard; returns True if it came in time."""
+    end = time.time() + timeout
+    while time.time() < end:
+        evs = page.evaluate("() => fetch('/api/state').then(r => r.json()).then(s => s.events)")
+        if any(e["source"] == "pose" and e["time"] > since and word in e["text"] for e in evs):
+            page.wait_for_timeout(1500)
+            return True
+        page.wait_for_timeout(1000)
+    print("pose: no", word, "within", timeout, "s", flush=True)
+    return False
+
+
+def pose_live(page):
+    """The real person in front of the webcam. Each caption is the cue for
+    the person (the browser runs headed in this mode); the next step starts
+    when the matching event came back through IoTtalk."""
+    tab(page, "pc")
+    sec = page.locator("section.mod", has=page.locator("h2", has_text="姿態監測")).first
+    sec.scroll_into_view_if_needed()
+    cap(page, "姿態辨識（本人實拍）：Webcam 影像只在本機用 MediaPipe 推論")
+    t = time.time()
+    cap(page, "請坐正、看螢幕：前幾秒用來校準正常坐姿")
+    press(page, "啟動", 2)
+    wait_pose(page, "校準完成", t, 40)
+    show(page, "#pose", 2)
+    cap(page, "請低頭看手機，維持 10 秒")
+    wait_pose(page, "低頭提醒", t, 40)
+    show(page, "#pose", 2)
+    cap(page, "抬頭看螢幕，比個手勢：現在拍照，經 IoTtalk 傳 Discord 並存進 SQLite")
+    page.wait_for_timeout(2500)
+    press(page, "拍照", 1)
+    wait_pose(page, "姿態快照", t, 30)
+    show(page, "#pose_photo", 4)
+    cap(page, "請把頭轉向旁邊，維持 10 秒")
+    wait_pose(page, "視線提醒", t, 40)
+    show(page, "#pose", 2)
+    cap(page, "請歪一邊肩膀、或頭往前傾，維持 5 秒")
+    wait_pose(page, "姿勢提醒", t, 40)
+    show(page, "#pose", 2)
+    cap(page, "請離開座位，走出鏡頭")
+    wait_pose(page, "離席", t, 60)
+    show(page, "#pose", 2)
+    cap(page, "請回到座位")
+    wait_pose(page, "回座", t, 60)
+    show(page, "#pose", 3)
+    cap(page, "停止監測，攝影機立即釋放")
+    press(page, "停止並釋放攝影機", 2)
+    wait_pose(page, "已停止", t, 20)
+    show(page, "#pose", 3)
+    shot(page, "姿態監測", "06c_pose_live")
+    cap(page, "")
+    print("pose live section", round(time.time() - t), "s", flush=True)
+
+
 def dashboard(page, windows):
     page.goto(DASH + "#/overview")
     page.evaluate(PRIVACY_JS)
@@ -334,6 +423,8 @@ def dashboard(page, windows):
     press(page, "近 7 天分類圖", 6)
     show(page, "#lifeimg", 3)
     shot(page, "生活紀錄", "06b_life")
+    pose(page)
+    tab(page, "pc")
 
     cap(page, "桌面控制：讀取 Windows 媒體工作階段（Spotify）與系統音量，不改動")
     press(page, "正在播放", 5)
@@ -598,6 +689,10 @@ def bind_bulb(name):
 
 
 def main():
+    only_pose = sys.argv[1:2] == ["pose"]
+    live = "webcam" in sys.argv[2:]       # the real person; browser shown so captions are cues
+    out = (ROOT / "docs" / ("SmartLife_Pose_Live.mp4" if live else "SmartLife_Pose_Record.mp4")
+           if only_pose else OUT)
     tmp = Path(tempfile.mkdtemp())
     ff = shutil.which("ffmpeg") or "ffmpeg"
     lines = tmp / "lines.json"
@@ -605,11 +700,12 @@ def main():
     subprocess.run([str(QWEN), str(ROOT / "tools" / "narrate.py"), str(lines), str(VOICE)],
                    cwd=ROOT, check=True)
     sandbox()
-    windows = subprocess.Popen([sys.executable, "-c", TEST_WINDOWS], cwd=ROOT)   # one process: kill() closes it
+    windows = subprocess.Popen([sys.executable, "-c", "pass" if only_pose else TEST_WINDOWS],
+                               cwd=ROOT)   # one process: kill() closes it
     previous = None
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(channel="msedge")
+            b = p.chromium.launch(channel="msedge", headless=not live)
             rec = lambda w, h, sub: b.new_context(viewport={"width": w, "height": h}, locale="zh-TW",
                                                   record_video_dir=str(tmp / sub),
                                                   record_video_size={"width": w, "height": h})
@@ -633,18 +729,30 @@ def main():
             side.add_style_tag(content=SIDE_CSS)
             side.evaluate(PRIVACY_JS)
             page = ctx.new_page()
+            if live:
+                page.bring_to_front()
             card(page, "SmartLife Desktop", ["基於 IoTtalk 的 Windows 智慧電腦管理與自動化系統",
                                              "Discord／Dashboard → IoTtalk → 電腦、Bulb、計時器、音樂、FunHub、行情、情境"], 2,
                  say="SmartLife Desktop，基於 IoTtalk 的 Windows 智慧電腦管理與自動化系統。")
-            iottalk(page)
-            dashboard(page, windows)
-            card(page, "Demo 結束", ["所有操作都經過 IoTtalk IDF → Join → ODF",
+            if only_pose:
+                page.goto(DASH + "#/overview")
+                page.evaluate(PRIVACY_JS)
+                page.wait_for_timeout(3000)
+                pose_live(page) if live else pose(page)
+                card(page, "姿態辨識 Demo 結束", ["影像只在本機推論；只有按「拍照」才傳 Discord、存 SQLite",
+                                              "本人實拍（Webcam）" if live else
+                                              "示範人物：Wikimedia Commons 公有領域影片（CDC）"], 3,
+                     say="姿態辨識示範結束。影像只在本機推論，只有按拍照才會上傳。")
+            else:
+                iottalk(page)
+                dashboard(page, windows)
+                card(page, "Demo 結束", ["所有操作都經過 IoTtalk IDF → Join → ODF",
                                      "刪除只在 pc_test 測試資料夾；視窗只動測試視窗",
                                      "需要本人示範：Discord 指令畫面、鎖定電腦、關螢幕、關閉程式、",
                                      "Spotify 換歌與音量、睡前模式（會關螢幕）、Webcam 姿態、真的清理 C 槽",
                                      "實體燈泡需要硬體（IoTtalk Bulb 是網頁燈泡）",
                                      "規則由 IoTtalk Join 34 判斷；舒適度由 Join 37 計算"], 3,
-                 say="Demo 結束。所有操作都經過 IoTtalk。刪除只在測試資料夾，視窗只動測試視窗。")
+                   say="Demo 結束。所有操作都經過 IoTtalk。刪除只在測試資料夾，視窗只動測試視窗。")
             voice(page, None)
             videos = [x.video.path() for x in (page, bulb, side, pet)]
             for c in (ctx, bulb_ctx, side_ctx, pet_ctx):
@@ -655,7 +763,7 @@ def main():
         if previous:
             bind_bulb(previous)                       # back to the user's own Bulb page
     main_v, bulb_v, side_v, pet_v = videos
-    OUT.parent.mkdir(exist_ok=True)
+    out.parent.mkdir(exist_ok=True)
     font = "C\\:/Windows/Fonts/msjhbd.ttc"
     label = lambda t: (f"drawtext=fontfile='{font}':text='{t}':fontcolor=white:fontsize=18:"
                        f"x=(w-text_w)/2:y=8")
@@ -672,9 +780,9 @@ def main():
                     "-filter_complex", graph + ";[4:a]loudnorm=I=-16:TP=-1.5[a]", "-map", "[v]", "-map", "[a]",
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23",
                     "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart",
-                    "-t", str(length), str(OUT)], check=True)
+                    "-t", str(length), str(out)], check=True)
     print("narration clips:", len(SPOKEN))
-    print("saved", OUT)
+    print("saved", out)
 
 
 def probe(path):
