@@ -54,3 +54,5 @@ docs/paper/*.xdv
 docs/paper/*.synctex.gz
 remote_state.json
 remote_applied.json
+docs/SmartLife_Pose_Live.mp4
+docs/SmartLife_Full_Demo.mp4

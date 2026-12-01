@@ -45,6 +45,10 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 from narrate import key
 OUT = ROOT / "docs" / "SmartLife_Desktop_Demo.mp4"
+# real-person pose recording (record_demo.py pose webcam); when it exists the
+# full demo skips the demo-clip pose part and FULL = OUT + this video
+POSE_LIVE = ROOT / "docs" / "SmartLife_Pose_Live.mp4"
+FULL = ROOT / "docs" / "SmartLife_Full_Demo.mp4"
 W, H = 1440, 900
 DASH = "http://127.0.0.1:5000/"
 SHOTS = ROOT / "evidence" / "desktop_shots"
@@ -336,6 +340,9 @@ def pose_live(page):
 def dashboard(page, windows):
     page.goto(DASH + "#/overview")
     page.evaluate(PRIVACY_JS)
+    # the pose card shows the latest snapshot (the user's face): blurred here,
+    # the real-person part is only in FULL (not committed)
+    page.add_style_tag(content="#pose_photo { filter: blur(14px); }")
     page.wait_for_timeout(3500)
     cap(page, "Dashboard 用 React 加 Tailwind CSS 重寫：卡片依序亮起，背景光點是資料封包", 5)
     cap(page, "右上：真實 IoTtalk Bulb 網頁與桌面寵物；右下：bot 實際貼到 Discord 的訊息", 5)
@@ -423,8 +430,9 @@ def dashboard(page, windows):
     press(page, "近 7 天分類圖", 6)
     show(page, "#lifeimg", 3)
     shot(page, "生活紀錄", "06b_life")
-    pose(page)
-    tab(page, "pc")
+    if not POSE_LIVE.exists():
+        pose(page)
+        tab(page, "pc")
 
     cap(page, "桌面控制：讀取 Windows 媒體工作階段（Spotify）與系統音量，不改動")
     press(page, "正在播放", 5)
@@ -749,7 +757,8 @@ def main():
                 card(page, "Demo 結束", ["所有操作都經過 IoTtalk IDF → Join → ODF",
                                      "刪除只在 pc_test 測試資料夾；視窗只動測試視窗",
                                      "需要本人示範：Discord 指令畫面、鎖定電腦、關螢幕、關閉程式、",
-                                     "Spotify 換歌與音量、睡前模式（會關螢幕）、Webcam 姿態、真的清理 C 槽",
+                                     "Spotify 換歌與音量、睡前模式（會關螢幕）、真的清理 C 槽",
+                                     "姿態辨識：接在後面的本人實拍片段",
                                      "實體燈泡需要硬體（IoTtalk Bulb 是網頁燈泡）",
                                      "規則由 IoTtalk Join 34 判斷；舒適度由 Join 37 計算"], 3,
                    say="Demo 結束。所有操作都經過 IoTtalk。刪除只在測試資料夾，視窗只動測試視窗。")
@@ -783,6 +792,13 @@ def main():
                     "-t", str(length), str(out)], check=True)
     print("narration clips:", len(SPOKEN))
     print("saved", out)
+    if not only_pose and POSE_LIVE.exists():
+        subprocess.run([ff, "-y", "-loglevel", "error", "-i", str(out), "-i", str(POSE_LIVE),
+                        "-filter_complex", "[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[v][a]",
+                        "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                        "-crf", "23", "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+                        "-movflags", "+faststart", str(FULL)], check=True)
+        print("saved", FULL)
 
 
 def probe(path):
