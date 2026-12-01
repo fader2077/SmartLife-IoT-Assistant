@@ -155,10 +155,15 @@ assert "已停止" in command("stop")
 assert not pose.worker["thread"].is_alive(), "camera thread must exit"
 
 pose.SNAP_DIR = Path(tempfile.mkdtemp())       # one-shot snapshot from video
-assert "姿態快照：AWAY" in command("snapshot")
+assert "姿態快照 #1：AWAY" in command("snapshot")
 snaps = sorted(p.name for p in pose.SNAP_DIR.iterdir())
 assert len(snaps) == 2 and snaps[0].endswith("_pose.jpg") and \
     snaps[1].endswith("_raw.jpg"), snaps
+with st.database() as db:                       # same photo kept in SQLite
+    row = db.execute("SELECT * FROM pose_photos").fetchall()
+assert len(row) == 1 and row[0]["status"] == "AWAY" and row[0]["source"] == "file", dict(row[0])
+assert row[0]["raw"][:2] == b"\xff\xd8" and row[0]["pose"][:2] == b"\xff\xd8"   # JPEG
+assert row[0]["raw"] == (pose.SNAP_DIR / snaps[1]).read_bytes()
 
 os.environ["POSE_CAMERA"] = "9"                 # no such camera
 assert "無法開啟攝影機" in command("start")

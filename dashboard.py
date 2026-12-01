@@ -134,6 +134,18 @@ def fun_image(name):
     return send_from_directory(st.BASE / "fun_out", name)
 
 
+@app.get("/api/pose/photo/<int:pid>/<kind>")
+def pose_photo(pid, kind):
+    # JPEG stored by pose.snapshot() in SQLite (raw frame or skeleton)
+    if kind not in ("raw", "pose"):
+        abort(404)
+    with st.database() as db:
+        r = db.execute(f"SELECT {kind} FROM pose_photos WHERE id = ?", (pid,)).fetchone()
+    if not r or not r[0]:
+        abort(404)
+    return app.response_class(r[0], mimetype="image/jpeg")
+
+
 @app.get("/fun_card")
 def fun_card():
     # picture of one card in the gacha pool (drawn locally, cached); only pool names
@@ -216,6 +228,8 @@ def state():
             "SELECT created, json_extract(body, '$.score') s FROM timer_events "
             "WHERE source = 'pose' AND json_extract(body, '$.kind') = "
             "'pose_score' AND created > ? ORDER BY rowid", (now - 600,))]
+        photo = db.execute("SELECT id, created, source, status FROM pose_photos "
+                           "ORDER BY id DESC LIMIT 1").fetchone()
         # silent PCAgent heartbeat, only once IoTtalk delivered it (received)
         pc = db.execute(
             "SELECT body, created FROM timer_events WHERE source = 'pc' AND "
@@ -293,6 +307,7 @@ def state():
         "pose_score": pose_trend[-1][1] if pose_trend and
                       now - pose_trend[-1][0] < 90 else None,
         "pose_trend": pose_trend,
+        "pose_photo": dict(photo) if photo else None,
         "pc": json.loads(pc["body"])["stats"] if pc and
               now - pc["created"] < 150 else None,
         "pc_idle_apps": json.loads(pc["body"]).get("idle_apps", []) if pc and

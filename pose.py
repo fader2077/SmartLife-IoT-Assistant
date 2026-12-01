@@ -2,7 +2,8 @@
 
   Discord /posture_* -> smart_timer.submit(target="pose") -> TimerBridge IDF
       -> IoTtalk Join -> PoseMonitor ODF PoseControl-O -> receive_command()
-  Camera thread (local inference, frames never stored or uploaded)
+  Camera thread (local inference; a frame is stored only on an explicit
+      snapshot command: Discord attachment + SQLite pose_photos)
       -> state change -> emit(source="pose")
   PoseMonitor IDF Posture-I -> IoTtalk Join -> TimerBridge ODF TimerNotify-O
       -> Bot notify_loop -> Discord
@@ -240,7 +241,7 @@ class Monitor:
 # =================================
 
 worker = {"thread": None, "stop": None, "monitor": Monitor(), "rid": None,
-          "last": None}   # last = (frame, landmarks), memory only
+          "last": None, "source": "webcam"}   # last = (frame, landmarks), memory only
 
 
 def annotate(frame, lms, label):
@@ -286,6 +287,11 @@ def snapshot():
                                      data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)))
         last = (frame, res.pose_landmarks[0] if res.pose_landmarks else None)
 
+        source = os.getenv("POSE_CAMERA", "0")
+        source = "webcam" if source.isdigit() else "file"
+    else:
+        source = worker["source"]
+
     frame, lms = last
     status, metrics = classify(lms, worker["monitor"].baseline)
     SNAP_DIR.mkdir(parents=True, exist_ok=True)
@@ -293,8 +299,20 @@ def snapshot():
     raw, skel = SNAP_DIR / f"{stamp}_raw.jpg", SNAP_DIR / f"{stamp}_pose.jpg"
     cv2.imwrite(str(raw), frame)
     cv2.imwrite(str(skel), annotate(frame, lms, status))
-    return (f"📸 姿態快照：{status} {metrics}（原圖＋骨架圖，存於本機 "
-            f"evidence\\snapshots）", [str(raw), str(skel)])
+    pid = save_photo(source, status, metrics, raw.read_bytes(), skel.read_bytes())
+    tag = "[示範影片] " if source == "demo" else ""
+    return (f"📸 {tag}姿態快照 #{pid}：{status} {metrics}（原圖＋骨架圖，"
+            f"存於後端 SQLite pose_photos 與本機 evidence\\snapshots）", [str(raw), str(skel)])
+
+
+def save_photo(source, status, metrics, raw, pose):
+    """One row in pose_photos (JPEG bytes). Returns the new id."""
+    with st.database() as db:
+        return db.execute(
+            "INSERT INTO pose_photos (created, source, status, metrics, raw, pose) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (time.time(), source, status, json.dumps(metrics, ensure_ascii=False),
+             raw, pose)).lastrowid
 
 
 def camera_source(choice=None):
@@ -429,6 +447,7 @@ def execute(action, value, rid):
         w["monitor"] = Monitor(old.sedentary_seconds)
         w["monitor"].snooze_until = old.snooze_until   # snooze survives restart
         w["stop"], w["rid"] = threading.Event(), rid
+        w["source"] = value or "webcam"
         w["thread"] = threading.Thread(
             target=run, args=(cap, w["stop"], w["monitor"], rid,
                               DEMO_OUT if value == "demo" else None), daemon=True)

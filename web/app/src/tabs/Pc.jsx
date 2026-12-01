@@ -104,7 +104,7 @@ export default function Pc({s, from}) {
           <button onClick={() => act(pc('cd', path(cd, '~')))}>切換</button>
           <button onClick={() => act(pc('ls', path(cd, '.')))}>列出</button></Row>
       </Card>
-      <Card idx="23" title="姿態監測" note="選配，本機推論，不上傳影像">
+      <Card idx="23" title="姿態監測" note="選配，本機推論；只有按「拍照」才傳 Discord、存 SQLite">
         <div className="row !mt-0 items-center gap-3">
           <Num id="pose_score" className="tag !text-[1.33rem]" value={s.pose_score == null ? '分數 --' : `分數 ${s.pose_score}`} />
           <svg id="pose_trend" viewBox="0 0 200 40" preserveAspectRatio="none" className="h-[2.67rem] flex-1" aria-label="姿勢分數 10 分鐘趨勢">
@@ -112,11 +112,17 @@ export default function Pc({s, from}) {
             <polyline fill="none" stroke="var(--signal)" strokeWidth="2"
                       points={(s.pose_trend || []).map(([t, v]) => `${(200 - (s.now - t) / 3).toFixed(1)},${(40 - v * 0.4).toFixed(1)}`).join(' ')} /></svg>
         </div>
+        {s.pose_photo && <figure className="!m-0 !mt-2">
+          <img id="pose_photo" src={`/api/pose/photo/${s.pose_photo.id}/pose`} alt="最新姿態快照（骨架圖）"
+               className="w-full max-w-[22rem] rounded border border-[var(--hair)]" />
+          <figcaption className="text-xs opacity-70">#{s.pose_photo.id} {s.pose_photo.status}（{s.pose_photo.source === 'demo' ? '示範影片' : s.pose_photo.source}，{ago(Math.round(s.now - s.pose_photo.created))}，SQLite）</figcaption>
+        </figure>}
         <div id="pose" className="bubble">{poseEv ? `${poseEv.text}（${ago(Math.round(s.now - poseEv.time))}）` : '未啟動（選配功能）'}</div>
         <Row>
           <Btn intent={{intent: 'pose_start'}}>啟動</Btn>
           <Btn intent={{intent: 'pose_demo'}} title="開源授權人物影片，非使用者本人">示範影片</Btn>
           <Btn intent={{intent: 'pose_stop'}}>停止並釋放攝影機</Btn>
+          <Btn intent={{intent: 'snapshot'}} title="原圖＋骨架圖，傳到 Discord 並存進 SQLite">拍照</Btn>
           <Btn intent={{intent: 'posture'}}>查詢</Btn>
           <Btn intent={{intent: 'pose_snooze', minutes: 30}}>提醒暫停 30 分</Btn>
         </Row>

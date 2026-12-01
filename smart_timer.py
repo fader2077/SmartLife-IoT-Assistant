@@ -117,6 +117,17 @@ def init_db():
             created_at REAL,
             completed_at REAL
         );
+
+        -- PoseMonitor photos (only on an explicit snapshot command)
+        CREATE TABLE IF NOT EXISTS pose_photos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            created REAL,
+            source TEXT,
+            status TEXT,
+            metrics TEXT,
+            raw BLOB,
+            pose BLOB
+        );
         """)
         # Migration: events from more than one device (timer, music)
         cols = [r[1] for r in db.execute("PRAGMA table_info(timer_events)")]
