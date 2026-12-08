@@ -6,7 +6,11 @@ Used once for the 2026-12-01 additions (each step skips what exists):
            -> WeatherReceiver message-o-314833008-v2
   Join 39  Remote_control Knob1 + Knob2 + Switch1 -> join function
            remote_314833008 -> WeatherReceiver message-o-314833008-v2
-Run: py tools\\iottalk_admin.py [status|functions|remote|join38|join39]
+And for the 2026-12-08 cross-group device SmartLifeLink_314833008 (`link`):
+  DFs + DM (DF Management calls), project block bound to smartlifelink314833008,
+  self-test Join 40 FocusMode-I -> PeerValue-O and Join 41 LifeEvent-I ->
+  PeerMessage-O (peerlink marks our own events as loopback, no Discord).
+Run: py tools\\iottalk_admin.py [status|functions|remote|join38|join39|link]
 After a change: py iottalk_snapshot.py --save (new project baseline).
 """
 import json
@@ -88,10 +92,10 @@ def connect(c, name, idx, idfo, odfo):
     return int(r["na_id"])
 
 
-def configure(c, name, na, idfos, types, idf_fns, join_fn, order):
+def configure(c, name, na, idfos, types, idf_fns, join_fn, order, odfo=MSG_DFO):
     info = {"join_name": name, "na_id": str(na), "all_idfo_id": [str(i) for i in idfos],
             "all_idf_info": types, "all_idf_fn_id": [str(f) for f in idf_fns],
-            "odfo_id": str(MSG_DFO), "odf_info": [str(X1)],
+            "odfo_id": str(odfo), "odf_info": [str(X1)],
             "join_fn_id": None if join_fn is None else str(join_fn), "join_index": order}
     r = c.post("/save_connection_configuration",
                {"function_setting": json.dumps({"setting_list": info, "p_id": P})})
@@ -103,6 +107,76 @@ def stage(c, na):
                   {"id_list": {"na_id": na, "odfo_id": str(MSG_DFO)}, "p_id": P})
     return {k: s[k] for k in ("all_idf_name", "all_idf_info", "all_idf_fn_id", "odf_info",
                               "join_fn_id", "join_index")}
+
+
+LINK_DM, LINK_NAME = "SmartLifeLink_314833008", "smartlifelink314833008"
+# (name, input/output, type, min, max, comment): public, documented in docs/INTERFACE.md
+LINK_DF = [
+    ("FocusMode-I_314833008", "input", "int", 0, 2, "SmartLife public: 0 idle, 1 study, 2 break"),
+    ("Comfort-I_314833008", "input", "int", 0, 100, "SmartLife public: room comfort 0-100 (M2)"),
+    ("LifeEvent-I_314833008", "input", "string", 0, 0, "SmartLife public: STUDY/BREAK/IDLE/AWAY/BACK/POSTURE"),
+    ("PeerMessage-O_314833008", "output", "string", 0, 0, "SmartLife public: text from another group -> Discord"),
+    ("PeerValue-O_314833008", "output", "float", 0, 0, "SmartLife public: number from another group"),
+]
+
+
+def link(c):
+    """Create the public DFs + DM (DF Management calls, no project login),
+    put the device in the project, bind it, add the self-test Joins."""
+    import requests
+    g = requests.Session()
+    h = {"X-Requested-With": "XMLHttpRequest"}
+    ids = {}
+    for name, kind, typ, lo, hi, note in LINK_DF:
+        if g.post(rb.GUI + "/check_device_feature_name_is_exist", data={"df_name": name}, headers=h).text != "1":
+            g.post(rb.GUI + "/save_device_feature", headers=h, data={"feature_info": json.dumps(
+                {"df_name": name, "df_comment": note, "df_category": "Other", "df_type": "IDF" if kind == "input" else "ODF",
+                 "type": [typ], "min": [str(lo)], "max": [str(hi)], "unit": [1]})})
+        ids[name] = g.post(rb.GUI + "/get_feature_info", data={"feature_name": name}, headers=h).json()["df_id"]
+    print("DF ids", ids)
+    if g.post(rb.GUI + "/check_device_model_name_is_exist", data={"dm_name": LINK_DM}, headers=h).text != "1":
+        r = g.post(rb.GUI + "/save_device_model", headers=h, data={"feature_list": json.dumps(
+            {"idf_list": [[n, ids[n]] for n, k, *_ in LINK_DF if k == "input"],
+             "odf_list": [[n, ids[n]] for n, k, *_ in LINK_DF if k == "output"],
+             "dm_name": LINK_DM, "dm_id": "0", "dm_type": "other"})})
+        print("save_device_model", r.text)
+    print("DM", g.post(rb.GUI + "/get_model_feature", data={"dm_name": LINK_DM}, headers=h).text)
+    if len(sys.argv) > 2 and sys.argv[2] == "dfonly":
+        return
+
+    def objects():
+        R = c.reload()
+        mine = lambda o: o["p_dm_name"][0] in (LINK_DM, LINK_NAME)
+        return (next((o for o in R["in_device"] if mine(o)), None),
+                next((o for o in R["out_device"] if mine(o)), None))
+    i, o = objects()
+    if not i:
+        print("create_device_object", post_json(c, "/create_device_object", "dm_info",
+              {"p_id": P, "dm_name": LINK_DM,
+               "idf_list": [n for n, k, *_ in LINK_DF if k == "input"],
+               "odf_list": [n for n, k, *_ in LINK_DF if k == "output"]}))
+        i, o = objects()
+    for obj, key, lst in ((i, "in_do_id", "p_idf_list"), (o, "out_do_id", "p_odf_list")):
+        if obj["p_dm_name"][0] != LINK_NAME:                  # not bound yet
+            feats = [rb.feature(f[0]) for f in obj[lst]]
+            d = [x for x in c.candidates(obj[key], feats) if x[0] == LINK_NAME]
+            print("candidates match", d)
+            if len(d) == 1:
+                c.bind(obj[key], d[0][0], d[0][2])
+    i, o = objects()
+    idfo = {rb.feature(f[0]): f[1] for f in i["p_idf_list"]}
+    odfo = {rb.feature(f[0]): f[1] for f in o["p_odf_list"]}
+    J = joins(c)
+    for jn, a, b in (("Join 40", "FocusMode-I_314833008", "PeerValue-O_314833008"),
+                     ("Join 41", "LifeEvent-I_314833008", "PeerMessage-O_314833008")):
+        if jn in J:
+            print(jn, "exists")
+            continue
+        na = connect(c, jn, max(x for _, x in J.values()) + 1, idfo[a], odfo[b])
+        configure(c, jn, na, [idfo[a]], [["sample"]], [-1], None, [], odfo=odfo[b])
+        J = joins(c)
+    c.restart()
+    print("objects", i["p_dm_name"], o["p_dm_name"])
 
 
 def main(step):
@@ -140,6 +214,8 @@ def main(step):
             if d[0] == REMOTE_NAME:
                 c.bind(o["in_do_id"], d[0], d[2])   # [name, in-use flag, d_id]
                 print("bound", d)
+    elif step == "link":
+        link(c)
     elif step == "join38":
         if "Join 38" in J:
             print("Join 38 exists", stage(c, J["Join 38"][0]))

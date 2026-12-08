@@ -1,6 +1,8 @@
 # PROGRESS.md
 
-最後更新：2026-12-08
+最後更新：2026-12-08 21:25
+
+- 2026-12-08 跨組介接（評分 10%）：新裝置 SmartLifeLink（`smartlifelink314833008`），公開 3 個 IDF（FocusMode、Comfort、LifeEvent）和 2 個 ODF（PeerMessage、PeerValue），規格給別組看 `docs/INTERFACE.md`。自我測試 Join 40／41 真實 E2E PASS（待命 0、BREAK、IDLE 都經 IoTtalk 回來）。Dashboard「IoTtalk」分頁卡片 75。**還沒做：找到實際要接的別組，一起實測（也順便確認同一個裝置能否綁在兩個專案）。**
 
 - 2026-12-08 啟動檢查：所有服務在跑，專案是開啟狀態。Remote_control 方塊沒綁，用完全相同的名稱綁回 `remotecontrol314833008`。Bulb 重新整理網頁後是 `d788.Bulb`，用 `iottalk_rebind.py --bulb d788.Bulb` 綁定。實測 Dashboard 文字指令「燈光變綠色」讓 Bulb 網頁變綠。
 

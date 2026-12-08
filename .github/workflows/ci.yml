@@ -43,6 +43,7 @@ jobs:
           python tests/test_logs.py
           python tests/test_autostart.py
           python tests/test_split_host.py
+          python tests/test_peerlink.py
 
   docker:
     needs: test

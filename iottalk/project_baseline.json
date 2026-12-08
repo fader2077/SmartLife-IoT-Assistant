@@ -123,6 +123,17 @@
     "SceneCommand-O_314833008"
    ]
   },
+  "smartlifelink314833008": {
+   "in": [
+    "Comfort-I_314833008",
+    "FocusMode-I_314833008",
+    "LifeEvent-I_314833008"
+   ],
+   "out": [
+    "PeerMessage-O_314833008",
+    "PeerValue-O_314833008"
+   ]
+  },
   "smarttimer314833008": {
    "in": [
     "TimerEvent-I_314833008"
@@ -787,6 +798,42 @@
     11
    ]
   },
+  "Join 40": {
+   "inputs": {
+    "smartlifelink314833008.FocusMode-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "smartlifelink314833008.PeerValue-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 41": {
+   "inputs": {
+    "smartlifelink314833008.LifeEvent-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "smartlifelink314833008.PeerMessage-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
   "Join 5": {
    "inputs": {
     "m2hw7314833008.CO2_314833008": {
@@ -852,5 +899,5 @@
   }
  },
  "project": "1227",
- "taken": 1796081872.6353922
+ "taken": 1796736184.2699375
 }

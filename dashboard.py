@@ -475,6 +475,13 @@ def remote_view():
     return jsonify(remote.view())
 
 
+@app.get("/api/peer")
+def peer_view():
+    """Cross-group device SmartLifeLink: what we publish, what other groups sent."""
+    import peerlink
+    return jsonify(peerlink.view())
+
+
 @app.post("/api/remote")
 def remote_set():
     """Virtual remote (Remote_control IDFs Knob1 / Knob2 / Switch1): only

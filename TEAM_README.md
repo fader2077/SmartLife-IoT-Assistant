@@ -150,4 +150,8 @@ py iottalk_rebind.py --bulb xxxx.Bulb    # 換成第 4 步看到的名稱
 - 錄影和截圖不能有私人資訊：臉、帳號、歌名、檔案路徑都不行。
 - 做完一個功能要更新 `PROGRESS.md` 和 `CHANGELOG.md`。
 
+## 5. 跨組介接
+
+給別組看的規格在 [`docs/INTERFACE.md`](docs/INTERFACE.md)：我們公開哪些 IDF/ODF、怎麼接、轉換函式範例。找到要接的組，就把這個連結給他們。
+
 開發細節和歷史紀錄見 `AGENTS.md`、`PROGRESS.md`。

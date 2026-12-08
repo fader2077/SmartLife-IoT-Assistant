@@ -45,6 +45,7 @@ SERVICES = {
     "info":            ("infohub314833008", "py", "DAI.py", True),
     "auto":            ("autoengine314833008", "py", "DAI.py", True),
     "remote":          ("remotecontrol314833008", "py", "DAI.py", True),
+    "link":            ("smartlifelink314833008", "py", "DAI.py", True),
     "posemonitor":     ("posemonitor314833008", VENV("pose"), "DAI.py", True),
     # closing the pet from its menu is a choice, not a crash
     "pet":             (".", "py", "desktop_pet.py", False),

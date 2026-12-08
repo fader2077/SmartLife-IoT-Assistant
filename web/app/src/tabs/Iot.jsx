@@ -93,6 +93,27 @@ function Remote() {
   );
 }
 
+// Cross-group interface: SmartLifeLink_314833008, public DFs other groups join
+// (docs/INTERFACE.md). Shows what we publish and what came in.
+const FOCUS = ['0 待命', '1 讀書', '2 休息'];
+function Link() {
+  const [d] = usePoll('/api/peer', 3000);
+  const o = d?.out || {}, m = d?.message, v = d?.value;
+  const cell = (k, f = x => x) => o[k] ? <><b className="num">{f(o[k].value)}</b> <span className="muted">{time(o[k].t)}</span></> : <span className="muted">—</span>;
+  return (
+    <Card idx="75" title="跨組介接 SmartLifeLink" note="公開的 IDF／ODF，別組在自己的專案加 Join 就能接">
+      <table className="livetab"><tbody id="peerout">
+        <tr><th>FocusMode-I</th><td>{cell('FocusMode', x => FOCUS[x] || x)}</td></tr>
+        <tr><th>Comfort-I</th><td>{cell('Comfort')}</td></tr>
+        <tr><th>LifeEvent-I</th><td>{cell('LifeEvent')}</td></tr>
+        <tr><th>PeerMessage-O</th><td id="peermsg">{m ? <>{m.text} <span className="muted">{time(m.t)}{m.loopback ? '（自我測試 Join 41）' : ''}</span></> : <span className="muted">尚未收到</span>}</td></tr>
+        <tr><th>PeerValue-O</th><td id="peerval">{v ? <><b className="num">{v.value}</b> <span className="muted">{time(v.t)}</span></> : <span className="muted">尚未收到</span>}</td></tr>
+      </tbody></table>
+      <p className="muted small">上面三個是我們送出去的，下面兩個是別組送進來的：文字會貼到 Discord，數值可以在「自動化」用「別組數值」當條件。規格見 docs/INTERFACE.md。</p>
+    </Card>
+  );
+}
+
 export default function Iot({from}) {
   const [d, err, reload] = usePoll('/api/iottalk', 3000);
   const L = d?.live || {}, j2 = L['Join 2']?.out, j32 = L['Join 32']?.out;
@@ -106,8 +127,8 @@ export default function Iot({from}) {
     reload();
   };
   return (
-    <TabPanel id="iot" from={from} className="desk:grid-cols-[1.7fr_1fr] desk:grid-rows-[auto_1fr_auto_auto]">
-      <Card idx="70" title="IoTtalk 接線圖" note="SmartLife_314833008 實際設定，每 3 秒更新" id="iotwire" className="desk:row-span-4">
+    <TabPanel id="iot" from={from} className="desk:grid-cols-[1.7fr_1fr] desk:grid-rows-[auto_1fr_auto_auto_auto]">
+      <Card idx="70" title="IoTtalk 接線圖" note="SmartLife_314833008 實際設定，每 3 秒更新" id="iotwire" className="desk:row-span-5">
         <div id="iotstate" className="chips">
           {err && !d ? <span className="chip c-bad">IoTtalk 連線失敗：{err}</span> : !d ? <span className="chip">載入中…</span> : <>
             <span className={`chip ${d.project_on ? 'c-ok' : 'c-bad'}`}>專案 {d.project_on ? '執行中' : '停止'}</span>
@@ -139,6 +160,7 @@ export default function Iot({from}) {
         </ul>
       </Card>
       <Remote />
+      <Link />
       <Drift />
     </TabPanel>
   );

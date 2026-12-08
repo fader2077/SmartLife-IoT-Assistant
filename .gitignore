@@ -53,6 +53,14 @@ docs/paper/*.out
 docs/paper/*.xdv
 docs/paper/*.synctex.gz
 remote_state.json
+peer_state.json
 remote_applied.json
 docs/SmartLife_Pose_Live.mp4
 docs/SmartLife_Full_Demo.mp4
+unity/*/Library/
+unity/*/Temp/
+unity/*/Logs/
+unity/*/UserSettings/
+unity/*/obj/
+unity/*/*.slnx
+unity/*/*.csproj

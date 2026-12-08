@@ -48,6 +48,7 @@
 - Join 37（2026-11-27）：M2 Temperature＋Humidity＋CO2 → message-o-314833008-v2，Join 函式 `comfort_314833008`（fn 1001，參數順序 溫度、濕度、CO2）。
 - Join 38（2026-12-01）：M2 CO2_314833008 以 **variant** 模式（IoTtalk 送「與上一筆的差」）→ IDF 函式 `airjump_314833008`（fn 1026，|變化| ≥ 15 ppm 才輸出 AirJump）→ message-o-314833008-v2；Join 5／37 不動。
 - 虛擬遙控器（2026-12-01）：IoTtalk 官方 DM `Remote_control`（device object 6347，只選 Knob1／Knob2／Switch1），Device `remotecontrol314833008`（UUID 76659d68-…，DA 用 HTTP push）。Join 39：三個 IDF 進同一個 Join，join 函式 `remote_314833008`（fn 1025，參數順序 Knob1、Knob2、Switch1）→ message-o-314833008-v2 → WeatherReceiver 交給 `remote.py`（亮度走 Bot 燈光事件，音量用 Windows 混音器）。Dashboard「IoTtalk」分頁卡片 74。
+- 跨組介接 SmartLifeLink（2026-12-08 建立，規格 `docs/INTERFACE.md`）：DF `FocusMode-I_314833008`（int 0–2，df_id 829）、`Comfort-I_314833008`（int 0–100，830）、`LifeEvent-I_314833008`（string，831）、`PeerMessage-O_314833008`（string，832）、`PeerValue-O_314833008`（float，833）；DM `SmartLifeLink_314833008`（dm_id 341）；Device `smartlifelink314833008`（`peerlink.py`）。自我測試 Join 40 FocusMode-I → PeerValue-O、Join 41 LifeEvent-I → PeerMessage-O（自己的事件回送只上 Dashboard，不貼 Discord）。別組只能送文字和數字，不能控制電腦。用 API 建 DF 時 `df_type` 要送 `IDF`／`ODF`，新 DM 的 `dm_id` 要送 `"0"`。
 - 用程式改 IoTtalk 專案：`tools/iottalk_admin.py`（classgui 同一組 API；新函式要 `save_a_temp_function` 才不是草稿；綁定用 candidates 的第 3 欄 d_id）。
 - IoTtalk 專案基準：`iottalk/project_baseline.json`（`py iottalk_snapshot.py --save` 更新；改動 Join／函式後要更新基準，否則每日比對會回報差異）。
 - classgui `/get_project_status` 回 "Exec" 代表專案「停止」；每日 05:00 重置後要確認專案已開啟（iottalk_rebind 會自動處理）。

@@ -66,6 +66,7 @@ CTX = {
     "co2_z": ("CO₂ 異常度", "z（6 小時）"),
     "pose": ("姿態", "PRESENT / AWAY / POSTURE_WARNING"), "pose_score": ("姿勢分數", "0–100"),
     "distract_10m": ("低頭／轉頭提醒", "次／10 分"),
+    "peer": ("別組數值", "PeerValue-O（跨組介接）"),
 }
 OPS = (">", ">=", "<", "<=", "==", "!=")
 
@@ -574,6 +575,13 @@ def context(now=None, need=()):
             c["comfort"] = d["value"]
     except (OSError, ValueError, KeyError):
         pass
+    try:
+        import peerlink
+        p = peerlink.peer_value(now)
+        if p is not None:
+            c["peer"] = p                       # number another group sent (PeerValue-O)
+    except Exception:
+        pass
     if "bus" in need:
         b = bus_eta()
         if b is not None:
@@ -943,6 +951,7 @@ METRICS = [  # (words, key) checked in order; longer phrases first
     (("co2", "二氧化碳", "co₂"), "co2"), (("戶外溫度", "室外溫度", "外面溫度"), "outdoor"),
     (("溫度", "室溫", "氣溫"), "temp"), (("濕度",), "humidity"), (("降雨機率", "降雨", "下雨機率"), "rain"),
     (("舒適度",), "comfort"), (("cpu",), "cpu"), (("記憶體", "ram"), "mem"), (("公車",), "bus"),
+    (("別組數值", "別組"), "peer"),
 ]
 OPS_ZH = [(("以上", "至少", "不低於", ">="), ">="), (("以下", "最多", "不超過", "<="), "<="),
           (("超過", "大於", "高於", "多於", ">"), ">"), (("低於", "小於", "少於", "不到", "<"), "<"),
