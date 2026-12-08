@@ -1,6 +1,8 @@
 # PROGRESS.md
 
-最後更新：2026-12-01 23:55
+最後更新：2026-12-08
+
+- 2026-12-08 啟動檢查：所有服務在跑，專案是開啟狀態。Remote_control 方塊沒綁，用完全相同的名稱綁回 `remotecontrol314833008`。Bulb 重新整理網頁後是 `d788.Bulb`，用 `iottalk_rebind.py --bulb d788.Bulb` 綁定。實測 Dashboard 文字指令「燈光變綠色」讓 Bulb 網頁變綠。
 
 目前階段：SmartLife Desktop（2026-11-26 範圍調整，見 AGENTS.md 第 0 節）
 
