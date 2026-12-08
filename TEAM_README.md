@@ -8,6 +8,72 @@
 2. **金鑰和密碼不在 GitHub 上。** `.env`（Discord Bot token）、`pass.txt`（IoTtalk 專案密碼）、`openweatherapi.txt`、`Client Id.txt`、`Client Secret.txt` 都被 `.gitignore` 排除了。需要的話私下跟組長拿，**不要 commit、不要貼到群組或截圖裡**。
 3. **Bulb 只綁自己的那顆。** IoTtalk 的候選清單裡有別組的燈泡，綁定時一定要比對完整名稱（例如 `d788.Bulb`）。
 
+## 0. 系統長什麼樣子：三個介面
+
+所有操作都經過 IoTtalk：任一介面下的指令 → IDF → Join → ODF → 裝置，裝置回報再經 IoTtalk 回到介面。
+
+| 介面 | 網址／位置 | 用途 |
+|---|---|---|
+| **Web Dashboard（主控台）** | http://127.0.0.1:5000/ （跑系統的那台電腦） | 主要操作介面，11 個分頁，下面有截圖 |
+| **Discord Bot `laoda`** | 課程伺服器 `#iottalk` 頻道 | 第二操作介面，斜線指令，例如 `/light red`、`/study 25`、`/weather` |
+| **IoTtalk 專案 GUI** | https://class.iottalk.tw/ → 專案 `SmartLife_314833008` | 看裝置綁定和 Join 連線，Demo 和報告要截這頁 |
+
+截圖裡模糊的地方是私人資訊（住家地區、通勤、程式使用紀錄、Discord 訊息、攝影機畫面），不是壞掉。
+
+### Web Dashboard
+
+| 分頁 | 內容 |
+|---|---|
+| 總覽 | 裝置在線狀態、IoTtalk 資料流、最新 Discord 訊息 |
+| 生活 | Bulb 燈光、M2 氣象、專注計時器、情境、本機音樂、待辦 |
+| 電腦 | PC Monitor、生活紀錄、桌面控制、姿態辨識 |
+| 娛樂 | 塔羅、梗圖、學習扭蛋 |
+| 行情 | 幣安和台股報價、價格警示 |
+| 資訊 | 天氣、地震、交通時刻、匯率新聞、演唱會 |
+| IoTtalk | 專案接線圖、Bulb 實際收到的值、Simulation、虛擬遙控器 |
+| 自動化／流程設計 | 情境規則（在 IoTtalk Join 函式判斷）、自訂流程 |
+| 紀錄 | Discord 訊息和系統事件紀錄、文字指令 |
+| 設定 | 住家地區、安靜時段、音樂、主題 |
+
+**總覽**
+![總覽](docs/team/overview.png)
+
+**生活**：點色塊就會經 IoTtalk 改 Bulb 顏色
+![生活](docs/team/life.png)
+
+**電腦**
+![電腦](docs/team/pc.png)
+
+**IoTtalk**：Dashboard 直接畫出 IoTtalk 專案的真實接線
+![IoTtalk](docs/team/iot.png)
+
+**自動化**
+![自動化](docs/team/auto.png)
+
+<details>
+<summary>其他分頁截圖（娛樂、行情、資訊、流程設計、紀錄、設定）</summary>
+
+![娛樂](docs/team/fun.png)
+![行情](docs/team/market.png)
+![資訊](docs/team/info.png)
+![流程設計](docs/team/flows.png)
+![紀錄](docs/team/logs.png)
+![設定](docs/team/settings.png)
+
+</details>
+
+### Discord
+
+Bot 回覆的內容和 Dashboard 一樣，都是裝置經 IoTtalk 回報的結果：
+
+![Discord](docs/paper/figs/dc_study.png)
+
+### IoTtalk 專案 GUI
+
+左邊是 IDF，右邊是 ODF，中間是 Join：
+
+![IoTtalk 專案](docs/shots/iottalk_project.png)
+
 ## 1. 安裝（約 10 分鐘）
 
 需要：Windows、Git、Python 3.13（`py --list` 要看得到 3.13）。
