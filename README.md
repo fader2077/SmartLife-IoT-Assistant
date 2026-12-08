@@ -23,6 +23,8 @@
 
 已取消（程式保留為歷史，預設不啟動）：手機 GPS、行程紀錄、語音助理、STT、TTS。
 
+組員第一次拿到專案：先看 [`TEAM_README.md`](TEAM_README.md)（安裝、不能同時跑同一個 DA、金鑰不在 GitHub）。
+
 ## 啟動
 
 ```powershell
