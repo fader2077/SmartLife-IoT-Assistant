@@ -9,8 +9,15 @@ Covers the course checklist (2026-12-16 planning / 2026-12-23 video): purpose
 story, input -> IoTtalk -> output architecture, IoTtalk GUI connection page,
 demo plan, division of labour (to be filled by the team), cross-group interface.
 Real results only (docs/REPORT.md, CHANGELOG.md). Speaker notes on every slide.
-Run: .venv-docs\\Scripts\\python.exe tools\\make_slides.py
+Two versions from one script:
+  .venv-docs\\Scripts\\python.exe tools\\make_slides.py proposal  -> docs/SmartLife_提案簡報.pptx
+      12/16 planning deck: story, architecture, IoTtalk GUI, plan, cross-group call,
+      timeline, risks, division of labour. No results / screenshots-of-results slides.
+  .venv-docs\\Scripts\\python.exe tools\\make_slides.py           -> docs/SmartLife_期末簡報.pptx
+      12/23 final deck with protocol, UI screenshots, pose, test results, limits.
 """
+import sys
+import re
 from pathlib import Path
 
 from PIL import Image
@@ -23,7 +30,8 @@ from pptx.util import Inches, Pt
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
-OUT = DOCS / "SmartLife_期末簡報.pptx"
+PROPOSAL = "proposal" in sys.argv[1:]
+OUT = DOCS / ("SmartLife_提案簡報.pptx" if PROPOSAL else "SmartLife_期末簡報.pptx")
 
 CREAM = RGBColor(0xF0, 0xEA, 0xE0)
 GRID = RGBColor(0xE6, 0xDD, 0xCF)
@@ -35,14 +43,14 @@ HAIR = RGBColor(0xC9, 0xBF, 0xB1)
 TINT = RGBColor(0xF7, 0xE4, 0xE0)       # rust tint for table header rows
 OK = RGBColor(0x2E, 0x7D, 0x32)
 CJK, LATIN, MONO = "Microsoft JhengHei", "Segoe UI", "Consolas"
-FOOT = "SMARTLIFE DESKTOP · 314833008 · 2026.12"
+FOOT = "SMARTLIFE DESKTOP · 314833008 · " + ("PROPOSAL 2026.12.16" if PROPOSAL else "FINAL 2026.12.23")
 
 prs = Presentation()
 prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
 BLANK = prs.slide_layouts[6]
 W, H = 13.333, 7.5
 X0, XW = 0.65, 12.03                      # content left edge / width
-PAGES = []                                # slides, numbered after all are built
+PAGES = []                                # (slide, eyebrow shape, label, only), numbered at the end
 
 
 # ---------------------------------------------------------------- primitives
@@ -211,25 +219,40 @@ def grid_png():
     return p
 
 
-def slide(eyebrow_text, title, notes, sub=None):
+def slide(eyebrow_text, title, notes, sub=None, only=None):
     """Cream page with blueprint grid, eyebrow, big title (list of (text, rust?)), footer."""
     s = prs.slides.add_slide(BLANK)
     s.background.fill.solid()
     s.background.fill.fore_color.rgb = CREAM
     s.shapes.add_picture(str(grid_png()), 0, 0, Inches(W), Inches(H))   # blueprint grid
-    if eyebrow_text:
-        eyebrow(s, X0, 0.42, eyebrow_text)
+    eb = eyebrow(s, X0, 0.42, eyebrow_text) if eyebrow_text else None
     if title:
         parts = title if isinstance(title, list) else [(title, False)]
         text(s, X0, 0.68, XW - 3.2 if sub == "narrow" else XW, 0.9,
              [[(t, {"color": RUST if hot else INK}) for t, hot in parts]], 30, INK, True)
     hline(s, X0, 6.92, XW, HAIR)
     s.notes_slide.notes_text_frame.text = notes
-    PAGES.append(s)
+    PAGES.append((s, eb, eyebrow_text, only))
     return s
 
 
 def numbers():
+    keep = []
+    ids = prs.slides._sldIdLst
+    for s, eb, label, only in PAGES:
+        if only and only != ("proposal" if PROPOSAL else "final"):
+            sid = next(x for x in ids if x.rId and prs.part.related_part(x.rId) is s.part)
+            prs.part.drop_rel(sid.rId)
+            ids.remove(sid)
+        else:
+            keep.append((s, eb, label))
+    n = 0
+    for s, eb, label in keep:
+        m = re.match(r"\d\d · (.*)", label or "")
+        if m:
+            n += 1
+            eb.text_frame.paragraphs[0].runs[0].text = f"{n:02d} · {m.group(1)}"
+    PAGES[:] = [k[0] for k in keep]
     total = len(PAGES)
     for i, s in enumerate(PAGES, 1):
         text(s, X0, 7.0, 6, 0.3, FOOT, 9, MUTED, spc=200)
@@ -241,7 +264,7 @@ TEAM = DOCS / "team"
 FIGS = DOCS / "paper" / "figs"
 
 # ======================================================================= 1
-s = slide("IOT FINAL PROJECT · 物聯網應用設計與實作", None,
+s = slide(("PROPOSAL · 期末專題提案（12/16）" if PROPOSAL else "IOT FINAL PROJECT · 物聯網應用設計與實作"), None,
           "開場。SmartLife Desktop 把 Windows 電腦本身變成 IoTtalk 裝置：Discord 和網頁控制台下的每個指令，"
           "都經過 IoTtalk 的 IDF、Join、ODF 才送到燈泡、電腦、音樂和資訊服務，裝置的回報也經 IoTtalk 回來。")
 text(s, X0, 1.0, 9, 2.4, [[("SmartLife ", {"color": INK}), ("Desktop", {"color": RUST})],
@@ -396,7 +419,7 @@ insight(s, X0, 6.0, XW, 0.8, "規則判斷放在 IoTtalk：Python 只負責送�
 # ======================================================================= 8
 s = slide("07 · COMMAND / EVENT PROTOCOL", [("可靠的", False), ("命令與事件", True), ("協定", False)],
           "IoTtalk 每秒推送最新值，同一筆資料可能被收到很多次。所以我們定了統一的協定：每筆命令有唯一 id，"
-          "帶時間戳與簽章，過期就拒絕；裝置執行後經 IoTtalk 送確認事件，控制台才顯示「已執行」，不是只顯示「已送出」。")
+          "帶時間戳與簽章，過期就拒絕；裝置執行後經 IoTtalk 送確認事件，控制台才顯示「已執行」，不是只顯示「已送出」。", only="final")
 steps = [("STEP 01", "送出命令", "控制台或 Discord 寫入命令佇列（SQLite）"),
          ("STEP 02", "TimerCommand-I", "TimerBridge 的 IDF 送進 IoTtalk"),
          ("STEP 03 · CORE", "Join → ODF", "IoTtalk 依 target 送到對應裝置；裝置驗證 id、簽章、時效"),
@@ -417,7 +440,7 @@ table(s, X0, 4.4, [2.6, 9.43], [
 s = slide("08 · WEB DASHBOARD", [("網頁控制台：", False), ("主要操作介面", True)],
           "網頁控制台是主要的操作介面，有 11 個分頁。左邊是總覽：裝置在線狀態、IoTtalk 資料流、最新 Discord 訊息。"
           "右邊是生活分頁：點色塊就經 IoTtalk 改燈泡顏色，下面是 M2、計時器、情境、音樂和待辦。"
-          "截圖中模糊的部分是私人資訊。")
+          "截圖中模糊的部分是私人資訊。", only="final")
 picture(s, TEAM / "overview.png", X0, 1.5, 5.9, 4.0, "總覽：裝置狀態、IoTtalk 資料流、Discord 訊息")
 picture(s, TEAM / "life.png", 6.78, 1.5, 5.9, 4.0, "生活：燈泡、M2、計時器、情境、音樂、待辦")
 text(s, X0, 6.05, XW, 0.8, [[("11 個分頁：", {"bold": True}),
@@ -428,7 +451,7 @@ text(s, X0, 6.05, XW, 0.8, [[("11 個分頁：", {"bold": True}),
 s = slide("09 · DISCORD & AUTOMATION", [("Discord 與", False), ("自動化規則", True)],
           "Discord 是第二個操作介面，有 100 個斜線指令，已經到上限，新功能都併進既有指令。左圖是讀書計時的回覆："
           "計時、音樂、姿態監測一起啟動，結束時經 IoTtalk 通知並獲得一張抽卡券。右圖是自動化分頁："
-          "規則由 IoTtalk 的 Join 34 判斷，成立時執行多步驟流程。")
+          "規則由 IoTtalk 的 Join 34 判斷，成立時執行多步驟流程。", only="final")
 picture(s, FIGS / "dc_study.png", X0, 1.5, 4.6, 4.2, "Discord：讀書計時、音樂、姿態、抽卡券")
 picture(s, TEAM / "auto.png", 5.45, 1.5, 7.23, 4.2, "自動化：規則在 IoTtalk Join 34 判斷，成立就跑流程")
 text(s, X0, 6.4, XW, 0.45, [[("一句中文就能建規則：", {"bold": True}),
@@ -453,7 +476,7 @@ for i, (st, t, b) in enumerate(feats):
 s = slide("11 · POSE MONITOR", [("Webcam 姿態辨識：", False), ("只在本機推論", True)],
           "姿態辨識是選配功能。Webcam 影像只在本機用 MediaPipe（BlazePose）推論，不錄音、不上傳影像；"
           "只有校準後的狀態事件，例如低頭、轉頭、離座、回座、姿勢不良，才經 IoTtalk 送出。"
-          "只有使用者按「拍照」時，才會把原圖與骨架圖傳到 Discord、存進後端 SQLite。")
+          "只有使用者按「拍照」時，才會把原圖與骨架圖傳到 Discord、存進後端 SQLite。", only="final")
 picture(s, FIGS / "pose_demo.png", X0, 1.5, 6.6, 3.7, "示範影片：在場、低頭、離座、回座（Wikimedia Commons 公有領域，CDC）")
 steps = [("STEP 01", "Webcam", "本機擷取畫面"),
          ("STEP 02", "MediaPipe", "33 個關鍵點 [5]；校準正常姿勢"),
@@ -510,7 +533,9 @@ text(s, 10.05, 1.5, 2.63, 0.4, "轉換函式範例", 12, RUST, True)
 box(s, 10.05, 1.9, 2.63, 2.7, INK, None, radius=0.03)
 text(s, 10.17, 2.0, 2.4, 2.5, ["# FocusMode → RGB", "def run(*args):", "  return {", "    0: (255,255,255),",
                                "    1: (0,0,255),", "    2: (0,255,0),", "  }.get(args[0])"], 10, PAPER, mono=True, space=1)
-insight(s, 10.05, 4.85, 2.63, 1.9, "規格公開在 GitHub：docs/INTERFACE.md，12/16 投影片互看時直接給連結。", "NEXT")
+insight(s, 10.05, 4.85, 2.63, 1.9, ("徵求合作：想接的組請直接找第 18 組，我們提供規格與測試。" if PROPOSAL else
+                                     "規格公開在 GitHub：docs/INTERFACE.md，12/16 投影片互看時直接給連結。"),
+        "PARTNERS" if PROPOSAL else "NEXT")
 
 # ======================================================================= 15
 s = slide("14 · DEMO PLAN", [("Demo 計畫", True), ("（12/23 影片）", False)],
@@ -533,7 +558,7 @@ for i, (tm, t, b, hot) in enumerate(plan):
 s = slide("15 · RESULTS", [("測試結果：", False), ("只列真的測過的", True)],
           "測試結果。離線測試 32 個檔案，GitHub Actions 每次推送都會跑。真實端到端測試是從 Discord 或控制台送出，"
           "經過 IoTtalk 和實際裝置，再經 IoTtalk 回來，每一項都有收到回報的證據。我們沒有做系統性的延遲或準確率量測，"
-          "所以不列這類數字。")
+          "所以不列這類數字。", only="final")
 for i, (k, v) in enumerate([("40/40", "全功能端到端 PASS（11/26）"), ("32", "個離線測試檔（CI）"),
                             ("100", "個 Discord 指令同步"), ("2/2", "跨組自我測試 PASS")]):
     box(s, X0 + i * 3.03, 1.55, 2.9, 1.25, RUST if i == 0 else PAPER, None if i == 0 else INK)
@@ -551,6 +576,44 @@ table(s, X0, 3.1, [4.4, 1.1, 6.53], [
     ["每日重置後 Bulb 自動綁定", "BLOCKED", "Bulb 網頁每次名稱都變，需手動重新整理後綁定"]],
     rh=0.45, fs=11.5, status_col=1)
 
+
+# ======================================================================= P1
+s = slide("15 · TIMELINE", [("時程", False), ("規劃", True)],
+          "時程規劃。12/16 上傳提案並在線上課程互看投影片，找要介接的組；12/16 到 12/20 跟對方實際接線並測試；"
+          "12/21、12/22 錄 Demo 和報告影片；12/23 下午 1:20 前上傳影片、投影片和原始碼。",
+          only="proposal")
+tl = [("12/16", "提案上傳", "互看投影片，找介接的組", True),
+      ("12/16–12/20", "跨組實測", "雙方 Join 接起來，Discord／控制台驗收", False),
+      ("12/21–12/22", "錄影", "Demo 錄影＋簡報講解，畫面去除私人資訊", False),
+      ("12/23 13:20", "繳交", "影片、投影片、原始碼 zip 上傳 E3", False)]
+hline(s, X0, 3.35, XW, INK, 2.0)
+for i, (d, t, b, hot) in enumerate(tl):
+    x = X0 + i * 3.03
+    dot = s.shapes.add_shape(MSO_SHAPE.OVAL, Inches(x + 0.05), Inches(3.2), Inches(0.3), Inches(0.3))
+    dot.fill.solid()
+    dot.fill.fore_color.rgb = RUST if hot else PAPER
+    dot.line.color.rgb, dot.line.width = INK, Pt(2)
+    text(s, x, 2.55, 2.9, 0.5, d, 20, RUST if hot else INK, True)
+    card(s, x, 3.85, 2.9, 2.0, f"MILESTONE 0{i + 1}", t, b, hot, title_size=16)
+text(s, X0, 6.2, XW, 0.5, "目前系統已可運作；提案後的時間主要用在跨組實測與錄影。", 12.5, MUTED)
+
+# ======================================================================= P2
+s = slide("16 · RISKS", [("預期挑戰與", False), ("對策", True)],
+          "預期挑戰。第一，同一個裝置能不能同時綁在兩個專案還不確定，所以準備兩種接法。第二，Bulb 每天重置後名稱會變，"
+          "我們只綁完整名稱，不會誤綁別組的燈。第三，M2 不一定在使用者旁邊，數值只當參考。第四，Webcam 涉及隱私，"
+          "影像只在本機推論，錄影時模糊處理。",
+          only="proposal")
+risks = [("RISK 01", "跨專案綁定", "一個裝置能否同時在兩個專案未知", "準備兩種接法：別組加我們的裝置，或我們加別組的裝置"),
+         ("RISK 02", "Bulb 每日重置", "05:00 後 Bulb 名稱改變、綁定消失", "自動重綁自己的裝置；Bulb 只綁完整名稱"),
+         ("RISK 03", "M2 位置", "M2 不一定在使用者旁邊", "數值只當參考，不做室內健康判斷"),
+         ("RISK 04", "隱私", "Webcam 畫面、Discord 訊息", "影像只在本機推論；Demo 畫面模糊私人資訊")]
+for i, (st, t, prob, fix) in enumerate(risks):
+    x, y = X0 + (i % 2) * 6.08, 1.55 + (i // 2) * 2.6
+    box(s, x, y, 5.95, 2.4)
+    eyebrow(s, x + 0.25, y + 0.2, st, MUTED, 5)
+    text(s, x + 0.25, y + 0.48, 5.4, 0.5, t, 17, INK, True)
+    text(s, x + 0.25, y + 1.02, 5.4, 1.3, [[("挑戰　", {"bold": True, "color": RUST}), (prob, {})],
+                                          [("對策　", {"bold": True, "color": RUST}), (fix, {})]], 12.5, INK, space=6)
 # ======================================================================= 17
 s = slide("16 · TEAM", [("分工與", False), ("貢獻比例", True)],
           "分工。這頁請組員一起確認後填上每個人的負責項目和貢獻百分比，12/23 的影片要說明每個人的貢獻。"
@@ -570,7 +633,7 @@ insight(s, X0, 5.05, 9.0, 1.05, "貢獻比例由組員共同確認後再填，�
 # ======================================================================= 18
 s = slide("17 · LIMITS & FUTURE", [("限制與", False), ("未來展望", True)],
           "限制：Bulb 每天重置後名稱會變，要手動綁定；M2 的位置不一定在使用者旁邊，所以只當參考，不當室內健康判斷；"
-          "沒有做延遲與準確率的系統性量測；跨組裝置還沒跟別組實測。未來：完成跨組實測、量測延遲、為每個裝置分開命令佇列。")
+          "沒有做延遲與準確率的系統性量測；跨組裝置還沒跟別組實測。未來：完成跨組實測、量測延遲、為每個裝置分開命令佇列。", only="final")
 for i, (t, b) in enumerate([("Bulb 每日重新綁定", "平台 05:00 重置後 Bulb 名稱改變，需重新整理網頁後只綁完整名稱"),
                             ("M2 位置", "M2 不一定在使用者旁邊：數值只當參考，不做室內健康判斷"),
                             ("沒有系統性量測", "表中秒數是單次觀察，不提供延遲統計或準確率"),
