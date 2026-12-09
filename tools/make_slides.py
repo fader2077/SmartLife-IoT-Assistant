@@ -318,7 +318,7 @@ table(s, X0, 1.6, [1.55, 2.45, 2.75], [
     ["硬體", "需另購感測模組", "不另購：電腦、Bulb、M2"],
     ["自動化", "程式內固定流程", "規則在 IoTtalk Join 函式判斷"],
     ["姿態", "有", "MediaPipe 本機推論，不上傳影像"],
-    ["跨組", "—", "公開 SmartLifeLink IDF／ODF"]], rh=0.42, fs=11.5)
+    *([] if PROPOSAL else [["跨組", "—", "公開 SmartLifeLink IDF／ODF"]])], rh=0.42, fs=11.5)
 eyebrow(s, 7.75, 1.6, "FIG 1 · IOTTALK 概念（依 [1] 重繪）", MUTED, 5)
 bx = 7.75
 box(s, bx, 2.0, 1.3, 1.05)
@@ -340,9 +340,9 @@ s = slide("03 · ARCHITECTURE", [("輸入 → ", False), ("IoTtalk", True), (" �
           "中間全部經過 IoTtalk 專案 SmartLife_314833008，共 37 條 Join、21 個裝置模型。右邊是輸出：燈泡、Windows 電腦、"
           "本機音樂、通知，以及別組的 ODF。命令走 TimerCommand-I，事件走 TimerNotify-O，沒有繞過 IoTtalk 的捷徑。")
 ins = ["Discord 斜線指令（100 個）", "網頁控制台（React）", "M2 微氣象站", "Webcam 姿態（本機推論）",
-       "計時器・提醒・鬧鐘", "別組的 IDF"]
+       "計時器・提醒・鬧鐘"] + ([] if PROPOSAL else ["別組的 IDF"])
 outs = ["IoTtalk Bulb（顏色、亮度）", "Windows（音量、通知、視窗）", "本機音樂播放器", "Discord／控制台通知",
-        "生活資訊（天氣、交通）", "別組的 ODF"]
+        "生活資訊（天氣、交通）"] + ([] if PROPOSAL else ["別組的 ODF"])
 eyebrow(s, X0, 1.55, "INPUT · IDF", MUTED, 3.4)
 eyebrow(s, 9.28, 1.55, "OUTPUT · ODF", MUTED, 3.4)
 for i, t in enumerate(ins):
@@ -383,20 +383,26 @@ table(s, X0, 1.5, [2.55, 3.5, 3.45, 2.53], [
     ["scenecontroller · infohub", "SceneResult-I、InfoResult-I", "SceneCommand-O、InfoRequest-O", "情境、生活資訊"],
     ["autoengine314833008", "Context-I、FlowResult-I", "RuleFired-O、FlowCommand-O", "規則與多步驟流程"],
     ["remotecontrol314833008", "Knob1、Knob2、Switch1", "（官方 Remote_control）", "虛擬遙控器（Join 39）"],
-    ["smartlifelink314833008", "FocusMode-I、Comfort-I、LifeEvent-I", "PeerMessage-O、PeerValue-O", "跨組介接（Join 40、41）"]],
+    *([] if PROPOSAL else [["smartlifelink314833008", "FocusMode-I、Comfort-I、LifeEvent-I", "PeerMessage-O、PeerValue-O", "跨組介接（Join 40、41）"]])],
     rh=0.39, fs=10.5, mono_cols=(0,))
 
 # ======================================================================= 6
 s = slide("05 · IOTTALK GUI", [("IoTtalk 專案", False), ("連線頁", True)],
-          "IoTtalk 專案 GUI 的實際連線頁，2026-12-09 截圖。左邊是 IDF，右邊是 ODF，中間的小圓圈是 Join。"
-          "藍色名稱代表裝置已綁定。右圖是頁面最下方，新加的跨組裝置 smartlifelink314833008 與遙控器。", sub="narrow")
-picture(s, SHOT / "iottalk_gui_top.png", X0, 1.5, 4.6, 4.95, "專案上半部：DiscordBridge、M2、TimerBridge 與各裝置")
-picture(s, SHOT / "iottalk_gui_link.png", 5.45, 1.5, 4.6, 4.95, "專案下半部：Remote_control、SmartLifeLink")
-for i, (k, v) in enumerate([("37", "條 Join"), ("21", "個裝置模型"), ("05:00", "每日重置後自動重新綁定")]):
-    y = 1.5 + i * 1.3
-    box(s, 10.35, y, 2.33, 1.12)
-    text(s, 10.52, y + 0.1, 2.0, 1.0, [[(k, {"size": 26, "bold": True, "color": RUST})], [(v, {"size": 11})]], 12, INK)
-insight(s, 10.35, 5.45, 2.33, 1.3, "Bulb 名稱每天會變，只綁完整名稱，不誤綁別組燈泡。", "NOTE")
+          "IoTtalk 專案 GUI 的實際連線頁，2026-12-09 截圖，頁面很長所以分成上下兩段。左邊是 IDF，右邊是 ODF，"
+          "中間的小圓圈是 Join。上段是燈泡、M2 和計時器；TimerCommand-I 一條線拉出很多 Join，送到每個裝置。"
+          "下段是各功能裝置的回報。藍色名稱代表裝置已經綁定。")
+picture(s, SHOT / "iottalk_gui_a.png", X0, 1.45, 4.25, 5.0, "上段：Bulb、M2、TimerBridge 命令分送")
+picture(s, SHOT / "iottalk_gui_b.png", X0 + 4.4, 1.45, 4.25, 5.0, "下段：各功能裝置與回報")
+lx = X0 + 8.95
+for i, (k, v) in enumerate([("37", "條 Join"), ("21", "個裝置模型")]):
+    box(s, lx + i * 1.58, 1.45, 1.5, 1.15)
+    text(s, lx + i * 1.58 + 0.15, 1.53, 1.3, 1.0, [[(k, {"size": 26, "bold": True, "color": RUST})], [(v, {"size": 10.5})]], 12, INK)
+eyebrow(s, lx, 2.85, "HOW TO READ", MUTED, 3.1)
+text(s, lx, 3.15, 3.08, 2.2, [[("左欄　", {"bold": True, "color": RUST}), ("IDF：裝置送進 IoTtalk 的資料", {})],
+                             [("右欄　", {"bold": True, "color": RUST}), ("ODF：IoTtalk 送給裝置的資料", {})],
+                             [("圓圈　", {"bold": True, "color": RUST}), ("Join：連線與函式", {})],
+                             [("藍字　", {"bold": True, "color": RUST}), ("已綁定的實際裝置", {})]], 12, INK, space=7)
+insight(s, lx, 5.25, 3.08, 1.2, "Bulb 名稱每天會變，只綁完整名稱，不誤綁別組燈泡。", "NOTE")
 
 # ======================================================================= 7
 s = slide("06 · COMPUTE IN IOTTALK", [("運算在 ", False), ("IoTtalk Join 函式", True), (" 裡完成", False)],
@@ -411,8 +417,8 @@ table(s, X0, 1.5, [1.05, 3.75, 2.2, 5.03], [
     ["37", "M2 溫度＋濕度＋CO₂", "comfort（Join）", "三個輸入合成 0–100 舒適度"],
     ["38", "M2 CO₂（variant 模式）", "airjump", "IoTtalk 送「與上一筆的差」，|Δ| ≥ 15 ppm 才輸出"],
     ["39", "Knob1＋Knob2＋Switch1", "remote（Join）", "官方遙控器三個輸入合成一個指令"],
-    ["40", "FocusMode-I", "x1", "跨組自我測試：讀書狀態 → PeerValue-O"],
-    ["41", "LifeEvent-I", "x1", "跨組自我測試：生活事件 → PeerMessage-O"]],
+    *([] if PROPOSAL else [["40", "FocusMode-I", "x1", "跨組自我測試：讀書狀態 → PeerValue-O"],
+                           ["41", "LifeEvent-I", "x1", "跨組自我測試：生活事件 → PeerMessage-O"]])],
     rh=0.48, fs=11.5, mono_cols=(2,))
 insight(s, X0, 6.0, XW, 0.8, "規則判斷放在 IoTtalk：Python 只負責送情境、收結果，所以換規則不必改裝置程式。", "WHY IT MATTERS")
 
@@ -490,7 +496,7 @@ table(s, X0, 5.75, [2.0, 4.6], [
     ["低信心", "輸出 UNKNOWN，不做醫療判斷"]], rh=0.36, fs=10.5)
 
 # ======================================================================= 13
-s = slide("12 · CROSS-GROUP INTERFACE", [("跨組介接：", False), ("SmartLifeLink", True)],
+s = slide("12 · CROSS-GROUP INTERFACE", [("跨組介接：", False), ("SmartLifeLink", True)], only="final", notes=
           "跨組介接。我們建了一個專門給別組接的公開裝置 SmartLifeLink。型態故意用最簡單的整數和字串，別組不用解析 JSON。"
           "我們送出三個 IDF：讀書狀態、房間舒適度、生活事件；接收兩個 ODF：別組的文字和數值。"
           "文字會貼到我們的 Discord，數值可以當自動化規則的條件。別組不能控制我們的電腦。", sub="narrow")
@@ -514,7 +520,7 @@ for i, (t, b) in enumerate([("別組的燈・機器人", "FocusMode-I → 你們
     card(s, X0 + i * 2.62, 5.05, 2.5, 1.7, f"SCENE 0{i + 1}", t, b, title_size=13.5, body_size=10.5)
 
 # ======================================================================= 14
-s = slide("13 · HOW TO JOIN", [("別組", False), ("怎麼接", True), ("，我們怎麼驗證", False)],
+s = slide("13 · HOW TO JOIN", [("別組", False), ("怎麼接", True), ("，我們怎麼驗證", False)], only="final", notes=
           "別組要接時有兩個方法。方法 A：在他們的專案用 Model 加入 SmartLifeLink_314833008，綁我們的裝置，拉 Join。"
           "方法 B：他們給我們裝置名稱，我們拉進我們的專案。同一個裝置能不能同時在兩個專案，還沒跟別組實測，第一次接時一起確認。"
           "我們自己已經用 Join 40、41 做自我測試，資料真的經 IoTtalk 繞回來。完整規格在 docs/INTERFACE.md。")
@@ -548,7 +554,8 @@ plan = [("0:00", "IoTtalk 專案頁", "37 條 Join、裝置綁定、Simulation �
         ("3:00", "環境", "M2 → Join 37 舒適度、Join 38 CO₂ 變化", False),
         ("3:50", "姿態辨識", "低頭、離座、拍照存 Discord 與 SQLite", False),
         ("5:00", "自動化", "一句中文建規則 → Join 34 判斷 → 流程", False),
-        ("6:00", "跨組介接", "別組 IDF → PeerMessage-O → 我們的 Discord", True),
+        (("6:00", "Discord 遠端", "手機 Discord 下指令 → IoTtalk → 電腦執行並回報", True) if PROPOSAL else
+         ("6:00", "跨組介接", "別組 IDF → PeerMessage-O → 我們的 Discord", True)),
         ("7:00", "結語", "分工、限制、未來", False)]
 for i, (tm, t, b, hot) in enumerate(plan):
     col, row = i % 4, i // 4
@@ -579,11 +586,11 @@ table(s, X0, 3.1, [4.4, 1.1, 6.53], [
 
 # ======================================================================= P1
 s = slide("15 · TIMELINE", [("時程", False), ("規劃", True)],
-          "時程規劃。12/16 上傳提案並在線上課程互看投影片，找要介接的組；12/16 到 12/20 跟對方實際接線並測試；"
+          "時程規劃。12/16 上傳提案並在線上課程互看投影片；12/16 到 12/20 把全部功能經 IoTtalk 再測一次；"
           "12/21、12/22 錄 Demo 和報告影片；12/23 下午 1:20 前上傳影片、投影片和原始碼。",
           only="proposal")
-tl = [("12/16", "提案上傳", "互看投影片，找介接的組", True),
-      ("12/16–12/20", "跨組實測", "雙方 Join 接起來，Discord／控制台驗收", False),
+tl = [("12/16", "提案上傳", "線上課程互看投影片", True),
+      ("12/16–12/20", "整合測試", "全部功能經 IoTtalk 端到端再測一次", False),
       ("12/21–12/22", "錄影", "Demo 錄影＋簡報講解，畫面去除私人資訊", False),
       ("12/23 13:20", "繳交", "影片、投影片、原始碼 zip 上傳 E3", False)]
 hline(s, X0, 3.35, XW, INK, 2.0)
@@ -595,25 +602,8 @@ for i, (d, t, b, hot) in enumerate(tl):
     dot.line.color.rgb, dot.line.width = INK, Pt(2)
     text(s, x, 2.55, 2.9, 0.5, d, 20, RUST if hot else INK, True)
     card(s, x, 3.85, 2.9, 2.0, f"MILESTONE 0{i + 1}", t, b, hot, title_size=16)
-text(s, X0, 6.2, XW, 0.5, "目前系統已可運作；提案後的時間主要用在跨組實測與錄影。", 12.5, MUTED)
+text(s, X0, 6.2, XW, 0.5, "目前系統已可運作；提案後的時間主要用在整合測試與錄影。", 12.5, MUTED)
 
-# ======================================================================= P2
-s = slide("16 · RISKS", [("預期挑戰與", False), ("對策", True)],
-          "預期挑戰。第一，同一個裝置能不能同時綁在兩個專案還不確定，所以準備兩種接法。第二，Bulb 每天重置後名稱會變，"
-          "我們只綁完整名稱，不會誤綁別組的燈。第三，M2 不一定在使用者旁邊，數值只當參考。第四，Webcam 涉及隱私，"
-          "影像只在本機推論，錄影時模糊處理。",
-          only="proposal")
-risks = [("RISK 01", "跨專案綁定", "一個裝置能否同時在兩個專案未知", "準備兩種接法：別組加我們的裝置，或我們加別組的裝置"),
-         ("RISK 02", "Bulb 每日重置", "05:00 後 Bulb 名稱改變、綁定消失", "自動重綁自己的裝置；Bulb 只綁完整名稱"),
-         ("RISK 03", "M2 位置", "M2 不一定在使用者旁邊", "數值只當參考，不做室內健康判斷"),
-         ("RISK 04", "隱私", "Webcam 畫面、Discord 訊息", "影像只在本機推論；Demo 畫面模糊私人資訊")]
-for i, (st, t, prob, fix) in enumerate(risks):
-    x, y = X0 + (i % 2) * 6.08, 1.55 + (i // 2) * 2.6
-    box(s, x, y, 5.95, 2.4)
-    eyebrow(s, x + 0.25, y + 0.2, st, MUTED, 5)
-    text(s, x + 0.25, y + 0.48, 5.4, 0.5, t, 17, INK, True)
-    text(s, x + 0.25, y + 1.02, 5.4, 1.3, [[("挑戰　", {"bold": True, "color": RUST}), (prob, {})],
-                                          [("對策　", {"bold": True, "color": RUST}), (fix, {})]], 12.5, INK, space=6)
 # ======================================================================= 17
 s = slide("16 · TEAM", [("分工與", False), ("貢獻比例", True)],
           "分工。這頁請組員一起確認後填上每個人的負責項目和貢獻百分比，12/23 的影片要說明每個人的貢獻。"
@@ -626,7 +616,7 @@ table(s, X0, 1.55, [2.6, 4.8, 1.6], [
     ["林佑家", "（待填）", "（待填）"]], rh=0.62, fs=13)
 eyebrow(s, 9.85, 1.55, "WORK PACKAGES", MUTED, 2.9)
 text(s, 9.85, 1.9, 2.83, 4.6, ["系統架構與 IoTtalk 裝置、Join", "Discord Bot", "網頁控制台（React）",
-                               "姿態辨識（MediaPipe）", "自動化規則與流程", "跨組介接與聯絡",
+                               "姿態辨識（MediaPipe）", "自動化規則與流程", "IoTtalk 端函式",
                                "測試與錄影", "簡報與報告"], 12.5, INK, bullet=True, space=7)
 insight(s, X0, 5.05, 9.0, 1.05, "貢獻比例由組員共同確認後再填，這份投影片不預設任何數字。", "TO DO")
 
