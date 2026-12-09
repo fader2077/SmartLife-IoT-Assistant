@@ -67,6 +67,8 @@ CTX = {
     "pose": ("姿態", "PRESENT / AWAY / POSTURE_WARNING"), "pose_score": ("姿勢分數", "0–100"),
     "distract_10m": ("低頭／轉頭提醒", "次／10 分"),
     "peer": ("別組數值", "PeerValue-O（跨組介接）"),
+    "hc_temp": ("新竹溫度", "°C（新竹測站，Join 43）"), "hc_hum": ("新竹濕度", "%（新竹測站，Join 44）"),
+    "window": ("開窗建議", "1 建議／0 不用（Join 42）"),
 }
 OPS = (">", ">=", "<", "<=", "==", "!=")
 
@@ -576,6 +578,18 @@ def context(now=None, need=()):
     except (OSError, ValueError, KeyError):
         pass
     try:
+        import info
+        h = info.station(now)
+        if "temp" in h:
+            c["hc_temp"] = h["temp"]
+        if "hum" in h:
+            c["hc_hum"] = h["hum"]
+        w = info._load().get("window", {})
+        if now - w.get("timestamp", 0) < info.STATION_TTL:
+            c["window"] = w["value"]
+    except Exception:
+        pass
+    try:
         import peerlink
         p = peerlink.peer_value(now)
         if p is not None:
@@ -948,6 +962,7 @@ def recover():
 NUM = r"(\d+(?:\.\d+)?)"
 METRICS = [  # (words, key) checked in order; longer phrases first
     (("30分後", "30分鐘後", "半小時後"), "co2_30m"),
+    (("新竹溫度", "新竹氣溫"), "hc_temp"), (("新竹濕度",), "hc_hum"),
     (("co2", "二氧化碳", "co₂"), "co2"), (("戶外溫度", "室外溫度", "外面溫度"), "outdoor"),
     (("溫度", "室溫", "氣溫"), "temp"), (("濕度",), "humidity"), (("降雨機率", "降雨", "下雨機率"), "rain"),
     (("舒適度",), "comfort"), (("cpu",), "cpu"), (("記憶體", "ram"), "mem"), (("公車",), "bus"),

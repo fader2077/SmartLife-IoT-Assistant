@@ -787,6 +787,69 @@
     11
    ]
   },
+  "Join 43": {
+   "inputs": {
+    "HsinchuWS_314833008.HC_Temperature_314833008": {
+     "arg": null,
+     "fn": {
+      "code": "def run(*args):\n    if not args or args[0] is None:\n        return None\n\n    return \"{}: {}\".format(idf_df_name_, args[0])",
+      "sha": "65f0636512c0"
+     },
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 44": {
+   "inputs": {
+    "HsinchuWS_314833008.HC_Humidity_314833008": {
+     "arg": null,
+     "fn": {
+      "code": "def run(*args):\n    if not args or args[0] is None:\n        return None\n\n    return \"{}: {}\".format(idf_df_name_, args[0])",
+      "sha": "65f0636512c0"
+     },
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 45": {
+   "inputs": {
+    "HsinchuWS_314833008.HC_Weather_314833008": {
+     "arg": null,
+     "fn": {
+      "code": "def run(*args):\n    if not args or args[0] is None:\n        return None\n\n    return \"{}: {}\".format(idf_df_name_, args[0])",
+      "sha": "65f0636512c0"
+     },
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
   "Join 5": {
    "inputs": {
     "m2hw7314833008.CO2_314833008": {
@@ -852,5 +915,5 @@
   }
  },
  "project": "1227",
- "taken": 1796817501.4089289
+ "taken": 1796835057.6081576
 }

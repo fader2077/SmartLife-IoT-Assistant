@@ -271,10 +271,7 @@ def receive_derived(name, value):
         return
     if not math.isfinite(v):
         return
-    try:
-        state = json.loads(DERIVED.read_text("utf-8"))
-    except (OSError, ValueError):
-        state = {}
+    state = _load()
     now = time.time()
     import iottalk_live
     if iottalk_live.sim_active() and name.startswith("rain"):   # SimPanel rain (Join 33)
@@ -333,6 +330,20 @@ def receive_derived(name, value):
                 if ch:
                     st.notify_direct(db, ch, f"☔ IoTtalk Join 30 判定：{home_place()} 未來 3 小時"
                                              f"降雨機率 {int(v)}%，出門帶傘。", "info", kind="rain_alert")
+    _save(state)
+    print("[Derived]", name, v, flush=True)
+
+
+def _load():
+    import json
+    try:
+        return json.loads(DERIVED.read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _save(state):
+    import json
     tmp = DERIVED.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, ensure_ascii=False), "utf-8")
     for i in range(10):                  # Windows: replace fails while being read
@@ -341,7 +352,40 @@ def receive_derived(name, value):
             break
         except PermissionError:
             time.sleep(0.05 * (i + 1))
-    print("[Derived]", name, v, flush=True)
+
+
+STATION = {"hc_temperature": "temp", "hc_humidity": "hum", "hc_weather": "weather"}
+STATION_TTL = 1800                   # the station posts every 10 min; older is stale
+
+
+def receive_station(name, value):
+    """Hsinchu cyber station value (Joins 43-45, via IoTtalk) -> outdoor_state.json
+    "hsinchu": {temp, hum, weather: {"value", "timestamp"}}."""
+    import math
+    key = next((k for p, k in STATION.items() if name.startswith(p)), None)
+    if not key:
+        return
+    value = value.strip()
+    if key != "weather":
+        try:
+            value = float(value)
+        except ValueError:
+            return
+        if not math.isfinite(value):
+            return
+    elif not value or len(value) > 20:
+        return
+    state = _load()
+    state.setdefault("hsinchu", {})[key] = {"value": value, "timestamp": time.time()}
+    _save(state)
+    print("[Station]", key, value, flush=True)
+
+
+def station(now=None):
+    """Fresh Hsinchu values {temp, hum, weather} (missing keys when stale)."""
+    now = time.time() if now is None else now
+    h = _load().get("hsinchu", {})
+    return {k: v["value"] for k, v in h.items() if now - v.get("timestamp", 0) < STATION_TTL}
 
 
 def home_place():

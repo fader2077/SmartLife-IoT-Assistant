@@ -266,8 +266,19 @@ async def weather(interaction: discord.Interaction):
         inline=False
     )
 
+    import info
+    h = info.station()                  # Hsinchu cyber station, Joins 43-45
+    if h:
+        parts = [f"{h['temp']:.1f} °C" if "temp" in h else None,
+                 f"濕度 {h['hum']:.0f}%" if "hum" in h else None, h.get("weather")]
+        w = info._load().get("window", {})
+        advice = ("　🪟 建議開窗" if w.get("value") == 1 else "　開窗建議：不需要") \
+            if time.time() - w.get("timestamp", 0) < info.STATION_TTL else ""
+        embed.add_field(name="🏫 新竹測站（氣象署 46757，經 IoTtalk Join 43–45）",
+                        value="　".join(p for p in parts if p) + advice, inline=False)
+
     embed.set_footer(
-        text="SmartLife V2 | 來源：M2 / IoTtalk"
+        text="SmartLife V2 | 來源：M2、新竹 Cyber 氣象站 / IoTtalk"
     )
 
     await interaction.response.send_message(embed=embed)

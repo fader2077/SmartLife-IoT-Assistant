@@ -41,4 +41,17 @@ for v in ("0", "1", "1", "1", "0", "1"):           # one notice for the first ch
     info.receive_derived("window_314833008", v)
 assert len(notices()) == 1 and "Join 42" in notices()[0], notices()
 assert json.loads(info.DERIVED.read_text("utf-8"))["window"]["value"] == 1
+# Joins 43-45: station values arrive as "<DF name>: <value>" (M2's IDF function)
+for name, v in (("hc_temperature_314833008", " 21.9"), ("hc_humidity_314833008", "89"),
+                ("hc_weather_314833008", " 陰"), ("hc_humidity_314833008", "nan"), ("hc_rain_314833008", "1")):
+    info.receive_station(name, v)
+assert info.station() == {"temp": 21.9, "hum": 89.0, "weather": "陰"}, info.station()
+assert info.station(now=__import__("time").time() + 3600) == {}          # stale after 30 min
+
+import automation
+automation.STATE = tmp / "auto_state.json"
+automation.init()
+ctx = automation.context()
+assert ctx["hc_temp"] == 21.9 and ctx["hc_hum"] == 89.0 and ctx["window"] == 1, ctx
+assert automation.parse_rule("新竹溫度超過 28 就提醒我")[0]["conds"] == [["hc_temp", ">", 28]]
 print("test_window PASS")

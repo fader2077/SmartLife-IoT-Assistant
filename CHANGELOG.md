@@ -485,3 +485,10 @@
 - The argument order IoTtalk delivers is CO2, humidity, temperature, weather (not the order passed when configuring): found with a probe join function read on the Monitor (`470.8 | 89.0 | 21.9 | 陰`), the function was rewritten for that order. Unused on the server: `window_314833008` (first order), `probe_args_314833008`.
 - Real E2E (19:57): station crawl -> IoTtalk Join 42 -> `Window_314833008: 0` at WeatherReceiver (CO2 470, Hsinchu 89 %). The "1" path is covered offline (`tests/test_window.py`, in CI); M2 CO2 has not reached 1000.
 - Project: 34 Joins, 18 device models (baseline saved). Dashboard IoTtalk tab watches Join 42. Slides: station in the architecture, device and Join tables, GUI reshot.
+
+## 2026-12-10 — Hsinchu station in the existing features (Joins 43-45)
+
+- Joins 43-45: HC_Temperature / HC_Humidity / HC_Weather each -> WeatherReceiver message-o with IDF function 979 (the same "<DF name>: <value>" function as M2's Joins 5-7). WeatherReceiver routes `hc_*` to `info.receive_station` -> outdoor_state.json "hsinchu" (30 min freshness). `info._load` / `_save` shared with `receive_derived`.
+- Used by: Discord `/weather` (field "新竹測站" + Join 42 window advice), Dashboard M2 card (two lines), automation context `hc_temp`, `hc_hum`, `window` with rule words 新竹溫度 / 新竹濕度.
+- Real E2E (00:48): crawl -> IoTtalk Joins 43-45 -> WeatherReceiver 21.3 C, 88 %, 陰; `/api/state` derived.hsinchu filled; Join 42 output 0. `tests/test_window.py` extended (station values, stale data, context, rule parsing).
+- Project: 37 Joins, 18 device models (baseline saved). Slides: 37 Joins, GUI reshot.

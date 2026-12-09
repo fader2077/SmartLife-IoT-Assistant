@@ -180,6 +180,7 @@ def link(c):
 
 
 HC_DM, HC_NAME = "HsinchuWeather_314833008", "HsinchuWS_314833008"
+M2_IDF_FN = 979          # IDF function of Joins 5-7: "{}: {}".format(idf_df_name_, x)
 HC_IDF = ["HC_Temperature_314833008", "HC_Humidity_314833008", "HC_Weather_314833008"]
 
 
@@ -206,8 +207,20 @@ def hsinchu(c):
     dfo = {rb.feature(f[0]): f[1] for f in o["p_idf_list"]}
     fid = find_fn(c, "windowadvice_314833008") or save_fn(c, "windowadvice_314833008", 0, info.WINDOW_FN)
     J = joins(c)
+    # Joins 43-45: each station value also reaches WeatherReceiver on its own,
+    # formatted by the same IDF function as M2's Joins 5-7 ("<DF name>: <value>").
+    for jn, f in zip(("Join 43", "Join 44", "Join 45"), HC_IDF):
+        if jn in J:
+            continue
+        print("move_in", post_json(c, "/move_in_df_function_list", "fn_info",
+                                   {"fn_id": M2_IDF_FN, "dfo_id": int(dfo[f])}))
+        na = connect(c, jn, max(i for _, i in J.values()) + 1, dfo[f], MSG_DFO)
+        configure(c, jn, na, [dfo[f]], [["sample"]], [M2_IDF_FN], None, [])
+        J = joins(c)
+        print(jn, stage(c, na))
     if "Join 42" in J:
         print("Join 42 exists", stage(c, J["Join 42"][0]))
+        c.restart()
         return
     ids = [CO2_DFO] + [dfo[f] for f in HC_IDF]
     idx = max(i for _, i in J.values()) + 1

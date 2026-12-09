@@ -11,7 +11,9 @@ const WXH = [['temperature', '溫度', '°C', 1], ['humidity', '濕度', '%', 1]
 // values computed inside IoTtalk (Join functions), stale after 5 min
 function Derived({d, now}) {
   const fresh = x => x && now - x.timestamp < 300;
-  const r = d?.rain, t = d?.temp_diff, cf = d?.comfort;
+  const r = d?.rain, t = d?.temp_diff, cf = d?.comfort, win = d?.window;
+  const hc = Object.fromEntries(Object.entries(d?.hsinchu || {}).filter(([, v]) => now - v.timestamp < 1800).map(([k, v]) => [k, v.value]));
+  const winFresh = win && now - win.timestamp < 1800;
   return (
     <div id="iotfx" className="derived">
       {fresh(r) ? <span className={r.alert ? 'warn' : ''}>{r.sim ? '🧪 模擬 ' : ''}☔ {r.place} 降雨 <b className="num">{r.value}%</b>
@@ -21,6 +23,10 @@ function Derived({d, now}) {
         : <span className="muted">🌡️ 溫差：等待 M2 與 InfoHub 都有新值</span>}
       {fresh(cf) ? <span className={cf.value < 60 ? 'warn' : ''}>😌 舒適度 <b className="num">{cf.value}</b>／100（Join 37：M2 溫度＋濕度＋CO₂）</span>
         : <span className="muted">😌 舒適度：等待 Join 37</span>}
+      {hc.temp != null ? <span id="hsinchu">🏫 新竹測站 <b className="num">{hc.temp.toFixed(1)}°C</b>{hc.hum != null && <> 濕度 <b className="num">{hc.hum.toFixed(0)}%</b></>} {hc.weather || ''}（Join 43–45）</span>
+        : <span className="muted">🏫 新竹測站：等待下一次爬蟲（每 10 分鐘）</span>}
+      {winFresh ? <span className={win.value === 1 ? 'warn' : ''}>🪟 開窗建議 <b>{win.value === 1 ? '建議開窗' : '不需要'}</b>（Join 42：M2 CO₂＋新竹天氣）</span>
+        : <span className="muted">🪟 開窗建議：等待 Join 42</span>}
     </div>
   );
 }
