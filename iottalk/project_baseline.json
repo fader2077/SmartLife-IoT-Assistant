@@ -6,33 +6,10 @@
     "Luminance-O"
    ]
   },
-  "GPS": {
-   "in": [
-    "Geolocation"
-   ]
-  },
-  "PhoneGPS_314833008": {
-   "in": [
-    "PhoneLocation-I_314833008"
-   ]
-  },
   "SimPanel_314833008": {
    "in": [
     "DiscordColor-I_314833008",
     "RainProb-I_314833008"
-   ]
-  },
-  "TripLogger_314833008": {
-   "out": [
-    "Location-O_314833008"
-   ]
-  },
-  "VoiceAssistant_314833008": {
-   "in": [
-    "VoiceCommand-I_314833008"
-   ],
-   "out": [
-    "VoiceControl-O_314833008"
    ]
   },
   "autoengine314833008": {
@@ -265,61 +242,6 @@
     11
    ]
   },
-  "Join 16": {
-   "inputs": {
-    "timerbridge314833008.TimerCommand-I_314833008": {
-     "arg": null,
-     "fn": null,
-     "info": [
-      "sample"
-     ]
-    }
-   },
-   "join_fn": null,
-   "odf": [
-    "VoiceAssistant_314833008.VoiceControl-O_314833008"
-   ],
-   "odf_info": [
-    11
-   ]
-  },
-  "Join 17": {
-   "inputs": {
-    "VoiceAssistant_314833008.VoiceCommand-I_314833008": {
-     "arg": null,
-     "fn": null,
-     "info": [
-      "sample"
-     ]
-    }
-   },
-   "join_fn": null,
-   "odf": [
-    "timerbridge314833008.TimerNotify-O_314833008"
-   ],
-   "odf_info": [
-    11
-   ]
-  },
-  "Join 18": {
-   "inputs": {
-    "GPS.Geolocation": {
-     "arg": null,
-     "fn": null,
-     "info": [
-      "sample",
-      "sample"
-     ]
-    }
-   },
-   "join_fn": null,
-   "odf": [
-    "TripLogger_314833008.Location-O_314833008"
-   ],
-   "odf_info": [
-    985
-   ]
-  },
   "Join 19": {
    "inputs": {
     "timerbridge314833008.TimerCommand-I_314833008": {
@@ -373,24 +295,6 @@
    "join_fn": null,
    "odf": [
     "timerbridge314833008.TimerNotify-O_314833008"
-   ],
-   "odf_info": [
-    11
-   ]
-  },
-  "Join 21": {
-   "inputs": {
-    "PhoneGPS_314833008.PhoneLocation-I_314833008": {
-     "arg": null,
-     "fn": null,
-     "info": [
-      "sample"
-     ]
-    }
-   },
-   "join_fn": null,
-   "odf": [
-    "TripLogger_314833008.Location-O_314833008"
    ],
    "odf_info": [
     11
@@ -899,5 +803,5 @@
   }
  },
  "project": "1227",
- "taken": 1796736184.2699375
+ "taken": 1796787199.9137268
 }

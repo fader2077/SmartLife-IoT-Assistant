@@ -471,3 +471,9 @@
 - Self-test Join 40 FocusMode-I -> PeerValue-O and Join 41 LifeEvent-I -> PeerMessage-O. Real E2E (21:14-21:19): idle 0 arrived as PeerValue 0; break and stop arrived as BREAK and IDLE. Our own events coming back are marked loopback (Dashboard only). The first BREAK before the fix below posted one test notice to Discord.
 - Fix during the test: three IDFs (main loop) and the ODFs (MQTT thread) rewrote the same JSON file; a read during `os.replace` returned `{}` and dropped keys. The DA now keeps the state in memory behind one lock and only writes the file; other processes only read it.
 - `iottalk_rebind.OURS` gains `remotecontrol314833008` (it was missing, so Remote_control stayed unbound after the daily reset) and `smartlifelink314833008`. Supervisor service `link`. Dashboard IoTtalk tab card 75, `GET /api/peer`. Project baseline saved (37 joins, 21 device models). Test `tests/test_peerlink.py` (in CI).
+
+## 2026-12-09 — IoTtalk project pruned to current features
+
+- Removed from `SmartLife_314833008` (cancelled 2026-11-26, never bound): Joins 16 (TimerCommand-I -> VoiceAssistant VoiceControl-O), 17 (VoiceCommand-I -> TimerNotify-O), 18 (GPS Geolocation -> TripLogger Location-O), 21 (PhoneGPS PhoneLocation-I -> TripLogger Location-O) and the blocks GPS, PhoneGPS_314833008, TripLogger_314833008, VoiceAssistant_314833008 (in and out). The DMs and DFs still exist on the server; the code and folders stay as history. The previous project layout is the baseline in git before this commit.
+- Project now: 33 Joins, 17 device models (`iottalk/project_baseline.json` saved). Verified after the change: all own devices bound, Dashboard "燈光變藍色" -> IoTtalk -> Bulb 5e76 turned blue, then back to white.
+- Slides: IoTtalk GUI reshot (2x, split at a block gap), counts updated to 33 / 17 in both decks.
