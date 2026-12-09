@@ -49,7 +49,7 @@ def message_o_314833008_v2(data):
         import remote
         remote.receive(value.strip())
         return
-    if name.startswith(("rainprob", "rainalert", "tempdiff", "comfort", "airjump")):
+    if name.startswith(("rainprob", "rainalert", "tempdiff", "comfort", "airjump", "window")):
         import info
         info.receive_derived(name, value.strip())
         return

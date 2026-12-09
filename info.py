@@ -243,6 +243,21 @@ def home():
 DERIVED = st.DATA / "outdoor_state.json"
 ALERT_GAP = 3 * 3600                 # one rain notice per 3 h at most
 
+# Join 42 join function (uploaded as-is; tests run it here). Indoor M2 CO2 vs
+# the Hsinchu cyber station (HW10, CWA 46757): open the window only when the
+# air inside is stale and outside is mild, not too humid and not raining.
+# Argument order as IoTtalk delivers it (checked 2026-12-09 with a probe function
+# on the Monitor): CO2 (ppm), outdoor humidity (%), outdoor temperature (C), weather text.
+WINDOW_FN = '''def run(*args):
+    # SmartLife window advice (Join 42): M2 CO2 + Hsinchu station
+    if len(args) < 4 or args[0] is None or args[1] is None or args[2] is None:
+        return None
+    co2, h, t = float(args[0]), float(args[1]), float(args[2])
+    w = args[3] or u''
+    mild = 15 <= t <= 30 and h < 85 and u'\\u96e8' not in w
+    return "Window_314833008: {}".format(1 if co2 >= 1000 and mild else 0)
+'''
+
 
 def receive_derived(name, value):
     """WeatherReceiver ODF got a value computed by an IoTtalk function:
@@ -280,6 +295,19 @@ def receive_derived(name, value):
         state["temp_diff"] = {"value": round(v, 1), "timestamp": now}
     elif name.startswith("comfort"):                # Join 37 join function (3 M2 inputs)
         state["comfort"] = {"value": round(v), "timestamp": now}
+    elif name.startswith("window"):                 # Join 42: M2 CO2 + Hsinchu station
+        old = state.get("window", {})
+        last = old.get("alerted", 0)
+        alert = v >= 1 and old.get("value") != 1 and now - last > ALERT_GAP
+        state["window"] = {"value": int(v), "timestamp": now, "alerted": now if alert else last}
+        if alert:
+            with st.database() as db:
+                r = db.execute("SELECT channel FROM timer_commands WHERE channel != '' "
+                               "ORDER BY created DESC LIMIT 1").fetchone()
+                ch = os.getenv("SMARTLIFE_CHANNEL_ID") or (r["channel"] if r else "")
+                if ch:
+                    st.notify_direct(db, ch, "🪟 IoTtalk Join 42：室內 CO₂ 偏高，新竹戶外溫濕度適中、沒有下雨，"
+                                             "建議開窗通風。", "info", kind="window")
     elif name.startswith("airjump"):    # Join 38: CO2 in variant mode, |change| >= 15 ppm
         last = state.get("co2_jump", {}).get("alerted", 0)
         state["co2_jump"] = {"value": round(v, 1), "timestamp": now,

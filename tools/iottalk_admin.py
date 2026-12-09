@@ -179,6 +179,47 @@ def link(c):
     print("objects", i["p_dm_name"], o["p_dm_name"])
 
 
+HC_DM, HC_NAME = "HsinchuWeather_314833008", "HsinchuWS_314833008"
+HC_IDF = ["HC_Temperature_314833008", "HC_Humidity_314833008", "HC_Weather_314833008"]
+
+
+def hsinchu(c):
+    """2026-12-09: the HW10 cyber weather station (Hsinchu, CWA 46757) in this
+    project, and Join 42 = M2 CO2 + station temperature, humidity, weather ->
+    join function window_314833008 -> WeatherReceiver message-o (info.py)."""
+    import info
+
+    def obj():
+        return next((o for o in c.reload()["in_device"]
+                     if o["p_dm_name"][0] in (HC_DM, HC_NAME)), None)
+    o = obj()
+    if not o:
+        print("create_device_object", post_json(c, "/create_device_object", "dm_info",
+              {"p_id": P, "dm_name": HC_DM, "idf_list": HC_IDF, "odf_list": []}))
+        o = obj()
+    if o["p_dm_name"][0] != HC_NAME:
+        d = [x for x in c.candidates(o["in_do_id"], [rb.feature(f[0]) for f in o["p_idf_list"]]) if x[0] == HC_NAME]
+        print("candidates match", d)
+        if len(d) == 1:
+            c.bind(o["in_do_id"], d[0][0], d[0][2])
+    o = obj()
+    dfo = {rb.feature(f[0]): f[1] for f in o["p_idf_list"]}
+    fid = find_fn(c, "windowadvice_314833008") or save_fn(c, "windowadvice_314833008", 0, info.WINDOW_FN)
+    J = joins(c)
+    if "Join 42" in J:
+        print("Join 42 exists", stage(c, J["Join 42"][0]))
+        return
+    ids = [CO2_DFO] + [dfo[f] for f in HC_IDF]
+    idx = max(i for _, i in J.values()) + 1
+    na = connect(c, "Join 42", idx, ids[0], MSG_DFO)
+    for d in ids[1:]:
+        c.post("/save_circle_connect_setting", {"circle_connect_info": json.dumps(
+            {"connect_info": [str(idx), str(na), str(d)], "p_id": P})})
+    configure(c, "Join 42", na, ids, [["sample"]] * 4, [-1] * 4, fid, [1, 2, 3, 4])
+    c.restart()
+    print("bound", o["p_dm_name"], stage(c, na))
+
+
 def main(step):
     c = client()
     J = joins(c)
@@ -216,6 +257,8 @@ def main(step):
                 print("bound", d)
     elif step == "link":
         link(c)
+    elif step == "hsinchu":
+        hsinchu(c)
     elif step == "join38":
         if "Join 38" in J:
             print("Join 38 exists", stage(c, J["Join 38"][0]))

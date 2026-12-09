@@ -2,6 +2,8 @@
 
 最後更新：2026-12-09
 
+- 2026-12-09 晚：HW10 新竹 Cyber 氣象站接進專案（`hsinchuws314833008\`，supervisor 服務 `hsinchu`），Join 42 開窗建議（M2 CO₂＋新竹濕度、溫度、天氣），真實 E2E 輸出 0 正確；輸出 1 的情況只有離線測試。34 條 Join、18 個裝置模型。HW10 專案的氣象站視窗已關，同一裝置只跑 SmartLife 這份。
+
 - 2026-12-09 IoTtalk 專案拿掉已取消的功能：Join 16、17、18、21 與 GPS、PhoneGPS、TripLogger、VoiceAssistant 方塊。現在 33 條 Join、17 個裝置模型，基準已更新；Bulb 實測仍正常。提案簡報 12 頁（`tools/make_slides.py proposal`）。
 
 - 2026-12-09 簡報：`tools/make_slides.py` 改成 Open Design「knowledge-arch-blueprint」風格，`docs/SmartLife_期末簡報.pptx` 19 頁（含 IoTtalk GUI 截圖、DF／Join 表、參考文獻、跨組介接、Demo 計畫）。分工與貢獻 % 留給組員填。05:00 重置後 Remote_control、SmartLifeLink、Bulb 都沒綁：bot 是在 12-08 改白名單之前啟動的，已重啟 bot 並手動綁回，Bulb 是 `5e76.Bulb`。

@@ -477,3 +477,11 @@
 - Removed from `SmartLife_314833008` (cancelled 2026-11-26, never bound): Joins 16 (TimerCommand-I -> VoiceAssistant VoiceControl-O), 17 (VoiceCommand-I -> TimerNotify-O), 18 (GPS Geolocation -> TripLogger Location-O), 21 (PhoneGPS PhoneLocation-I -> TripLogger Location-O) and the blocks GPS, PhoneGPS_314833008, TripLogger_314833008, VoiceAssistant_314833008 (in and out). The DMs and DFs still exist on the server; the code and folders stay as history. The previous project layout is the baseline in git before this commit.
 - Project now: 33 Joins, 17 device models (`iottalk/project_baseline.json` saved). Verified after the change: all own devices bound, Dashboard "燈光變藍色" -> IoTtalk -> Bulb 5e76 turned blue, then back to white.
 - Slides: IoTtalk GUI reshot (2x, split at a block gap), counts updated to 33 / 17 in both decks.
+
+## 2026-12-09 — Hsinchu cyber weather station (HW10) and Join 42 window advice
+
+- HW10's station (Selenium crawl of CWA Hsinchu 46757 every 10 min, device `HsinchuWS_314833008`, id `hsinchuws314833008`) moved into `hsinchuws314833008\` under the supervisor (service `hsinchu`); the HW10 window copy was stopped so the device runs once. Python 3.13 gains selenium, beautifulsoup4, lxml. `iottalk_rebind.OURS` gains the device.
+- Project block `HsinchuWeather_314833008` with HC_Temperature / HC_Humidity / HC_Weather. Join 42: M2 CO2 + those three -> join function `windowadvice_314833008` (fn 1082) -> WeatherReceiver -> `info.receive_derived` ("window"): Discord advice once per change (3 h gap) when CO2 >= 1000 and outside 15-30 C, humidity < 85 %, no rain in the weather text.
+- The argument order IoTtalk delivers is CO2, humidity, temperature, weather (not the order passed when configuring): found with a probe join function read on the Monitor (`470.8 | 89.0 | 21.9 | 陰`), the function was rewritten for that order. Unused on the server: `window_314833008` (first order), `probe_args_314833008`.
+- Real E2E (19:57): station crawl -> IoTtalk Join 42 -> `Window_314833008: 0` at WeatherReceiver (CO2 470, Hsinchu 89 %). The "1" path is covered offline (`tests/test_window.py`, in CI); M2 CO2 has not reached 1000.
+- Project: 34 Joins, 18 device models (baseline saved). Dashboard IoTtalk tab watches Join 42. Slides: station in the architecture, device and Join tables, GUI reshot.

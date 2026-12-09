@@ -44,6 +44,7 @@ jobs:
           python tests/test_autostart.py
           python tests/test_split_host.py
           python tests/test_peerlink.py
+          python tests/test_window.py
 
   docker:
     needs: test

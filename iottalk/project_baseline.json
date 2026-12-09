@@ -6,6 +6,13 @@
     "Luminance-O"
    ]
   },
+  "HsinchuWS_314833008": {
+   "in": [
+    "HC_Humidity_314833008",
+    "HC_Temperature_314833008",
+    "HC_Weather_314833008"
+   ]
+  },
   "SimPanel_314833008": {
    "in": [
     "DiscordColor-I_314833008",
@@ -738,6 +745,48 @@
     11
    ]
   },
+  "Join 42": {
+   "inputs": {
+    "HsinchuWS_314833008.HC_Humidity_314833008": {
+     "arg": 2,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    },
+    "HsinchuWS_314833008.HC_Temperature_314833008": {
+     "arg": 3,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    },
+    "HsinchuWS_314833008.HC_Weather_314833008": {
+     "arg": 4,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    },
+    "m2hw7314833008.CO2_314833008": {
+     "arg": 1,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": {
+    "code": "def run(*args):\n    # SmartLife window advice (Join 42): M2 CO2 + Hsinchu station\n    if len(args) < 4 or args[0] is None or args[1] is None or args[2] is None:\n        return None\n    co2, h, t = float(args[0]), float(args[1]), float(args[2])\n    w = args[3] or u''\n    mild = 15 <= t <= 30 and h < 85 and u'\\u96e8' not in w\n    return \"Window_314833008: {}\".format(1 if co2 >= 1000 and mild else 0)\n",
+    "sha": "274f51bd5989"
+   },
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
   "Join 5": {
    "inputs": {
     "m2hw7314833008.CO2_314833008": {
@@ -803,5 +852,5 @@
   }
  },
  "project": "1227",
- "taken": 1796787199.9137268
+ "taken": 1796817501.4089289
 }

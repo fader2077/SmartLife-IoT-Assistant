@@ -15,6 +15,8 @@ Two versions from one script:
       timeline, risks, division of labour. No results / screenshots-of-results slides.
   .venv-docs\\Scripts\\python.exe tools\\make_slides.py           -> docs/SmartLife_期末簡報.pptx
       12/23 final deck with protocol, UI screenshots, pose, test results, limits.
+An extra argument ending in .pptx names the output file in docs/ instead
+(e.g. `make_slides.py proposal SmartLife_提案簡報3.pptx`).
 """
 import sys
 import re
@@ -31,7 +33,8 @@ from pptx.util import Inches, Pt
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 PROPOSAL = "proposal" in sys.argv[1:]
-OUT = DOCS / ("SmartLife_提案簡報.pptx" if PROPOSAL else "SmartLife_期末簡報.pptx")
+OUT = next((DOCS / arg for arg in sys.argv[1:] if arg.endswith(".pptx")),
+           DOCS / ("SmartLife_提案簡報.pptx" if PROPOSAL else "SmartLife_期末簡報.pptx"))
 
 CREAM = RGBColor(0xF0, 0xEA, 0xE0)
 GRID = RGBColor(0xE6, 0xDD, 0xCF)
@@ -276,7 +279,7 @@ hline(s, X0 + 3.1, 4.72, XW - 3.1)
 eyebrow(s, X0, 4.6, "PIPELINE · END-TO-END", MUTED)
 steps = [("STEP 01", "輸入", "Discord 斜線指令、網頁控制台、M2、Webcam", False, 2.75),
          ("STEP 02", "IDF", "Python DA 把指令或感測值送進 IoTtalk", False, 2.75),
-         ("STEP 03 · CORE", "IoTtalk Join", "33 條 Join；IDF／Join 函式在伺服器上運算", True, 3.4),
+         ("STEP 03 · CORE", "IoTtalk Join", "34 條 Join；IDF／Join 函式在伺服器上運算", True, 3.4),
          ("STEP 04", "ODF → 裝置", "燈泡、電腦、音樂、通知；結果再回報", False, 2.75)]
 x = X0
 for st, t, b, hot, w in steps:
@@ -307,18 +310,17 @@ text(s, X0, 5.42, 8.3, 1.4, [
 insight(s, 9.4, 5.15, 3.28, 1.55, "電腦本身就是 IoT 裝置：輸入、運算、輸出都能接上 IoTtalk。", "IDEA")
 
 # ======================================================================= 3
-s = slide("02 · RELATED WORK", [("參考專題與", False), ("技術基礎", True)],
-          "相關應用：參考的 Hikari 專題用 Arduino 與 Node-RED 做語音助理，我們改用 IoTtalk 和電腦本身。"
-          "IoTtalk 的核心概念是 IDF 與 ODF 透過 Join 連接，可以在 Join 上掛函式做轉換，這張圖是依論文 [1] 的概念重畫。"
-          "姿態辨識使用 Google 的 BlazePose [5]（MediaPipe），在本機即時推論 33 個關鍵點。")
-table(s, X0, 1.6, [1.55, 2.45, 2.75], [
-    ["", "Hikari 專題 [3]", "SmartLife Desktop"],
-    ["平台", "Arduino、Node-RED", "IoTtalk（class.iottalk.tw）"],
-    ["操作介面", "語音助理", "Discord 100 指令＋網頁控制台"],
-    ["硬體", "需另購感測模組", "不另購：電腦、Bulb、M2"],
-    ["自動化", "程式內固定流程", "規則在 IoTtalk Join 函式判斷"],
-    ["姿態", "有", "MediaPipe 本機推論，不上傳影像"],
-    *([] if PROPOSAL else [["跨組", "—", "公開 SmartLifeLink IDF／ODF"]])], rh=0.42, fs=11.5)
+s = slide("02 · RELATED WORK", [("相關研究與", False), ("技術基礎", True)],
+          "技術基礎：IoTtalk 的核心概念是 IDF 與 ODF 透過 Join 連接，可以在 Join 上掛函式做轉換，這張圖是依論文 [1] 的概念重畫。"
+          "姿態辨識使用 Google 的 BlazePose [4]（MediaPipe），在本機即時推論 33 個關鍵點。"
+          "其他用到的函式庫、開放資料與 Windows 介面列在左邊的表裡，對應參考文獻 [5] 到 [7]。")
+table(s, X0, 1.6, [2.45, 3.5, 0.8], [
+    ["技術", "在本專題的角色", "文獻"],
+    ["IoTtalk 平台", "IDF／ODF 經 Join 連接，Join 函式判斷規則", "[1] [2]"],
+    ["MediaPipe BlazePose", "本機推論 33 個關鍵點，不上傳影像", "[3] [4]"],
+    ["discord.py、psutil、SQLite", "Discord 指令、電腦監控、資料儲存", "[5]"],
+    ["氣象署、TDX 開放資料", "天氣與交通資訊", "[6]"],
+    ["Windows 媒體工作階段", "背景音樂控制，不用 Spotify Web API", "[7]"]], rh=0.55, fs=11.5)
 eyebrow(s, 7.75, 1.6, "FIG 1 · IOTTALK 概念（依 [1] 重繪）", MUTED, 5)
 bx = 7.75
 box(s, bx, 2.0, 1.3, 1.05)
@@ -330,35 +332,36 @@ text(s, bx + 3.6, 2.2, 1.3, 0.8, [[("Device B", {"bold": True})], [("ODF", {"mon
 arrow(s, bx + 1.3, 2.52, bx + 1.65, 2.52)
 arrow(s, bx + 3.25, 2.52, bx + 3.6, 2.52)
 text(s, bx, 3.25, 4.93, 0.6, "裝置只描述自己的輸入／輸出（DF）；換連線只改 Join，不改裝置程式。", 10.5, MUTED)
-eyebrow(s, 7.75, 3.95, "FIG 2 · BLAZEPOSE [5] 關鍵點（本專題畫面）", MUTED, 5)
+eyebrow(s, 7.75, 3.95, "FIG 2 · BLAZEPOSE [4] 關鍵點（本專題畫面）", MUTED, 5)
 picture(s, FIGS / "pose_demo.png", 7.75, 4.28, 4.93, 2.35,
         "示範人物：Wikimedia Commons 公有領域影片（CDC），非本人")
 
 # ======================================================================= 4
 s = slide("03 · ARCHITECTURE", [("輸入 → ", False), ("IoTtalk", True), (" → 輸出", False)],
           "系統架構。左邊是所有輸入：Discord、網頁控制台、M2、Webcam、計時排程，以及別組的 IDF。"
-          "中間全部經過 IoTtalk 專案 SmartLife_314833008，共 33 條 Join、17 個裝置模型。右邊是輸出：燈泡、Windows 電腦、"
+          "中間全部經過 IoTtalk 專案 SmartLife_314833008，共 34 條 Join、17 個裝置模型。右邊是輸出：燈泡、Windows 電腦、"
           "本機音樂、通知，以及別組的 ODF。命令走 TimerCommand-I，事件走 TimerNotify-O，沒有繞過 IoTtalk 的捷徑。")
-ins = ["Discord 斜線指令（100 個）", "網頁控制台（React）", "M2 微氣象站", "Webcam 姿態（本機推論）",
+ins = ["Discord 斜線指令（100 個）", "網頁控制台（React）", "M2 微氣象站", "新竹 Cyber 氣象站（爬蟲）",
+       "Webcam 姿態（本機推論）",
        "計時器・提醒・鬧鐘"] + ([] if PROPOSAL else ["別組的 IDF"])
 outs = ["IoTtalk Bulb（顏色、亮度）", "Windows（音量、通知、視窗）", "本機音樂播放器", "Discord／控制台通知",
         "生活資訊（天氣、交通）"] + ([] if PROPOSAL else ["別組的 ODF"])
 eyebrow(s, X0, 1.55, "INPUT · IDF", MUTED, 3.4)
 eyebrow(s, 9.28, 1.55, "OUTPUT · ODF", MUTED, 3.4)
 for i, t in enumerate(ins):
-    y = 1.9 + i * 0.8
+    y = 1.9 + i * min(0.8, 4.4 / max(len(ins) - 1, 1))
     box(s, X0, y, 3.4, 0.62)
     text(s, X0 + 0.15, y, 3.1, 0.62, t, 12.5, INK, True, anchor=MSO_ANCHOR.MIDDLE)
     arrow(s, X0 + 3.4, y + 0.31, 4.55, 1.9 + 2.4)
 for i, t in enumerate(outs):
-    y = 1.9 + i * 0.8
+    y = 1.9 + i * min(0.8, 4.4 / max(len(outs) - 1, 1))
     box(s, 9.28, y, 3.4, 0.62)
     text(s, 9.43, y, 3.1, 0.62, t, 12.5, INK, True, anchor=MSO_ANCHOR.MIDDLE)
     arrow(s, 8.78, 1.9 + 2.4, 9.28, y + 0.31)
 box(s, 4.55, 1.85, 4.23, 4.85, RUST, None, radius=0.04)
 eyebrow(s, 4.8, 2.05, "CORE · SMARTLIFE_314833008", RGBColor(0xF6, 0xD5, 0xCF), 3.8)
 text(s, 4.8, 2.4, 3.8, 0.6, "IoTtalk", 30, PAPER, True)
-for i, (k, v) in enumerate([("33", "條 Join"), ("17", "個裝置模型"), ("6", "個 IoTtalk 端函式")]):
+for i, (k, v) in enumerate([("34", "條 Join"), ("18", "個裝置模型"), ("7", "個 IoTtalk 端函式")]):
     text(s, 4.8 + i * 1.3, 3.15, 1.3, 0.9, [[(k, {"size": 30, "bold": True})], [(v, {"size": 10.5})]], 12, PAPER)
 text(s, 4.8, 4.35, 3.8, 2.2, [
     [("命令", {"bold": True}), ("：TimerCommand-I → Join → 各裝置 ODF", {})],
@@ -383,6 +386,7 @@ table(s, X0, 1.5, [2.55, 3.5, 3.45, 2.53], [
     ["scenecontroller · infohub", "SceneResult-I、InfoResult-I", "SceneCommand-O、InfoRequest-O", "情境、生活資訊"],
     ["autoengine314833008", "Context-I、FlowResult-I", "RuleFired-O、FlowCommand-O", "規則與多步驟流程"],
     ["remotecontrol314833008", "Knob1、Knob2、Switch1", "（官方 Remote_control）", "虛擬遙控器（Join 39）"],
+    ["HsinchuWS_314833008", "HC_Temperature、HC_Humidity、HC_Weather", "（爬氣象署新竹測站）", "開窗建議（Join 42）"],
     *([] if PROPOSAL else [["smartlifelink314833008", "FocusMode-I、Comfort-I、LifeEvent-I", "PeerMessage-O、PeerValue-O", "跨組介接（Join 40、41）"]])],
     rh=0.39, fs=10.5, mono_cols=(0,))
 
@@ -394,7 +398,7 @@ s = slide("05 · IOTTALK GUI", [("IoTtalk 專案", False), ("連線頁", True)],
 picture(s, SHOT / "iottalk_gui_a.png", X0, 1.45, 4.25, 5.0, "上段：Bulb、M2、TimerBridge 命令分送")
 picture(s, SHOT / "iottalk_gui_b.png", X0 + 4.4, 1.45, 4.25, 5.0, "下段：各功能裝置與回報")
 lx = X0 + 8.95
-for i, (k, v) in enumerate([("33", "條 Join"), ("17", "個裝置模型")]):
+for i, (k, v) in enumerate([("34", "條 Join"), ("18", "個裝置模型")]):
     box(s, lx + i * 1.58, 1.45, 1.5, 1.15)
     text(s, lx + i * 1.58 + 0.15, 1.53, 1.3, 1.0, [[(k, {"size": 26, "bold": True, "color": RUST})], [(v, {"size": 10.5})]], 12, INK)
 eyebrow(s, lx, 2.85, "HOW TO READ", MUTED, 3.1)
@@ -417,6 +421,7 @@ table(s, X0, 1.5, [1.05, 3.75, 2.2, 5.03], [
     ["37", "M2 溫度＋濕度＋CO₂", "comfort（Join）", "三個輸入合成 0–100 舒適度"],
     ["38", "M2 CO₂（variant 模式）", "airjump", "IoTtalk 送「與上一筆的差」，|Δ| ≥ 15 ppm 才輸出"],
     ["39", "Knob1＋Knob2＋Switch1", "remote（Join）", "官方遙控器三個輸入合成一個指令"],
+    ["42", "M2 CO₂＋新竹濕度＋溫度＋天氣", "windowadvice（Join）", "室內 CO₂ 高、戶外溫和沒下雨 → 建議開窗"],
     *([] if PROPOSAL else [["40", "FocusMode-I", "x1", "跨組自我測試：讀書狀態 → PeerValue-O"],
                            ["41", "LifeEvent-I", "x1", "跨組自我測試：生活事件 → PeerMessage-O"]])],
     rh=0.48, fs=11.5, mono_cols=(2,))
@@ -485,7 +490,7 @@ s = slide("11 · POSE MONITOR", [("Webcam 姿態辨識：", False), ("只在本�
           "只有使用者按「拍照」時，才會把原圖與骨架圖傳到 Discord、存進後端 SQLite。", only="final")
 picture(s, FIGS / "pose_demo.png", X0, 1.5, 6.6, 3.7, "示範影片：在場、低頭、離座、回座（Wikimedia Commons 公有領域，CDC）")
 steps = [("STEP 01", "Webcam", "本機擷取畫面"),
-         ("STEP 02", "MediaPipe", "33 個關鍵點 [5]；校準正常姿勢"),
+         ("STEP 02", "MediaPipe", "33 個關鍵點 [4]；校準正常姿勢"),
          ("STEP 03 · CORE", "Posture-I", "只送狀態事件到 IoTtalk"),
          ("STEP 04", "通知＋規則", "Discord 提醒、AutoEngine 條件")]
 for i, (st, t, b) in enumerate(steps):
@@ -548,7 +553,7 @@ s = slide("14 · DEMO PLAN", [("Demo 計畫", True), ("（12/23 影片）", Fals
           "Demo 計畫。影片依這個順序錄，每段都先在 IoTtalk 專案頁指出經過的 Join，再看結果。"
           "破壞性操作只在測試資料夾 pc_test 和測試視窗示範；畫面中的私人資訊會模糊處理。"
           "時間是規劃值，實際錄影時再調整。")
-plan = [("0:00", "IoTtalk 專案頁", "33 條 Join、裝置綁定、Simulation 關閉", False),
+plan = [("0:00", "IoTtalk 專案頁", "34 條 Join、裝置綁定、Simulation 關閉", False),
         ("0:40", "燈光", "Discord /light、控制台色塊 → Join 2 → Bulb", False),
         ("1:30", "讀書模式", "計時 → Bulb 變藍、音樂、專注；到期經 IoTtalk 通知", False),
         ("3:00", "環境", "M2 → Join 37 舒適度、Join 38 CO₂ 變化", False),
@@ -640,22 +645,21 @@ for i, (t, b) in enumerate([("跨組實測", "與至少一組完成雙向資料�
 
 # ======================================================================= 19
 s = slide("REFERENCES", [("參考文獻", True)],
-          "參考文獻。學術文獻是 IoTtalk 平台論文和 BlazePose 論文；其他是實作用到的官方文件、開放資料與參考專題。")
+          "參考文獻。學術文獻是 IoTtalk 平台論文和 BlazePose 論文；其他是實作用到的官方文件與開放資料。")
 refs = [
     "[1] Y.-B. Lin, Y.-W. Lin, C.-M. Huang, C.-Y. Chih, P. Lin, “IoTtalk: A Management Platform for Reconfigurable "
     "Sensor Devices,” IEEE Internet of Things Journal, vol. 4, no. 5, pp. 1552–1562, 2017. doi:10.1109/JIOT.2017.2682100",
     "[2] IoTtalk 操作手冊 https://iottalk.vip/static/iottalk/01/indexNew.html；Python DA "
     "https://github.com/IoTtalk/Dummy_Device_IoTtalk_v1_py",
-    "[3] Hikari 智慧語音助理（NTTU IoT Project 2024） https://github.com/kk98033/NTTU-IoT-Project-2024",
-    "[4] MediaPipe Pose Landmarker https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker",
-    "[5] V. Bazarevsky, I. Grishchenko, K. Raveendran, T. Zhu, F. Zhang, M. Grundmann, “BlazePose: On-device "
+    "[3] MediaPipe Pose Landmarker https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker",
+    "[4] V. Bazarevsky, I. Grishchenko, K. Raveendran, T. Zhu, F. Zhang, M. Grundmann, “BlazePose: On-device "
     "Real-time Body Pose tracking,” CVPR Workshop on CV for AR/VR, 2020. arXiv:2006.10204",
-    "[6] discord.py https://discordpy.readthedocs.io/；psutil https://psutil.readthedocs.io/；"
+    "[5] discord.py https://discordpy.readthedocs.io/；psutil https://psutil.readthedocs.io/；"
     "Python sqlite3 https://docs.python.org/3/library/sqlite3.html",
-    "[7] 中央氣象署開放資料 https://opendata.cwa.gov.tw/；TDX 運輸資料流通服務 https://tdx.transportdata.tw/",
-    "[8] Microsoft GlobalSystemMediaTransportControlsSessionManager（Windows 媒體工作階段）；"
+    "[6] 中央氣象署開放資料 https://opendata.cwa.gov.tw/；TDX 運輸資料流通服務 https://tdx.transportdata.tw/",
+    "[7] Microsoft GlobalSystemMediaTransportControlsSessionManager（Windows 媒體工作階段）；"
     "Spotify Developer Policy https://developer.spotify.com/policy",
-    "[9] 姿態示範影片：Wikimedia Commons 公有領域影片（U.S. CDC）",
+    "[8] 姿態示範影片：Wikimedia Commons 公有領域影片（U.S. CDC）",
 ]
 text(s, X0, 1.5, XW, 5.3, refs, 11.5, INK, space=7, line=1.1)
 
