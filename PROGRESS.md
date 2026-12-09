@@ -1,6 +1,8 @@
 # PROGRESS.md
 
-最後更新：2026-12-08 21:25
+最後更新：2026-12-09 11:15
+
+- 2026-12-09 簡報：`tools/make_slides.py` 改成 Open Design「knowledge-arch-blueprint」風格，`docs/SmartLife_期末簡報.pptx` 19 頁（含 IoTtalk GUI 截圖、DF／Join 表、參考文獻、跨組介接、Demo 計畫）。分工與貢獻 % 留給組員填。05:00 重置後 Remote_control、SmartLifeLink、Bulb 都沒綁：bot 是在 12-08 改白名單之前啟動的，已重啟 bot 並手動綁回，Bulb 是 `5e76.Bulb`。
 
 - 2026-12-08 跨組介接（評分 10%）：新裝置 SmartLifeLink（`smartlifelink314833008`），公開 3 個 IDF（FocusMode、Comfort、LifeEvent）和 2 個 ODF（PeerMessage、PeerValue），規格給別組看 `docs/INTERFACE.md`。自我測試 Join 40／41 真實 E2E PASS（待命 0、BREAK、IDLE 都經 IoTtalk 回來）。Dashboard「IoTtalk」分頁卡片 75。**還沒做：找到實際要接的別組，一起實測（也順便確認同一個裝置能否綁在兩個專案）。**
 
