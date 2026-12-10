@@ -56,7 +56,7 @@ SHOTS = ROOT / "evidence" / "desktop_shots"
 # song titles too: Discord log lines, the Desktop Controller line, the overview Spotify tile
 PRIVACY_JS = """() => setInterval(() => {
   document.querySelectorAll('#events li, #dlog li, #mtext, #funtext')
-    .forEach(li => { li.style.filter = /^(?![\\s\\S]*pc_test)[\\s\\S]*(📂|📁|🚀 開機|🎵|Spotify：)/u.test(li.textContent) ? 'blur(6px)' : ''; });
+    .forEach(li => { li.style.filter = /^(?![\\s\\S]*pc_test)[\\s\\S]*(📂|📁|🚀 開機|🎵|Spotify：|C: 已用|可清理|使用電腦 [0-9.]+ 小時)/u.test(li.textContent) ? 'blur(6px)' : ''; });
   document.querySelectorAll('#media').forEach(e => { e.style.filter = 'blur(8px)'; });
   document.querySelectorAll('div, span').forEach(e => { if (!e.childElementCount && e.textContent.trim() === 'Spotify')
     e.parentElement.style.filter = 'blur(8px)'; });
@@ -342,7 +342,7 @@ def dashboard(page, windows):
     page.evaluate(PRIVACY_JS)
     # the pose card shows the latest snapshot (the user's face): blurred here,
     # the real-person part is only in FULL (not committed)
-    page.add_style_tag(content="#pose_photo { filter: blur(14px); }")
+    page.add_style_tag(content="#pose_photo { visibility: hidden; }")   # even blurred, a face is a face
     page.wait_for_timeout(3500)
     cap(page, "Dashboard 用 React 加 Tailwind CSS 重寫：卡片依序亮起，背景光點是資料封包", 5)
     cap(page, "右上：真實 IoTtalk Bulb 網頁與桌面寵物；右下：bot 實際貼到 Discord 的訊息", 5)
@@ -371,6 +371,10 @@ def dashboard(page, windows):
     cap(page, "M2 卡片下方是 IoTtalk 端運算：Join 30 判斷降雨、Join 31 算溫差")
     show(page, "#iotfx", 3)
     cap(page, "Join 37 把 M2 溫度、濕度、CO₂ 三個輸入合在一起，在 IoTtalk 算出舒適度")
+    show(page, "#iotfx", 4)
+    cap(page, "新竹 Cyber 氣象站：爬氣象署新竹測站，經 IoTtalk Join 43–45 送進來")
+    show(page, "#hsinchu", 4)
+    cap(page, "Join 42：M2 CO₂ 加新竹溫濕度與天氣，在 IoTtalk 判斷要不要開窗")
     show(page, "#iotfx", 4)
     shot(page, "M2", "03_m2")
 
@@ -569,6 +573,10 @@ def dashboard(page, windows):
     show(page, "#iotbulb", 3)
     cap(page, "Join 即時數值：輸入經過 IoTtalk 函式後送到輸出")
     show(page, ".livetab", 4)
+    cap(page, "虛擬遙控器：IoTtalk 官方 Remote_control 的旋鈕與開關，Join 39 控制亮度與音量")
+    show(page, "section.mod:has(h2:has-text('虛擬遙控器'))", 4)
+    cap(page, "跨組介接 SmartLifeLink：公開的 IDF／ODF，別組在自己的專案加 Join 就能接")
+    show(page, "section.mod:has(h2:has-text('跨組介接'))", 4)
     cap(page, "Simulation 示範：開啟模擬，只驅動沒綁定的 SimPanel 方塊")
     page.click("#simbtn")
     page.wait_for_timeout(9000)
@@ -737,6 +745,8 @@ def main():
             side.add_style_tag(content=SIDE_CSS)
             side.evaluate(PRIVACY_JS)
             page = ctx.new_page()
+            page.goto("about:blank")              # first frame at full size (card was drawn at 1/4)
+            page.wait_for_timeout(800)
             if live:
                 page.bring_to_front()
             card(page, "SmartLife Desktop", ["基於 IoTtalk 的 Windows 智慧電腦管理與自動化系統",

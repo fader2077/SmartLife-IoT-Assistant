@@ -492,3 +492,10 @@
 - Used by: Discord `/weather` (field "新竹測站" + Join 42 window advice), Dashboard M2 card (two lines), automation context `hc_temp`, `hc_hum`, `window` with rule words 新竹溫度 / 新竹濕度.
 - Real E2E (00:48): crawl -> IoTtalk Joins 43-45 -> WeatherReceiver 21.3 C, 88 %, 陰; `/api/state` derived.hsinchu filled; Join 42 output 0. `tests/test_window.py` extended (station values, stale data, context, rule parsing).
 - Project: 37 Joins, 18 device models (baseline saved). Slides: 37 Joins, GUI reshot.
+
+## 2026-12-11 — Demo video re-recorded
+
+- `tools/record_demo.py`: the pose card snapshot (the user's face) is now hidden instead of blurred; Discord log lines with the C: cleanup list (personal file names) and daily app-usage summary are blurred; the opening card was drawn at 1/4 size for the first 8 s (fixed by opening about:blank first).
+- New segments: Hsinchu station (Joins 43-45), window advice (Join 42), virtual remote (Join 39), SmartLifeLink (Joins 40-41).
+- Run with `PYTHONIOENCODING=utf-8` when output goes to a file (narrate.py printed "CO₂" and crashed under cp950).
+- `docs/SmartLife_Desktop_Demo.mp4` now 15:42. Previous videos kept in `evidence/video_backup_1202/` (not committed).
