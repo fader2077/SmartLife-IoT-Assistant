@@ -34,6 +34,7 @@ Keys (free, the user's own, never logged): .env CWA_API_KEY / TDX_CLIENT_ID /
 TDX_CLIENT_SECRET, else the git-ignored files openweatherapi.txt (CWA),
 "Client Id.txt" and "Client Secret.txt" (TDX). Read-only public data.
 """
+import bisect
 import json
 import os
 import re
@@ -944,7 +945,8 @@ def game(value):
     worst = funhub.worst_case(key, pity, guar)
     marks = []
     for target in (0.5, 0.75, 0.9):                      # pulls needed for 50 / 75 / 90 %
-        n = next(n for n in range(worst + 1) if funhub.featured_chance(key, n, pity, guar) >= target)
+        # chance only grows with n: binary search (a linear scan took 2 min)
+        n = bisect.bisect_left(range(worst + 1), target, key=lambda n: funhub.featured_chance(key, n, pity, guar))
         marks.append((f"{int(target * 100)}%", n))
     marks.append(("100%（最差）", worst))
     need = lambda n: max(0, (n - have) * r["cost"] - cur % r["cost"])      # currency still missing
@@ -996,9 +998,12 @@ def receive_command(data):
         cmd = st.claim_command(db, data, "info")
         if not cmd:
             return
-    if cmd["action"] == "ask":          # AI agent: tens of seconds, keep the ODF callback free
-        threading.Thread(target=_answer, args=(cmd,), daemon=True).start()
-        return
+    # every command off the ODF callback: a slow one (AI agent; "game" took
+    # 1 min 53 s on 2026-12-11) stalled MQTT and InfoHub missed everything after it
+    threading.Thread(target=_answer if cmd["action"] == "ask" else _run, args=(cmd,), daemon=True).start()
+
+
+def _run(cmd):
     text, light, *more = execute(cmd["action"], cmd.get("value"), cmd.get("channel", ""))
     with st.database() as db:
         st.emit(db, cmd["id"], text, light=light, ack=True, source="info",

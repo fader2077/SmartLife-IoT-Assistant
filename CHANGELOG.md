@@ -540,3 +540,10 @@
 - Schedules by rules: 「每 N 小時／分鐘…」「每天早上 8 點…」「列出排程」「取消排程 N／全部」; table `agent_jobs`; the InfoHub scheduler thread only queues a new `ask` command when due (min 10 min, max 10 jobs).
 - Discord `/info kind:ask`. Admin gacha actions are refused from the AI text path.
 - Real E2E with synthetic speech (Windows zh-TW voice -> /api/voice): 3/3 questions answered through IoTtalk (station, BTC, PC); a schedule created by voice, made due, answered as "⏰ 排程 #1", then cancelled by text. `tests/test_agent.py` (CI), `tests/voice_ask_e2e.py` (manual, needs the running system).
+
+## 2026-12-11 — InfoHub no longer goes deaf on a slow command; demo re-recorded with the new features
+
+- Cause: the 抽卡規劃 ("game") answer took 1 min 53 s inside the IoTtalk ODF callback; MQTT stalled and InfoHub missed every command for about 5 min until the watchdog ping reconnected it (seen while recording the demo: weather, rate, news and an AI question all timed out).
+- `info.receive_command` now runs every command in its own thread (the AI agent already did). The pulls-needed search uses `bisect` (chance only grows with the number of pulls) instead of a linear scan; same numbers.
+- E2E: 抽卡規劃 then 天氣 two seconds later: the weather answer came back in 5.4 s while the plan was still being computed.
+- `tools/record_demo.py`: dated output names (`SmartLife_Desktop_Demo_<YYYYMMDD>.mp4`, earlier videos kept); new parts for the outdoor stations (Joins 46-50), the gacha admin (own drawing uploaded into the 5-star frame, forced result, +10 pulls) and the AI assistant (typed question, voice question with Windows speech fed to the browser as a fake microphone, schedule created / made due / cancelled). Gacha data and the station choice are restored at the end.

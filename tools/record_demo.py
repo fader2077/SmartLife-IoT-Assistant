@@ -25,7 +25,7 @@ clips are laid on one audio track at the moment their caption appeared.
 
 Run (docs venv has Playwright):
     .venv-docs\\Scripts\\python.exe tools\\record_demo.py
-Output: docs\\SmartLife_Desktop_Demo.mp4
+Output: docs\\SmartLife_Desktop_Demo_<YYYYMMDD>.mp4 (dated, earlier videos are kept)
 """
 import array
 import ast
@@ -35,6 +35,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 import wave
 from pathlib import Path
 
@@ -44,11 +45,18 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 from narrate import key
-OUT = ROOT / "docs" / "SmartLife_Desktop_Demo.mp4"
+# dated names: a new recording never overwrites an earlier one
+STAMP = time.strftime("%Y%m%d")
+OUT = ROOT / "docs" / f"SmartLife_Desktop_Demo_{STAMP}.mp4"
 # real-person pose recording (record_demo.py pose webcam); when it exists the
 # full demo skips the demo-clip pose part and FULL = OUT + this video
 POSE_LIVE = ROOT / "docs" / "SmartLife_Pose_Live.mp4"
-FULL = ROOT / "docs" / "SmartLife_Full_Demo.mp4"
+FULL = ROOT / "docs" / f"SmartLife_Full_Demo_{STAMP}.mp4"
+# voice question: Windows zh-TW speech fed to the browser as its microphone
+VOICE_Q = "戶外測站現在幾度？"
+MIC = Path(tempfile.gettempdir()) / "smartlife_mic.wav"
+MASCOT = Path(tempfile.gettempdir()) / "smartlife_mascot.png"   # original drawing for the card upload
+ADMIN_KEYS = ("gacha", "gacha_admin", "gacha_custom")             # restored after the demo
 W, H = 1440, 900
 DASH = "http://127.0.0.1:5000/"
 SHOTS = ROOT / "evidence" / "desktop_shots"
@@ -337,6 +345,142 @@ def pose_live(page):
     print("pose live section", round(time.time() - t), "s", flush=True)
 
 
+def rows(page, n, limit=40):
+    """Wait until the station comparison table has n rows (Join 50 arrived)."""
+    for _ in range(limit):
+        if page.locator("#stcompare tbody tr").count() == n:
+            return
+        page.wait_for_timeout(1000)
+    print("station rows not", n, flush=True)
+
+
+def gacha_admin(page):
+    cap(page, "扭蛋後台：自己決定機率、指定結果、固定 UP、加抽數，每個操作都經 IoTtalk FunHub")
+    page.locator("#gachaadmin").scroll_into_view_if_needed()
+    page.locator("#ar5").fill("10")
+    press(page, "套用", 4)
+    cap(page, "上傳一張自己畫的角色圖，自動套上和其他卡一樣的 5 星卡框")
+    page.locator("#aname").fill("小智慧")
+    page.select_option("#astars", "5")
+    page.set_input_files("#afile", str(MASCOT))
+    press(page, "加入卡池", 2)
+    page.locator("#gachaadmin figure img[alt='小智慧']").wait_for(timeout=30000)
+    show(page, "#gachaadmin .cards", 4)
+    cap(page, "指定下一抽就是這張新卡，再加 10 抽")
+    page.select_option("#aforce", "小智慧")
+    press(page, "加入", 1)
+    press(page, "送出", 4)
+    page.locator("#atk").fill("10")
+    press(page, "加抽數", 4)
+    show(page, "#tickets", 2)
+    cap(page, "十連：第一張就是指定的新卡")
+    press(page, "十連", 8)
+    show(page, "#funimg", 5)
+    shot(page, "扭蛋後台", "08b_gacha_admin")
+    cap(page, "恢復原本機率（Demo 結束後抽卡資料還原）")
+    press(page, "恢復原規則", 3)
+
+
+def info_text(page):
+    return page.evaluate("() => fetch('/api/state').then(r => r.json()).then(s => s.info_text || '')")
+
+
+def wait_info(page, before, want, limit=150):
+    """Wait for a new InfoHub answer (through Join 29) containing `want`."""
+    for _ in range(limit):
+        t = info_text(page)
+        if t != before and want in t:
+            return
+        page.wait_for_timeout(1000)
+    print("no answer with", want, flush=True)
+
+
+def ai(page):
+    page.locator("#ask").scroll_into_view_if_needed()
+    cap(page, "AI 助理：打字或用語音問，本機 LLM 自己挑工具查真實資料，只讀不控制任何東西")
+    page.locator("#askq").fill("比特幣現在多少？")
+    before = info_text(page)
+    press(page, "問", 2)
+    cap(page, "問題經 TimerCommand-I、Join 28 到 InfoHub，AI 查完幣價，答案經 Join 29 回來")
+    wait_info(page, before, "🤖")
+    show(page, "#inforesult",6)
+    cap(page, "語音提問：用 Windows 中文語音念出問題，當作麥克風輸入（模擬錄音）")
+    before = info_text(page)
+    page.locator("#askmic").evaluate(MARK_JS)
+    page.click("#askmic")
+    with wave.open(str(MIC)) as w:                 # the question is heard in the video too
+        dur = w.getnframes() / w.getframerate() - 4  # minus the trailing silence
+    SPOKEN.append((time.time() - CLOCK["t0"], MIC))
+    page.wait_for_timeout(int((dur + 1) * 1000))
+    page.click("#askmic")
+    CLOCK["free"] = time.time() + 0.3
+    page.wait_for_function("() => /已送出|沒有聽到/.test(document.getElementById('askmsg').textContent)", timeout=60000)
+    cap(page, "本機 faster-whisper 轉成文字，音檔立刻刪除，再一樣經 IoTtalk 問 AI")
+    show(page, "#askq", 3)
+    wait_info(page, before, "🤖")
+    show(page, "#inforesult",6)
+    cap(page, "自動排程：說或打「每 3 小時告訴我比特幣價格」，就建立排程")
+    before = info_text(page)
+    press(page, "每3小時告訴我比特幣價格", 2)
+    wait_info(page, before, "排程 #")
+    page.locator("#askjobs").wait_for(timeout=20000)
+    show(page, "#askjobs", 4)
+    cap(page, "示範：讓排程馬上到期，排程執行緒經 IoTtalk 再問一次 AI，答案也貼到 Discord")
+    before = info_text(page)
+    py("import smart_timer as st, time\n"
+       "with st.database() as db:\n"
+       "    db.execute('UPDATE agent_jobs SET next_at = ? WHERE id = (SELECT max(id) FROM agent_jobs)', (time.time() - 1,))")
+    wait_info(page, before, "⏰ 排程", 200)
+    show(page, "#inforesult",6)
+    shot(page, "AI 助理", "12b_ai")
+    cap(page, "取消排程也是一句話")
+    before = info_text(page)
+    page.locator("#askjobs button", has_text="取消").first.evaluate(MARK_JS)
+    page.locator("#askjobs button", has_text="取消").first.click()
+    wait_info(page, before, "已取消")
+    page.wait_for_timeout(11000)                   # jobs list refreshes every 10 s
+    show(page, "#inforesult",3)
+
+
+MASCOT_CODE = r"""
+import sys
+from PIL import Image, ImageDraw
+im = Image.new('RGBA', (600, 800), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+d.rounded_rectangle((150, 380, 450, 720), 60, fill=(70, 130, 220))           # body
+d.rounded_rectangle((120, 120, 480, 420), 80, fill=(235, 240, 245))          # head
+d.rounded_rectangle((170, 200, 430, 340), 50, fill=(30, 40, 60))             # face screen
+for x in (235, 365): d.ellipse((x - 28, 240, x + 28, 296), fill=(90, 230, 200))
+d.line((300, 120, 300, 60), fill=(235, 240, 245), width=14); d.ellipse((276, 30, 324, 78), fill=(242, 165, 65))
+d.ellipse((255, 470, 345, 560), fill=(242, 165, 65))                         # chest light
+im.save(sys.argv[1])
+"""
+
+
+def prepare_media():
+    """Synthetic microphone question and an original drawing for the card upload."""
+    raw = MIC.with_suffix(".raw.wav")
+    subprocess.run([str(ROOT / ".venv-voice" / "Scripts" / "python.exe"), "-c",
+                    f"import speech, sys; open(sys.argv[1], 'wb').write(speech.synthesize({VOICE_Q!r}))", str(raw)],
+                   cwd=ROOT, check=True)
+    subprocess.run([shutil.which("ffmpeg") or "ffmpeg", "-y", "-loglevel", "error", "-i", str(raw),
+                    "-ar", "24000", "-ac", "1", "-af", "adelay=300,apad=pad_dur=4", str(MIC)], check=True)
+    subprocess.run(["py", "-c", MASCOT_CODE, str(MASCOT)], cwd=ROOT, check=True)
+
+
+def keep_state(path, restore=False):
+    """Gacha data and the station choice as they were before the demo."""
+    if not restore:
+        py("import json, sys, summary\n"
+           f"json.dump({{k: summary.kv_get(k) for k in {ADMIN_KEYS!r}}}, open(r'{path}', 'w', encoding='utf-8'))")
+        shutil.copy(ROOT / "hsinchuws314833008" / "station.json", path.with_suffix(".station.json"))
+        return
+    py("import json, summary\n"
+       f"[summary.kv_set(k, v or '') for k, v in json.load(open(r'{path}', encoding='utf-8')).items()]")
+    st = json.loads(path.with_suffix(".station.json").read_text("utf-8"))
+    urllib.request.urlopen(urllib.request.Request(DASH + "api/station", json.dumps({"compare": st["compare"]}).encode(),
+                            {"Content-Type": "application/json"}), timeout=20)
+
+
 def dashboard(page, windows):
     page.goto(DASH + "#/overview")
     page.evaluate(PRIVACY_JS)
@@ -372,9 +516,27 @@ def dashboard(page, windows):
     show(page, "#iotfx", 3)
     cap(page, "Join 37 把 M2 溫度、濕度、CO₂ 三個輸入合在一起，在 IoTtalk 算出舒適度")
     show(page, "#iotfx", 4)
-    cap(page, "新竹 Cyber 氣象站：爬氣象署新竹測站，經 IoTtalk Join 43–45 送進來")
+    cap(page, "戶外氣象站：氣象署 876 個測站，依縣市、鄉鎮、測站下拉選，經 IoTtalk Join 46 切換")
+    page.locator("#stcounty").scroll_into_view_if_needed()
+    press(page, "清除比較", 2)
+    rows(page, 1)
+    page.select_option("#stcounty", "屏東縣")
+    page.wait_for_timeout(900)
+    page.select_option("#sttown", "屏東市")
+    page.select_option("#ststation", "C2R170")
+    press(page, "設為主站", 3)
+    cap(page, "加入比較：恆春、墾丁，最多 3 站，每次選擇都經 IoTtalk 送到測站裝置")
+    page.select_option("#sttown", "恆春鎮")
+    for sid, n in (("467590", 2), ("C0R690", 3)):
+        page.select_option("#ststation", sid)
+        press(page, "加入比較", 2)
+        rows(page, n)                                 # wait for Join 50 before the next one
+    cap(page, "比較表與 24 小時溫度圖由 Join 50 送來，主站名稱走 Join 48")
+    show(page, "#stcompare", 4)
+    show(page, "#stchart", 4)
+    cap(page, "Join 49 用 variant 模式：10 分鐘內變化 2 度以上才通知，剛切換測站不算")
     show(page, "#hsinchu", 4)
-    cap(page, "Join 42：M2 CO₂ 加新竹溫濕度與天氣，在 IoTtalk 判斷要不要開窗")
+    cap(page, "Join 42：M2 CO₂ 加戶外溫濕度與天氣，在 IoTtalk 判斷要不要開窗")
     show(page, "#iotfx", 4)
     shot(page, "M2", "03_m2")
 
@@ -499,6 +661,7 @@ def dashboard(page, windows):
     cap(page, "卡池一覽：本週 UP、兩種規則的機率與目前保底，抽到的卡會亮起來")
     page.locator("#gachapool").scroll_into_view_if_needed()
     show(page, "#gachapool", 5)
+    gacha_admin(page)
     cap(page, "星鐵、鳴潮：InfoHub 讀官方 YouTube 頻道的最新影片")
     page.locator("#games").scroll_into_view_if_needed()
     press(page, "崩壞：星穹鐵道 官方最新影片", 7)
@@ -540,7 +703,7 @@ def dashboard(page, windows):
     page.wait_for_timeout(1500)
     page.locator("#wdist").fill("大安區")
     press(page, "查天氣", 6)
-    show(page, "#infotext", 2)
+    show(page, "#inforesult",2)
     press(page, "最新地震", 6)
     cap(page, "匯率與新聞：幣別、車站、股票代號都有下拉選單，也可以自己輸入")
     press(page, "查匯率", 6)
@@ -564,6 +727,7 @@ def dashboard(page, windows):
     cap(page, "訂票只開官方網站，系統不代訂，因為要驗證碼、身分證和付款")
     show(page, "a.btn", 3)
     shot(page, "查詢結果", "12_info")
+    ai(page)
 
     # ---------- IoTtalk ----------
     tab(page, "iot", 4)
@@ -716,12 +880,17 @@ def main():
     subprocess.run([str(QWEN), str(ROOT / "tools" / "narrate.py"), str(lines), str(VOICE)],
                    cwd=ROOT, check=True)
     sandbox()
+    prepare_media()
+    keep = tmp / "keep.json"
+    keep_state(keep)
     windows = subprocess.Popen([sys.executable, "-c", "pass" if only_pose else TEST_WINDOWS],
                                cwd=ROOT)   # one process: kill() closes it
     previous = None
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(channel="msedge", headless=not live)
+            b = p.chromium.launch(channel="msedge", headless=not live, args=[
+                "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+                f"--use-file-for-fake-audio-capture={MIC}"])
             rec = lambda w, h, sub: b.new_context(viewport={"width": w, "height": h}, locale="zh-TW",
                                                   record_video_dir=str(tmp / sub),
                                                   record_video_size={"width": w, "height": h})
@@ -736,6 +905,7 @@ def main():
             pet_ctx = rec(240, 220, "pet")
             t_main = time.time()
             ctx = rec(W, H, "main")
+            ctx.grant_permissions(["microphone"], origin=DASH.rstrip("/"))
             CLOCK["t0"] = time.time()
             pet = pet_ctx.new_page()
             pet.goto(DASH + "#/overview")
@@ -770,7 +940,9 @@ def main():
                                      "Spotify 換歌與音量、睡前模式（會關螢幕）、真的清理 C 槽",
                                      "姿態辨識：接在後面的本人實拍片段",
                                      "實體燈泡需要硬體（IoTtalk Bulb 是網頁燈泡）",
-                                     "規則由 IoTtalk Join 34 判斷；舒適度由 Join 37 計算"], 3,
+                                     "規則由 IoTtalk Join 34 判斷；舒適度由 Join 37 計算",
+                                     "戶外測站切換與比較走 Join 46–50；AI 助理與排程走 Join 28／29",
+                                     "扭蛋後台的資料在 Demo 結束後還原"], 3,
                    say="Demo 結束。所有操作都經過 IoTtalk。刪除只在測試資料夾，視窗只動測試視窗。")
             voice(page, None)
             videos = [x.video.path() for x in (page, bulb, side, pet)]
@@ -779,6 +951,7 @@ def main():
             b.close()
     finally:
         windows.kill()
+        keep_state(keep, restore=True)
         if previous:
             bind_bulb(previous)                       # back to the user's own Bulb page
     main_v, bulb_v, side_v, pet_v = videos
