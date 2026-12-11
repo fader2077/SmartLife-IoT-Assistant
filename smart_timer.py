@@ -63,7 +63,8 @@ LIGHTS = {
 
 @contextmanager
 def database():
-    conn = sqlite3.connect(DB, timeout=5)
+    # 15 s: about 20 processes share this file; 5 s ran out while one was busy
+    conn = sqlite3.connect(DB, timeout=15)
     conn.row_factory = sqlite3.Row
     try:
         with conn:
@@ -72,7 +73,24 @@ def database():
         conn.close()
 
 
+def wal():
+    """WAL journal (stored in the file, so once is enough): readers no longer
+    block a writer. In the default rollback journal one process reading the
+    84 MB file held every other process's write back ("database is locked",
+    2026-12-11). Fails harmlessly while another process holds a lock; the
+    next init_db tries again."""
+    try:
+        conn = sqlite3.connect(DB, timeout=15)
+        try:
+            return conn.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+        finally:
+            conn.close()
+    except sqlite3.OperationalError:
+        return None
+
+
 def init_db():
+    wal()
     with database() as db:
         db.executescript("""
         CREATE TABLE IF NOT EXISTS timer_commands (

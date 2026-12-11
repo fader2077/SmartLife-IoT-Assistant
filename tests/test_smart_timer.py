@@ -167,4 +167,8 @@ with st.database() as db:
     db.execute("UPDATE timer_commands SET acknowledged = 1 WHERE id = ?", (a1,))
 assert st.next_command() is None
 
+# WAL journal after init_db (readers must not block writers)
+with st.database() as db:
+    assert db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+
 print("PASS test_smart_timer")

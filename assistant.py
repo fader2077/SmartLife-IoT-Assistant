@@ -97,7 +97,7 @@ def validate(intent):
                 re.fullmatch(r"[\w\s,，:：→>/\-]{0,40}", str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"],
                     "value": str(intent.get("value", "")).strip()}
-        if k == "power" and intent.get("action") in ("status", "price", "limit") and re.fullmatch(
+        if k == "power" and intent.get("action") in ("status", "price", "limit", "week") and re.fullmatch(
                 r"(auto|[0-9]{1,4}(\.[0-9]{1,2})?)?", str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"], "value": str(intent.get("value", ""))}
         if k == "auto" and intent.get("action") in ("flow", "stop", "flows", "rules") and re.fullmatch(

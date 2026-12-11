@@ -57,6 +57,8 @@ function Power({now}) {
         （{['低', '中', '高'][cost.level]}耗電）</span> : <span className="muted">等待 Join 53（每 30 秒）</span>}
       {jump && now - jump.timestamp < 1800 && <span className="ml-3 tag">Join 54（variant）30 秒內 {jump.value > 0 ? '+' : ''}{jump.value} W</span>}
     </div>
+    {r.apps?.length > 0 && <div id="papps" className="small mt-2">今天最耗電的程式（超出閒置的部分，CPU 依使用比例、顯卡依 GPU 使用率分攤）：
+      {r.apps.map(([a, wh, c]) => <span key={a} className="tag ml-2">{a} {wh} Wh ≈ {c} 元</span>)}</div>}
     {h.length > 1 && <div className="spark mt-2"><div className="muted small">24 小時耗電（每 10 分鐘平均，最高 {Math.round(hi)} W；左 24 小時前、右現在）</div>
       <svg id="pchart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="24 小時耗電">
         <polyline fill="none" stroke="var(--signal)" strokeWidth="2" vectorEffect="non-scaling-stroke"
@@ -68,9 +70,10 @@ function Power({now}) {
       <Btn intent={{intent: 'power', action: 'price', value: 'auto'}}>台電累進</Btn>
       <input id="plimit" style={{width: '6rem', flex: 'none'}} value={limit} onChange={e => setLimit(e.target.value.replace(/[^0-9]/g, ''))} placeholder={`${r.limit} W`} aria-label="耗電提醒門檻" />
       <Btn onClick={() => limit && act({intent: 'power', action: 'limit', value: limit})}>提醒門檻</Btn>
+      <Btn intent={{intent: 'power', action: 'week', value: ''}}>上週週報</Btn>
       <Btn primary intent={{intent: 'power', action: 'status', value: ''}}>用電報告</Btn>
     </Row>
-    <div className="muted small mt-1">只算這台電腦；家裡總用電會讓級距更高。超過門檻連續 10 分鐘才通知 Discord。</div>
+    <div className="muted small mt-1">只算這台電腦；家裡總用電會讓級距更高。超過門檻連續 10 分鐘才通知 Discord；每週一 9:00 自動送上週週報（經 IoTtalk）。</div>
   </>;
 }
 

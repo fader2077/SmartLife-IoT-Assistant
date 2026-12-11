@@ -45,6 +45,11 @@ def measure_loop():
                 pending['PCPower-I_314833008'] = s['watts']
                 pending['PowerPrice-I_314833008'] = p
             print(f"[Power] {s['watts']} W (GPU {s['gpu']} W, CPU {s['cpu']} W at {s['cpu_pct']}%), {p} NTD/kWh", flush=True)
+            key = power.week_due()
+            ch = key and power.channel()
+            if ch:                 # Monday 09:00: weekly report, through IoTtalk like any command
+                power.summary.kv_set('power_week_sent', key)
+                st.submit('week', ch, target='power')
         except Exception as e:                 # never stop measuring
             print('[Power] sample failed', repr(e), flush=True)
         time.sleep(max(1, power.SAMPLE - 1))

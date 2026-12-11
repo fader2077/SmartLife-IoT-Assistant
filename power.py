@@ -19,8 +19,10 @@ Price: Taipower residential tiered rate (表燈非時間電價, from 2025-10-01;
 PC, so the real marginal price at home is at least this. `price 3.5` fixes a
 price instead.
 """
+import csv
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -86,18 +88,91 @@ def estimate(gpu, cpu_pct):
 def init():
     with st.database() as db:
         db.execute("CREATE TABLE IF NOT EXISTS power (ts REAL PRIMARY KEY, watts REAL, gpu REAL, cpu REAL)")
+        db.execute("CREATE TABLE IF NOT EXISTS power_apps (day TEXT, app TEXT, wh REAL, "
+                   "PRIMARY KEY (day, app))")
 
 
-def sample(now=None):
-    """Measure, store, return {watts, gpu, cpu, cpu_pct}."""
+GPU_IDLE = float(os.getenv("POWER_GPU_IDLE", 25))     # RTX 4090 at the desktop (W)
+NCPU = psutil.cpu_count() or 1
+
+
+def gpu_by_app():
+    """{exe: GPU engine use in %} from Windows' own counters (all engines of
+    each process summed; the same numbers as Task Manager's GPU column)."""
+    try:
+        out = subprocess.run(["typeperf", r"\GPU Engine(*)\Utilization Percentage", "-sc", "1"],
+                             capture_output=True, text=True, timeout=10,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    lines = [x for x in out.splitlines() if x.startswith('"')]
+    if len(lines) < 2:
+        return {}
+    heads, vals = next(csv.reader([lines[0]])), next(csv.reader([lines[1]]))
+    use = {}
+    for h, v in zip(heads[1:], vals[1:]):
+        m = re.search(r"pid_(\d+)_", h)
+        try:
+            if m and float(v) > 0:
+                use[int(m[1])] = use.get(int(m[1]), 0) + float(v)
+        except ValueError:
+            pass
+    out = {}
+    for pid, v in use.items():
+        try:
+            name = psutil.Process(pid).name()
+        except psutil.Error:
+            continue
+        out[name] = out.get(name, 0) + v
+    return out
+
+
+def app_watts(cpu_apps, gpu_apps, gpu):
+    """{exe: wall watts above idle}: CPU part split by each program's share of
+    all cores, GPU part (watts above GPU_IDLE) split by GPU engine use. Idle
+    and the rest of the PC belong to nobody."""
+    out = {}
+    for name, v in cpu_apps.items():
+        if name != "System Idle Process" and v > 0:
+            out[name] = out.get(name, 0) + (CPU_FULL - CPU_IDLE) * v / (100 * NCPU)
+    total = sum(gpu_apps.values())
+    extra = max(0, (gpu or 0) - GPU_IDLE)
+    for name, v in gpu_apps.items():
+        if total and extra:
+            out[name] = out.get(name, 0) + extra * v / total
+    return {k: v / PSU for k, v in out.items()}
+
+
+def sample(now=None, apps=True):
+    """Measure, store, return {watts, gpu, cpu, cpu_pct, apps}. apps: also
+    charge this interval's energy to the programs that used it."""
+    import pc
     now = now or time.time()
     gpu, pct = gpu_watts(), psutil.cpu_percent(interval=1)
     watts, cpu = estimate(gpu, pct)
+    per = app_watts(pc.cpu_by_app(), gpu_by_app(), gpu) if apps else {}
     init()
     with st.database() as db:
+        last = db.execute("SELECT max(ts) FROM power").fetchone()[0]
         db.execute("INSERT OR REPLACE INTO power VALUES (?, ?, ?, ?)", (now, watts, gpu, cpu))
         db.execute("DELETE FROM power WHERE ts < ?", (now - KEEP_DAYS * 86400,))
-    return {"watts": watts, "gpu": gpu, "cpu": cpu, "cpu_pct": pct, "ts": now}
+        dt = min(now - last, 2 * SAMPLE) if last else 0
+        day = time.strftime("%Y-%m-%d", time.localtime(now))
+        for name, w in per.items():
+            db.execute("INSERT INTO power_apps VALUES (?, ?, ?) ON CONFLICT (day, app) "
+                       "DO UPDATE SET wh = wh + excluded.wh", (day, name, w * dt / 3600))
+        db.execute("DELETE FROM power_apps WHERE day < ?",
+                   (time.strftime("%Y-%m-%d", time.localtime(now - KEEP_DAYS * 86400)),))
+    return {"watts": watts, "gpu": gpu, "cpu": cpu, "cpu_pct": pct, "ts": now, "apps": per}
+
+
+def top_apps(day=None, n=5):
+    """[(exe, Wh)] most energy above idle on that day (today by default)."""
+    day = day or time.strftime("%Y-%m-%d")
+    init()
+    with st.database() as db:
+        return [(r["app"], r["wh"]) for r in db.execute(
+            "SELECT app, wh FROM power_apps WHERE day = ? ORDER BY wh DESC LIMIT ?", (day, n))]
 
 
 def kwh(since, until=None):
@@ -169,7 +244,8 @@ def report(now=None):
         "summer": s,
         "hist": [[time.strftime("%H:%M", time.localtime(now - 86400 + r["k"] * 600)), round(r["w"]), r["k"]] for r in hist],
         "iottalk": live,          # what Joins 53 / 54 computed
-        "model": {"cpu_idle": CPU_IDLE, "cpu_full": CPU_FULL, "rest": REST, "psu": PSU},
+        "model": {"cpu_idle": CPU_IDLE, "cpu_full": CPU_FULL, "rest": REST, "psu": PSU, "gpu_idle": GPU_IDLE},
+        "apps": [[a.removesuffix(".exe"), round(wh, 1), round(wh / 1000 * price(now), 2)] for a, wh in top_apps()],
     }
 
 
@@ -185,10 +261,56 @@ def text(r=None):
         lines.append(f"照這樣用，整個月約 {r['projected_kwh']:.0f} 度 ≈ {r['projected_cost']:.0f} 元")
     lines.append(f"電價 {r['price']:.2f} 元／度（" + ("自訂" if r["fixed"] else
                  f"台電住宅累進{'夏月' if r['summer'] else '非夏月'}，只算這台電腦的級距") + "）")
+    if r["apps"]:
+        lines.append("今天最耗電的程式（超出閒置的部分）：" + "、".join(f"{a} {wh:.0f} Wh" for a, wh, _ in r["apps"][:3]))
     iot = r["iottalk"].get("cost")
     if iot:
         lines.append(f"IoTtalk Join 53 算出：每小時 {iot['value']:.2f} 元")
     return "\n".join(lines)
+
+
+BARS = "▁▂▃▄▅▆▇█"
+
+
+def week(now=None):
+    """Last full Monday-Sunday week: kWh per day, cost, change from the week
+    before, the programs that used the most."""
+    now = now or time.time()
+    lt = time.localtime(now)
+    this_monday = day_start(now) - lt.tm_wday * 86400
+    start = this_monday - 7 * 86400
+    days = [kwh(start + i * 86400, start + (i + 1) * 86400) for i in range(7)]
+    total, before = sum(days), kwh(start - 7 * 86400, start)
+    p = price(now)
+    hi = max(days) or 1
+    names = "一二三四五六日"
+    first = time.strftime("%Y-%m-%d", time.localtime(start))
+    last = time.strftime("%Y-%m-%d", time.localtime(start + 6 * 86400))
+    with st.database() as db:
+        init()
+        apps = db.execute("SELECT app, sum(wh) AS wh FROM power_apps WHERE day BETWEEN ? AND ? "
+                          "GROUP BY app ORDER BY wh DESC LIMIT 5", (first, last)).fetchall()
+    lines = [f"📊 上週用電週報（{first[5:]}～{last[5:]}，只算這台電腦）",
+             f"共 {total:.2f} 度 ≈ {total * p:.1f} 元（{p:.2f} 元／度）" +
+             (f"，比前一週{'多' if total > before else '少'} {abs(total - before) / before:.0%}" if before > 0.01 else ""),
+             "每天：" + " ".join(f"{names[i]}{BARS[min(7, int(d / hi * 7.99))]}{d:.1f}" for i, d in enumerate(days))]
+    if total > 0:
+        top = max(range(7), key=lambda i: days[i])
+        lines.append(f"最耗電：星期{names[top]} {days[top]:.2f} 度")
+    if apps:
+        lines.append("最耗電的程式（超出閒置的部分）：" + "、".join(
+            f"{r['app'].removesuffix('.exe')} {r['wh'] / 1000:.2f} 度" for r in apps))
+    return "\n".join(lines)
+
+
+def week_due(now=None):
+    """Monday 09:00 or later, not sent for this week yet -> the week key."""
+    now = now or time.time()
+    lt = time.localtime(now)
+    key = time.strftime("%G-W%V", lt)
+    if lt.tm_wday == 0 and lt.tm_hour >= 9 and summary.kv_get("power_week_sent") != key:
+        return key
+    return None
 
 
 def command(action, value):
@@ -211,6 +333,8 @@ def command(action, value):
             return "⚡ 耗電提醒要在 50–2000 W 之間"
         s["limit"] = w
         reply = f"⚡ 電腦超過 {w} W 持續時提醒（IoTtalk Join 53 判斷）"
+    elif action == "week":
+        return week()
     else:
         return text()
     summary.kv_set("power_settings", json.dumps(s))
@@ -305,6 +429,11 @@ if __name__ == "__main__":
     assert abs(bill(50, True) - 89) < 1e-6 and bill(0, True) == 0
     assert marginal(10, True) == 1.78 and marginal(400, True) == 3.80 and marginal(2000, False) == 7.03
     assert estimate(100, 0) == (round((100 + CPU_IDLE + REST) / PSU, 1), CPU_IDLE)
+    # per-program: a program using all cores gets the whole dynamic CPU part;
+    # GPU above idle split by engine use; idle belongs to nobody
+    w = app_watts({"a.exe": 100 * NCPU, "System Idle Process": 500}, {"g.exe": 30, "a.exe": 10}, GPU_IDLE + 40)
+    assert abs(w["a.exe"] - ((CPU_FULL - CPU_IDLE) + 10) / PSU) < 1e-6 and abs(w["g.exe"] - 30 / PSU) < 1e-6
+    assert "System Idle Process" not in w and app_watts({}, {"g.exe": 50}, GPU_IDLE - 5) == {}
     # energy: 300 W for an hour in 30 s samples = 0.3 kWh; a gap (PC off) counts as zero
     t0 = day_start(time.mktime((2026, 12, 11, 12, 0, 0, 0, 0, -1))) + 3600
     init()
@@ -328,4 +457,26 @@ if __name__ == "__main__":
     assert receive("powercost_314833008", "0.200|100|0", now=t0 + 1000) is None
     assert "固定" in command("price", "3.5") and price() == 3.5 and "自動" in command("price", "auto")
     assert "50–2000" in command("limit", "10")
+    # energy charged per program: the first sample after a gap counts at most
+    # 2 x SAMPLE (60 s), the next one its 30 s -> 90 s of this program's watts
+    import pc
+    pc.cpu_by_app = lambda: {"a.exe": 50.0}
+    g0, gpu_watts_real = gpu_by_app, gpu_watts
+    globals()["gpu_by_app"], globals()["gpu_watts"] = (lambda: {}), (lambda: 0.0)
+    sample(now=t0 + 9000)
+    sample(now=t0 + 9030)
+    day = time.strftime("%Y-%m-%d", time.localtime(t0 + 9030))
+    want = (CPU_FULL - CPU_IDLE) * 50 / (100 * NCPU) / PSU * 90 / 3600
+    assert abs(top_apps(day)[0][1] - want) < 1e-6, top_apps(day)
+    # weekly report: the week before this Monday, Monday 09:00 once
+    mon = time.mktime((2026, 12, 14, 9, 30, 0, 0, 0, -1))           # a Monday
+    with st.database() as db:
+        db.execute("DELETE FROM power")
+        for i in range(3):                                           # Tue 7th: 1.5 h at 400 W
+            db.execute("INSERT INTO power VALUES (?, 400, 200, 100)", (mon - 6 * 86400 - 9.5 * 3600 + 12 * 3600 + i * 1800,))
+    r = week(mon)
+    assert "12-07～12-13" in r and "二" in r, r
+    assert week_due(mon) == "2026-W51" and week_due(mon - 3600) is None and week_due(mon + 86400) is None
+    summary.kv_set("power_week_sent", "2026-W51")
+    assert week_due(mon) is None
     print("power self-check ok")

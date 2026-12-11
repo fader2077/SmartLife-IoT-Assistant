@@ -31,6 +31,7 @@ pose clip docs\\SmartLife_Pose_Live.mp4 (always joined; earlier videos are kept)
 import array
 import ast
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -348,16 +349,9 @@ def pose_live(page):
     print("pose live section", round(time.time() - t), "s", flush=True)
 
 
-# full load on every core for 60 s (only this test process; ends by itself)
-LOAD_CODE = """
-import multiprocessing as mp, time
-def spin(t):
-    while time.time() < t: pass
-if __name__ == '__main__':
-    t = time.time() + 60
-    ps = [mp.Process(target=spin, args=(t,)) for _ in range(mp.cpu_count())]
-    [p.start() for p in ps]; [p.join() for p in ps]
-"""
+# full load on every core for 60 s: one plain busy process per core (multiprocessing
+# cannot spawn from `python -c` on Windows); each ends by itself
+LOAD_CODE = "import time\nt = time.time() + 60\nwhile time.time() < t: pass"
 
 
 def rows(page, n, limit=40):
@@ -617,11 +611,11 @@ def dashboard(page, windows):
     cap(page, "瓦數和台電累進電價一起送進 IoTtalk，Join 53 的函式算出每小時電費")
     show(page, "#piot", 4)
     cap(page, "示範：讓 CPU 全速跑一分鐘，Join 54 用 variant 模式抓到耗電暴增")
-    load = subprocess.Popen([sys.executable, "-c", LOAD_CODE])
+    load = [subprocess.Popen([sys.executable, "-c", LOAD_CODE]) for _ in range(os.cpu_count() or 4)]
     page.wait_for_function("() => /Join 54（variant）30 秒內 \\+/.test(document.getElementById('piot').textContent)",
                            timeout=120000)
     show(page, "#piot", 4)
-    load.wait()
+    [x.wait() for x in load]
     cap(page, "用電報告經 IoTtalk Join 51、52 回到 Discord：今天、本月、整月預估")
     press(page, "用電報告", 6)
     shot(page, "用電與電費", "06c_power")

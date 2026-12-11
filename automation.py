@@ -69,6 +69,7 @@ CTX = {
     "peer": ("別組數值", "PeerValue-O（跨組介接）"),
     "hc_temp": ("測站溫度", "°C（氣象站，可切換，Join 43）"), "hc_hum": ("測站濕度", "%（氣象站，可切換，Join 44）"),
     "window": ("開窗建議", "1 建議／0 不用（Join 42）"),
+    "watts": ("電腦耗電", "W（PowerMeter）"),
 }
 OPS = (">", ">=", "<", "<=", "==", "!=")
 
@@ -204,6 +205,11 @@ FLOWS = {
         {"light": [255, 60, 60]}, {"wait": 2}, {"light": "restore"}, {"wait": 1},
         {"light": [255, 60, 60]}, {"wait": 2}, {"light": "restore"},
     ]),
+    "power_save": ("閒置省電", [
+        {"say": "💤 你離開電腦，但電腦還在高耗電（{rule}）：關螢幕，附上今天的耗電排行"},
+        {"do": ("power", "status")},
+        {"do": ("pc", "screen_off")},
+    ]),
     "cpu_hot": ("電腦過熱", [
         {"say": "🔥 你離開電腦，但 CPU 一直很忙，回來看看是哪個程式"},
         {"do": ("pc", "status")},
@@ -225,6 +231,8 @@ DO_MENU = {
     "weather": ("查住家天氣", ("info", "weather", "@home")),
     "news": ("查今日新聞", ("info", "news", "")),
     "pc_status": ("回報電腦狀態", ("pc", "status")),
+    "screen_off": ("關螢幕（動滑鼠就亮）", ("pc", "screen_off")),
+    "power_report": ("用電報告", ("power", "status")),
 }
 EVENTS = {"study_done": "讀書時間結束", "break_done": "休息時間結束",
           "head_down": "低頭（姿態）", "look_away": "轉頭（姿態）",
@@ -239,6 +247,8 @@ DEFAULT_RULES = [
     ("CO₂ 預測 30 分後超標", [["co2_30m", ">", 1000], ["co2_trend", ">", 20]], "air", 3600, 1, 2),
     ("室內不舒適", [["comfort", "<", 60]], "air", 3600, 0, 2),
     ("讀書中常低頭或轉頭", [["mode", "==", "study"], ["distract_10m", ">=", 2]], "refocus", 1200, 1, 3),
+    # idle desktop is about 100 W, so this only fires when something heavy keeps running while away
+    ("離開 30 分鐘還在高耗電", [["idle", ">=", 1800], ["watts", ">=", 150]], "power_save", 3600, 1, 4),
 ]
 
 
@@ -600,6 +610,13 @@ def context(now=None, need=()):
         b = bus_eta()
         if b is not None:
             c["bus"] = b
+    with st.database() as db:
+        try:
+            p = db.execute("SELECT ts, watts FROM power ORDER BY ts DESC LIMIT 1").fetchone()
+        except Exception:                       # no PowerMeter table yet
+            p = None
+    if p and now - p["ts"] < 120:
+        c["watts"] = round(p["watts"])
     c["train"] = settings.get("AUTO_TRAIN")
     return c
 
@@ -967,11 +984,12 @@ METRICS = [  # (words, key) checked in order; longer phrases first
     (("溫度", "室溫", "氣溫"), "temp"), (("濕度",), "humidity"), (("降雨機率", "降雨", "下雨機率"), "rain"),
     (("舒適度",), "comfort"), (("cpu",), "cpu"), (("記憶體", "ram"), "mem"), (("公車",), "bus"),
     (("別組數值", "別組"), "peer"),
+    (("耗電", "瓦數", "用電", "功耗"), "watts"),
 ]
 OPS_ZH = [(("以上", "至少", "不低於", ">="), ">="), (("以下", "最多", "不超過", "<="), "<="),
           (("超過", "大於", "高於", "多於", ">"), ">"), (("低於", "小於", "少於", "不到", "<"), "<"),
           (("等於", "=="), "==")]
-FLOW_WORDS = [(("通風", "開窗"), "air"), (("帶傘",), "rain_alert"), (("下班",), "leave"),
+FLOW_WORDS = [(("省電", "關螢幕"), "power_save"), (("通風", "開窗"), "air"), (("帶傘",), "rain_alert"), (("下班",), "leave"),
               (("早安",), "morning"), (("深度專注",), "deepwork")]
 
 

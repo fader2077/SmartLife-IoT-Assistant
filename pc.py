@@ -772,12 +772,12 @@ def register_pc(bot):
     @discord.app_commands.describe(power="用電：報告、固定電價、台電累進電價、耗電提醒門檻",
                                    value="固定電價填 元／度（例 3.5）；提醒門檻填 W（例 300）")
     async def pc(i: discord.Interaction,
-                 power: Literal["報告", "固定電價", "台電累進", "提醒門檻"] | None = None,
+                 power: Literal["報告", "上週週報", "固定電價", "台電累進", "提醒門檻"] | None = None,
                  value: str = ""):
         if power is None:
             await send(i, "status")
             return
-        action = {"報告": "status", "固定電價": "price", "台電累進": "price", "提醒門檻": "limit"}[power]
+        action = {"報告": "status", "上週週報": "week", "固定電價": "price", "台電累進": "price", "提醒門檻": "limit"}[power]
         value = "auto" if power == "台電累進" else value.strip()[:8]
         await asyncio.to_thread(st.submit, action, i.channel_id, target="power", value=value)
         await i.response.send_message("已送出命令至 IoTtalk，等待 PowerMeter 回應…", ephemeral=True)

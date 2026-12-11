@@ -42,9 +42,9 @@ assert run(None) is None and run("not json") is None
 with st.database() as db:
     db.execute("DELETE FROM auto_rules WHERE id > 4")
 au.init()
-assert [r["name"] for r in au.rules()][-3:-1] == ["CO₂ 預測 30 分後超標", "室內不舒適"]
+assert [r["name"] for r in au.rules()][-4:-2] == ["CO₂ 預測 30 分後超標", "室內不舒適"]
 au.init()
-assert len(au.rules()) == 7
+assert len(au.rules()) == 8
 
 # pose context: only events that came back through IoTtalk (received = 1)
 now = time.time()
@@ -121,7 +121,7 @@ au.info_home = None
 c = au.context(now)
 assert c["co2"] == 1234.5 and "temp" not in c and c["mode"] == "idle" and 0 <= c["hhmm"] <= 2359
 p = json.loads(au.payload(now))
-assert [r[0] for r in p["rules"]] == [r["id"] for r in au.rules() if r["enabled"]] and len(p["rules"]) == 5   # disabled not sent
+assert [r[0] for r in p["rules"]] == [r["id"] for r in au.rules() if r["enabled"]] and len(p["rules"]) == 6   # disabled not sent
 
 # verdicts: fire on the false -> true edge, then cooldown
 started = []
