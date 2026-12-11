@@ -618,6 +618,9 @@ def dashboard(page, windows):
     [x.wait() for x in load]
     cap(page, "用電報告經 IoTtalk Join 51、52 回到 Discord：今天、本月、整月預估")
     press(page, "用電報告", 6)
+    cap(page, "各程式耗電：CPU 依使用比例、顯卡依 Windows 的 GPU 計數器分攤；每週一自動送週報")
+    show(page, "#papps", 4)
+    press(page, "上週週報", 6)
     shot(page, "用電與電費", "06c_power")
     if not POSE_LIVE.exists():
         pose(page)
