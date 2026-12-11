@@ -33,6 +33,7 @@ jobs:
           python tests/test_funhub.py
           python tests/test_gacha_admin.py
           python tests/test_agent.py
+          python tests/test_heal.py
           python tests/test_market.py
           python tests/test_scene.py
           python tests/test_discord_log.py

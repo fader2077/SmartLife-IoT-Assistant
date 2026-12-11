@@ -141,8 +141,70 @@ def notify(text):
         print("[notify failed]", repr(e), flush=True)
 
 
+# Self-healing: a DA can be alive but deaf (2026-12-11: InfoHub's MQTT stalled
+# for 5 min after a slow command; the process never exited, so the crash
+# restart above did not help). A command that TimerBridge keeps sending but
+# its device never claims means that device no longer hears IoTtalk.
+TARGETS = {"timer": "smarttimer", "music": "musicplayer", "pc": "pcagent", "fun": "funhub",
+           "market": "market", "scene": "scene", "info": "info", "auto": "auto",
+           "station": "hsinchu", "pose": "posemonitor"}
+# healed in about 50 s, so the restarted DA still gets the command (COMMAND_TTL
+# 120 s); at 60 / 30 the test command expired 8 s before FunHub was back
+DEAF_SECONDS, HEAL_EVERY, HEAL_GAP = 40, 10, 300
+
+
+def deaf(now=None):
+    """Targets with a command sent through IoTtalk for over DEAF_SECONDS
+    that their device never claimed."""
+    import smart_timer as st
+    now = now or time.time()
+    with st.database() as db:
+        rows = db.execute("""
+            SELECT DISTINCT coalesce(json_extract(body, '$.target'), 'timer') AS t
+            FROM timer_commands WHERE processed = 0 AND acknowledged = 0
+            AND last_sent IS NOT NULL AND created BETWEEN ? AND ?
+        """, (now - st.COMMAND_TTL, now - DEAF_SECONDS)).fetchall()
+    return {r["t"] for r in rows}
+
+
+def to_heal(targets, names, healed, now):
+    """Services to restart. Three or more deaf devices at once point at the
+    sender (TimerBridge) or IoTtalk itself, not at each device."""
+    if len(targets) >= 3:
+        want = {"timerbridge"}
+    else:
+        want = {TARGETS[t] for t in targets if t in TARGETS}
+    return sorted(n for n in want if n in names and now - healed.get(n, 0) > HEAL_GAP)
+
+
+def heal(names, healed, now):
+    targets = deaf(now)
+    out = to_heal(targets, names, healed, now)
+    if out and "timerbridge" in out:
+        import watchdog
+        if not watchdog.probe_iottalk()[0]:    # IoTtalk down: restarting helps nothing
+            return []
+    snap = snapshot()
+    for n in out:
+        procs = running(n, snap)
+        if not procs:
+            continue
+        healed[n] = now
+        msg = (f"🩹 {n} 程式還在跑，但 IoTtalk 送來的命令超過 {DEAF_SECONDS} 秒沒收到"
+               f"（{'、'.join(sorted(targets))}），已自動重啟")
+        print(msg, flush=True)
+        notify(msg)
+        for p in procs:
+            try:
+                p.kill()                       # the loop below starts it again
+            except psutil.Error:
+                pass
+    return out
+
+
 def supervise(names):
     children, history, given_up = {}, {n: [] for n in names}, set()
+    healed, last_heal = {}, time.time()
     snap = snapshot()
     for n in names:
         if running(n, snap):
@@ -152,6 +214,12 @@ def supervise(names):
             print(f"[{n}] started", flush=True)
     while True:
         time.sleep(CHECK_SECONDS)
+        if time.time() - last_heal > HEAL_EVERY:
+            last_heal = time.time()
+            try:
+                heal(names, healed, last_heal)
+            except Exception as e:             # never let healing stop supervising
+                print("[heal failed]", repr(e), flush=True)
         snap = None
         for n in names:
             if n in given_up:

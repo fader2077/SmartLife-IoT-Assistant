@@ -225,7 +225,7 @@ def next_command():
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("""
             SELECT id, body FROM timer_commands
-            WHERE acknowledged = 0
+            WHERE acknowledged = 0 AND processed = 0
             AND created > ?
             ORDER BY last_sent IS NOT NULL, last_sent, rowid LIMIT 1
         """, (now - COMMAND_TTL,)).fetchone()

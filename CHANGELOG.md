@@ -547,3 +547,9 @@
 - `info.receive_command` now runs every command in its own thread (the AI agent already did). The pulls-needed search uses `bisect` (chance only grows with the number of pulls) instead of a linear scan; same numbers.
 - E2E: 抽卡規劃 then 天氣 two seconds later: the weather answer came back in 5.4 s while the plan was still being computed.
 - `tools/record_demo.py`: dated output names (`SmartLife_Desktop_Demo_<YYYYMMDD>.mp4`, earlier videos kept); new parts for the outdoor stations (Joins 46-50), the gacha admin (own drawing uploaded into the 5-star frame, forced result, +10 pulls) and the AI assistant (typed question, voice question with Windows speech fed to the browser as a fake microphone, schedule created / made due / cancelled). Gacha data and the station choice are restored at the end.
+
+## 2026-12-11 — Self-healing supervisor: alive-but-deaf DAs are restarted
+
+- `start_all.py`: every 10 s, a command that TimerBridge has sent through IoTtalk for over 40 s and its device never claimed means that DA is alive but deaf (today's InfoHub MQTT stall). That DA is restarted and Discord gets "🩹 … 已自動重啟". Three or more deaf devices at once restart TimerBridge (the sender) instead, and only if IoTtalk itself answers. At most once per service per 5 min.
+- `smart_timer.next_command`: commands a device already claimed (processed) are no longer re-sent while it works on them (InfoHub had received the same game command dozens of times).
+- Real E2E: FunHub suspended (process alive, hears nothing), `/fun bag` sent from the Dashboard: restarted after 67 s, the same command answered after 82 s (first try with 60 s / 30 s: healed at 112 s but the command had expired at 120 s, so the limits were lowered). `tests/test_heal.py` (CI).
