@@ -499,3 +499,12 @@
 - New segments: Hsinchu station (Joins 43-45), window advice (Join 42), virtual remote (Join 39), SmartLifeLink (Joins 40-41).
 - Run with `PYTHONIOENCODING=utf-8` when output goes to a file (narrate.py printed "CO₂" and crashed under cp950).
 - `docs/SmartLife_Desktop_Demo.mp4` now 15:42. Previous videos kept in `evidence/video_backup_1202/` (not committed).
+
+## 2026-12-11 — Switchable weather station (Joins 46-48)
+
+- Any of CWA's 873 stations by name: Discord `/weather station:屏東` (option on the existing command, still 100 commands), Dashboard M2 card picker, `POST /api/station`. Path: TimerCommand-I -> Join 46 -> StationSelect-O on the station device; result StationResult-I -> Join 47 -> TimerNotify-O -> Discord; station name HC_Station -> Join 48 -> WeatherReceiver.
+- Crawler: plain HTTP GET of `/V8/C/W/Observe/MOD/24hr/<ID>.html` (what the station page loads), no Selenium/Chrome. Station list from CWA STMap.json cached a week; `crawler.resolve` (exact name or ID, then partial, manned 467xx stations first).
+- New DM `WeatherStation_314833008` (dm 356) and device `weatherstation314833008`: IoTtalk refuses to change `HsinchuWeather_314833008` while another project (HW10) uses it ("save_status 1"). Old block deleted, Joins 42-45 rebuilt on the new block (Join 42 argument order checked: CO2, humidity, temperature, weather).
+- Real E2E: 屏東 (C2R17) 27.0 C 66 %, 高雄 (46744) 26.1 C 68 %, unknown name "火星" -> clear message; command ack 1, Discord notified 1.
+- Labels no longer say 新竹 (bot field, Dashboard line, Discord window notice); rule words 測站溫度 / 測站濕度 / 戶外溫度 added, 新竹溫度 kept.
+- Project: 40 Joins, 19 device models (baseline saved). Slides: counts and station rows updated (GUI screenshot not reshot yet).

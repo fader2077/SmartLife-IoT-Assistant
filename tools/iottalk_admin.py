@@ -179,7 +179,10 @@ def link(c):
     print("objects", i["p_dm_name"], o["p_dm_name"])
 
 
-HC_DM, HC_NAME = "HsinchuWeather_314833008", "HsinchuWS_314833008"
+# 2026-12-11: the station moved to its own DM (the HW10 DM is in use elsewhere
+# and IoTtalk will not change a DM in use); hsinchu() now builds Joins 42-45 on it
+OLD_DM, OLD_NAME = "HsinchuWeather_314833008", "HsinchuWS_314833008"
+HC_DM, HC_NAME = "WeatherStation_314833008", "weatherstation314833008"
 M2_IDF_FN = 979          # IDF function of Joins 5-7: "{}: {}".format(idf_df_name_, x)
 HC_IDF = ["HC_Temperature_314833008", "HC_Humidity_314833008", "HC_Weather_314833008"]
 
@@ -233,6 +236,93 @@ def hsinchu(c):
     print("bound", o["p_dm_name"], stage(c, na))
 
 
+TB_CMD, TB_NOTIFY = 10151, 10152     # TimerBridge TimerCommand-I / TimerNotify-O dfo
+ST_DF = [
+    ("StationSelect-O_314833008", "output", "string", "Weather station choice (name or CWA ID) from TimerBridge"),
+    ("StationResult-I_314833008", "input", "string", "Weather station switch result -> TimerNotify-O"),
+    ("HC_Station_314833008", "input", "string", "Name and CWA ID of the station the HC_* values are from"),
+]
+WS_IDF = HC_IDF + ["HC_Station_314833008", "StationResult-I_314833008"]
+WS_ALL = ["HC_AtPressure_314833008", "HC_WindSpeed_314833008", "HC_WindDir_314833008",
+          "HC_Rain_314833008", "HC_Sunlight_314833008"] + WS_IDF
+
+
+def station(c):
+    """2026-12-11: switchable outdoor station on DM WeatherStation_314833008.
+    Replaces the HW10 block (its Joins 42-45 are rebuilt on the new block), then
+      Join 46 TimerCommand-I -> StationSelect-O  (Discord / Dashboard choice)
+      Join 47 StationResult-I -> TimerNotify-O   (result back to Discord)
+      Join 48 HC_Station -> WeatherReceiver message-o (IDF fn 979, like 43-45).
+    The DA (hsinchuws314833008 folder, device weatherstation314833008) must be
+    running for the bind step; each step skips what exists."""
+    import requests
+    g = requests.Session()
+    h = {"X-Requested-With": "XMLHttpRequest"}
+    fid = lambda n: g.post(rb.GUI + "/get_feature_info", data={"feature_name": n}, headers=h).json()["df_id"]
+    for name, kind, typ, note in ST_DF:
+        if g.post(rb.GUI + "/check_device_feature_name_is_exist", data={"df_name": name}, headers=h).text != "1":
+            g.post(rb.GUI + "/save_device_feature", headers=h, data={"feature_info": json.dumps(
+                {"df_name": name, "df_comment": note, "df_category": "Other", "df_type": "IDF" if kind == "input" else "ODF",
+                 "type": [typ], "min": ["0"], "max": ["0"], "unit": [1]})})
+    ids = {n: fid(n) for n in WS_ALL + ["StationSelect-O_314833008"]}
+    if g.post(rb.GUI + "/check_device_model_name_is_exist", data={"dm_name": HC_DM}, headers=h).text != "1":
+        r = g.post(rb.GUI + "/save_device_model", headers=h, data={"feature_list": json.dumps(
+            {"idf_list": [[n, ids[n]] for n in WS_ALL], "odf_list": [["StationSelect-O_314833008", ids["StationSelect-O_314833008"]]],
+             "dm_name": HC_DM, "dm_id": "0", "dm_type": "other"})})
+        print("save_device_model", r.text)
+    print("DM", g.post(rb.GUI + "/get_model_feature", data={"dm_name": HC_DM}, headers=h).text[:300])
+    if len(sys.argv) > 2 and sys.argv[2] == "dm":
+        return
+
+    R = c.reload()
+    old = next((o for o in R["in_device"] if o["p_dm_name"][0] in (OLD_DM, OLD_NAME)), None)
+    if old:
+        J = joins(c)
+        for jn in ("Join 42", "Join 43", "Join 44", "Join 45", "Join 46", "Join 47", "Join 48"):
+            if jn in J:
+                print("delete", jn, c.post("/delete_connection_line", {"na_id": J[jn][0]}).status_code)
+        print("delete old block", c.post("/delete_device_object", {"recycle_info": json.dumps(
+            {"do_id": old["in_do_id"], "p_id": P})}).status_code)
+
+    def objs():
+        R = c.reload()
+        mine = lambda o: o["p_dm_name"][0] in (HC_DM, HC_NAME)
+        return (next((o for o in R["in_device"] if mine(o)), None),
+                next((o for o in R["out_device"] if mine(o)), None))
+    i, o = objs()
+    if not i:
+        print("create_device_object", post_json(c, "/create_device_object", "dm_info",
+              {"p_id": P, "dm_name": HC_DM, "idf_list": WS_IDF, "odf_list": ["StationSelect-O_314833008"]}))
+        i, o = objs()
+    for obj, key, lst in ((i, "in_do_id", "p_idf_list"), (o, "out_do_id", "p_odf_list")):
+        if obj["p_dm_name"][0] != HC_NAME:
+            d = [x for x in c.candidates(obj[key], [rb.feature(f[0]) for f in obj[lst]]) if x[0] == HC_NAME]
+            print("candidates match", d)
+            if len(d) == 1:
+                c.bind(obj[key], d[0][0], d[0][2])
+    i, o = objs()
+    if i["p_dm_name"][0] != HC_NAME:
+        raise SystemExit("not bound: start the station DA (py DAI.py in hsinchuws314833008) and run again")
+    hsinchu(c)                                   # Joins 42-45 on the new block
+    i, o = objs()
+    idfo = {rb.feature(f[0]): f[1] for f in i["p_idf_list"]}
+    odfo = {rb.feature(f[0]): f[1] for f in o["p_odf_list"]}
+    J = joins(c)
+    for jn, a, b, fn in (("Join 46", TB_CMD, odfo["StationSelect-O_314833008"], -1),
+                         ("Join 47", idfo["StationResult-I_314833008"], TB_NOTIFY, -1),
+                         ("Join 48", idfo["HC_Station_314833008"], MSG_DFO, M2_IDF_FN)):
+        if jn in J:
+            print(jn, "exists")
+            continue
+        if fn != -1:
+            print("move_in", post_json(c, "/move_in_df_function_list", "fn_info", {"fn_id": fn, "dfo_id": int(a)}))
+        na = connect(c, jn, max(x for _, x in J.values()) + 1, a, b)
+        configure(c, jn, na, [a], [["sample"]], [fn], None, [], odfo=b)
+        J = joins(c)
+    c.restart()
+    print("joins", sorted(((n, x) for n, (_, x) in J.items()), key=lambda t: t[1])[-8:])
+
+
 def main(step):
     c = client()
     J = joins(c)
@@ -272,6 +362,8 @@ def main(step):
         link(c)
     elif step == "hsinchu":
         hsinchu(c)
+    elif step == "station":
+        station(c)
     elif step == "join38":
         if "Join 38" in J:
             print("Join 38 exists", stage(c, J["Join 38"][0]))

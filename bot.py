@@ -212,9 +212,18 @@ async def status(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="weather",
-    description="查詢 M2 氣象站即時資訊"
+    description="M2 與戶外氣象站即時資訊；station 可切換測站（例：屏東、高雄）"
 )
-async def weather(interaction: discord.Interaction):
+@app_commands.describe(station="切換戶外氣象站：縣市或測站名（例：屏東、高雄、臺北、恆春），經 IoTtalk Join 46")
+async def weather(interaction: discord.Interaction, station: str = ""):
+
+    if station.strip():
+        from smart_timer import submit
+        submit("select", interaction.channel_id, target="station",
+               label="station", value=station.strip()[:20])
+        await interaction.response.send_message(
+            f"已送出切換氣象站：{station.strip()[:20]}（TimerCommand-I → IoTtalk Join 46 → 氣象站；結果會回報在這裡）")
+        return
 
     data = load_json(WEATHER_FILE, {})
 
@@ -274,11 +283,11 @@ async def weather(interaction: discord.Interaction):
         w = info._load().get("window", {})
         advice = ("　🪟 建議開窗" if w.get("value") == 1 else "　開窗建議：不需要") \
             if time.time() - w.get("timestamp", 0) < info.STATION_TTL else ""
-        embed.add_field(name="🏫 新竹測站（氣象署 46757，經 IoTtalk Join 43–45）",
+        embed.add_field(name=f"🏫 戶外氣象站 {h.get('station', '')}（氣象署，經 IoTtalk Join 43–45、48；可用 station 切換）",
                         value="　".join(p for p in parts if p) + advice, inline=False)
 
     embed.set_footer(
-        text="SmartLife V2 | 來源：M2、新竹 Cyber 氣象站 / IoTtalk"
+        text="SmartLife V2 | 來源：M2、Cyber 氣象站（氣象署）/ IoTtalk"
     )
 
     await interaction.response.send_message(embed=embed)

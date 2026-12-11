@@ -6,11 +6,9 @@
     "Luminance-O"
    ]
   },
-  "HsinchuWS_314833008": {
-   "in": [
-    "HC_Humidity_314833008",
-    "HC_Temperature_314833008",
-    "HC_Weather_314833008"
+  "HsinchuWeather_314833008": {
+   "out": [
+    "StationSelect-O_314833008"
    ]
   },
   "SimPanel_314833008": {
@@ -137,6 +135,18 @@
   "weatherreceiver314833008_v2": {
    "out": [
     "message-o-314833008-v2"
+   ]
+  },
+  "weatherstation314833008": {
+   "in": [
+    "HC_Humidity_314833008",
+    "HC_Station_314833008",
+    "HC_Temperature_314833008",
+    "HC_Weather_314833008",
+    "StationResult-I_314833008"
+   ],
+   "out": [
+    "StationSelect-O_314833008"
    ]
   }
  },
@@ -747,29 +757,29 @@
   },
   "Join 42": {
    "inputs": {
-    "HsinchuWS_314833008.HC_Humidity_314833008": {
+    "m2hw7314833008.CO2_314833008": {
+     "arg": 1,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    },
+    "weatherstation314833008.HC_Humidity_314833008": {
      "arg": 2,
      "fn": null,
      "info": [
       "sample"
      ]
     },
-    "HsinchuWS_314833008.HC_Temperature_314833008": {
+    "weatherstation314833008.HC_Temperature_314833008": {
      "arg": 3,
      "fn": null,
      "info": [
       "sample"
      ]
     },
-    "HsinchuWS_314833008.HC_Weather_314833008": {
+    "weatherstation314833008.HC_Weather_314833008": {
      "arg": 4,
-     "fn": null,
-     "info": [
-      "sample"
-     ]
-    },
-    "m2hw7314833008.CO2_314833008": {
-     "arg": 1,
      "fn": null,
      "info": [
       "sample"
@@ -789,7 +799,7 @@
   },
   "Join 43": {
    "inputs": {
-    "HsinchuWS_314833008.HC_Temperature_314833008": {
+    "weatherstation314833008.HC_Temperature_314833008": {
      "arg": null,
      "fn": {
       "code": "def run(*args):\n    if not args or args[0] is None:\n        return None\n\n    return \"{}: {}\".format(idf_df_name_, args[0])",
@@ -810,7 +820,7 @@
   },
   "Join 44": {
    "inputs": {
-    "HsinchuWS_314833008.HC_Humidity_314833008": {
+    "weatherstation314833008.HC_Humidity_314833008": {
      "arg": null,
      "fn": {
       "code": "def run(*args):\n    if not args or args[0] is None:\n        return None\n\n    return \"{}: {}\".format(idf_df_name_, args[0])",
@@ -831,7 +841,64 @@
   },
   "Join 45": {
    "inputs": {
-    "HsinchuWS_314833008.HC_Weather_314833008": {
+    "weatherstation314833008.HC_Weather_314833008": {
+     "arg": null,
+     "fn": {
+      "code": "def run(*args):\n    if not args or args[0] is None:\n        return None\n\n    return \"{}: {}\".format(idf_df_name_, args[0])",
+      "sha": "65f0636512c0"
+     },
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 46": {
+   "inputs": {
+    "timerbridge314833008.TimerCommand-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "weatherstation314833008.StationSelect-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 47": {
+   "inputs": {
+    "weatherstation314833008.StationResult-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "timerbridge314833008.TimerNotify-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 48": {
+   "inputs": {
+    "weatherstation314833008.HC_Station_314833008": {
      "arg": null,
      "fn": {
       "code": "def run(*args):\n    if not args or args[0] is None:\n        return None\n\n    return \"{}: {}\".format(idf_df_name_, args[0])",
@@ -915,5 +982,5 @@
   }
  },
  "project": "1227",
- "taken": 1796835057.6081576
+ "taken": 1796975660.5140622
 }

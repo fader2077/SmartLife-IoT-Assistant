@@ -45,7 +45,8 @@ assert json.loads(info.DERIVED.read_text("utf-8"))["window"]["value"] == 1
 for name, v in (("hc_temperature_314833008", " 21.9"), ("hc_humidity_314833008", "89"),
                 ("hc_weather_314833008", " 陰"), ("hc_humidity_314833008", "nan"), ("hc_rain_314833008", "1")):
     info.receive_station(name, v)
-assert info.station() == {"temp": 21.9, "hum": 89.0, "weather": "陰"}, info.station()
+info.receive_station("hc_station_314833008", " 屏東（C2R17）")             # Join 48: which station
+assert info.station() == {"temp": 21.9, "hum": 89.0, "weather": "陰", "station": "屏東（C2R17）"}, info.station()
 assert info.station(now=__import__("time").time() + 3600) == {}          # stale after 30 min
 
 import automation
@@ -54,4 +55,5 @@ automation.init()
 ctx = automation.context()
 assert ctx["hc_temp"] == 21.9 and ctx["hc_hum"] == 89.0 and ctx["window"] == 1, ctx
 assert automation.parse_rule("新竹溫度超過 28 就提醒我")[0]["conds"] == [["hc_temp", ">", 28]]
+assert automation.parse_rule("測站溫度超過 28 就提醒我")[0]["conds"] == [["hc_temp", ">", 28]]
 print("test_window PASS")

@@ -303,7 +303,7 @@ def receive_derived(name, value):
                                "ORDER BY created DESC LIMIT 1").fetchone()
                 ch = os.getenv("SMARTLIFE_CHANNEL_ID") or (r["channel"] if r else "")
                 if ch:
-                    st.notify_direct(db, ch, "🪟 IoTtalk Join 42：室內 CO₂ 偏高，新竹戶外溫濕度適中、沒有下雨，"
+                    st.notify_direct(db, ch, "🪟 IoTtalk Join 42：室內 CO₂ 偏高，戶外測站溫濕度適中、沒有下雨，"
                                              "建議開窗通風。", "info", kind="window")
     elif name.startswith("airjump"):    # Join 38: CO2 in variant mode, |change| >= 15 ppm
         last = state.get("co2_jump", {}).get("alerted", 0)
@@ -354,7 +354,8 @@ def _save(state):
             time.sleep(0.05 * (i + 1))
 
 
-STATION = {"hc_temperature": "temp", "hc_humidity": "hum", "hc_weather": "weather"}
+STATION = {"hc_temperature": "temp", "hc_humidity": "hum", "hc_weather": "weather",
+           "hc_station": "station"}   # station = "屏東（C2R17）", Join 48
 STATION_TTL = 1800                   # the station posts every 10 min; older is stale
 
 
@@ -366,14 +367,14 @@ def receive_station(name, value):
     if not key:
         return
     value = value.strip()
-    if key != "weather":
+    if key not in ("weather", "station"):
         try:
             value = float(value)
         except ValueError:
             return
         if not math.isfinite(value):
             return
-    elif not value or len(value) > 20:
+    elif not value or len(value) > 30:
         return
     state = _load()
     state.setdefault("hsinchu", {})[key] = {"value": value, "timestamp": time.time()}

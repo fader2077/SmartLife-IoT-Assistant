@@ -279,7 +279,7 @@ hline(s, X0 + 3.1, 4.72, XW - 3.1)
 eyebrow(s, X0, 4.6, "PIPELINE · END-TO-END", MUTED)
 steps = [("STEP 01", "輸入", "Discord 斜線指令、網頁控制台、M2、Webcam", False, 2.75),
          ("STEP 02", "IDF", "Python DA 把指令或感測值送進 IoTtalk", False, 2.75),
-         ("STEP 03 · CORE", "IoTtalk Join", "37 條 Join；IDF／Join 函式在伺服器上運算", True, 3.4),
+         ("STEP 03 · CORE", "IoTtalk Join", "40 條 Join；IDF／Join 函式在伺服器上運算", True, 3.4),
          ("STEP 04", "ODF → 裝置", "燈泡、電腦、音樂、通知；結果再回報", False, 2.75)]
 x = X0
 for st, t, b, hot, w in steps:
@@ -339,9 +339,9 @@ picture(s, FIGS / "pose_demo.png", 7.75, 4.28, 4.93, 2.35,
 # ======================================================================= 4
 s = slide("03 · ARCHITECTURE", [("輸入 → ", False), ("IoTtalk", True), (" → 輸出", False)],
           "系統架構。左邊是所有輸入：Discord、網頁控制台、M2、Webcam、計時排程，以及別組的 IDF。"
-          "中間全部經過 IoTtalk 專案 SmartLife_314833008，共 37 條 Join、17 個裝置模型。右邊是輸出：燈泡、Windows 電腦、"
+          "中間全部經過 IoTtalk 專案 SmartLife_314833008，共 40 條 Join、19 個裝置模型。右邊是輸出：燈泡、Windows 電腦、"
           "本機音樂、通知，以及別組的 ODF。命令走 TimerCommand-I，事件走 TimerNotify-O，沒有繞過 IoTtalk 的捷徑。")
-ins = ["Discord 斜線指令（100 個）", "網頁控制台（React）", "M2 微氣象站", "新竹 Cyber 氣象站（爬蟲）",
+ins = ["Discord 斜線指令（100 個）", "網頁控制台（React）", "M2 微氣象站", "Cyber 氣象站（氣象署 873 站可切換）",
        "Webcam 姿態（本機推論）",
        "計時器・提醒・鬧鐘"] + ([] if PROPOSAL else ["別組的 IDF"])
 outs = ["IoTtalk Bulb（顏色、亮度）", "Windows（音量、通知、視窗）", "本機音樂播放器", "Discord／控制台通知",
@@ -361,7 +361,7 @@ for i, t in enumerate(outs):
 box(s, 4.55, 1.85, 4.23, 4.85, RUST, None, radius=0.04)
 eyebrow(s, 4.8, 2.05, "CORE · SMARTLIFE_314833008", RGBColor(0xF6, 0xD5, 0xCF), 3.8)
 text(s, 4.8, 2.4, 3.8, 0.6, "IoTtalk", 30, PAPER, True)
-for i, (k, v) in enumerate([("37", "條 Join"), ("18", "個裝置模型"), ("7", "個 IoTtalk 端函式")]):
+for i, (k, v) in enumerate([("40", "條 Join"), ("19", "個裝置模型"), ("7", "個 IoTtalk 端函式")]):
     text(s, 4.8 + i * 1.3, 3.15, 1.3, 0.9, [[(k, {"size": 30, "bold": True})], [(v, {"size": 10.5})]], 12, PAPER)
 text(s, 4.8, 4.35, 3.8, 2.2, [
     [("命令", {"bold": True}), ("：TimerCommand-I → Join → 各裝置 ODF", {})],
@@ -386,7 +386,7 @@ table(s, X0, 1.5, [2.55, 3.5, 3.45, 2.53], [
     ["scenecontroller · infohub", "SceneResult-I、InfoResult-I", "SceneCommand-O、InfoRequest-O", "情境、生活資訊"],
     ["autoengine314833008", "Context-I、FlowResult-I", "RuleFired-O、FlowCommand-O", "規則與多步驟流程"],
     ["remotecontrol314833008", "Knob1、Knob2、Switch1", "（官方 Remote_control）", "虛擬遙控器（Join 39）"],
-    ["HsinchuWS_314833008", "HC_Temperature、HC_Humidity、HC_Weather", "（爬氣象署新竹測站）", "開窗建議、/weather（Join 42–45）"],
+    ["weatherstation314833008", "HC_Temperature、HC_Humidity、HC_Weather、HC_Station、StationResult", "StationSelect-O（切換測站）", "開窗建議、/weather、切換測站（Join 42–48）"],
     *([] if PROPOSAL else [["smartlifelink314833008", "FocusMode-I、Comfort-I、LifeEvent-I", "PeerMessage-O、PeerValue-O", "跨組介接（Join 40、41）"]])],
     rh=0.39, fs=10.5, mono_cols=(0,))
 
@@ -398,7 +398,7 @@ s = slide("05 · IOTTALK GUI", [("IoTtalk 專案", False), ("連線頁", True)],
 picture(s, SHOT / "iottalk_gui_a.png", X0, 1.45, 4.25, 5.0, "上段：Bulb、M2、TimerBridge 命令分送")
 picture(s, SHOT / "iottalk_gui_b.png", X0 + 4.4, 1.45, 4.25, 5.0, "下段：各功能裝置與回報")
 lx = X0 + 8.95
-for i, (k, v) in enumerate([("37", "條 Join"), ("18", "個裝置模型")]):
+for i, (k, v) in enumerate([("40", "條 Join"), ("19", "個裝置模型")]):
     box(s, lx + i * 1.58, 1.45, 1.5, 1.15)
     text(s, lx + i * 1.58 + 0.15, 1.53, 1.3, 1.0, [[(k, {"size": 26, "bold": True, "color": RUST})], [(v, {"size": 10.5})]], 12, INK)
 eyebrow(s, lx, 2.85, "HOW TO READ", MUTED, 3.1)
@@ -421,7 +421,7 @@ table(s, X0, 1.5, [1.05, 3.75, 2.2, 5.03], [
     ["37", "M2 溫度＋濕度＋CO₂", "comfort（Join）", "三個輸入合成 0–100 舒適度"],
     ["38", "M2 CO₂（variant 模式）", "airjump", "IoTtalk 送「與上一筆的差」，|Δ| ≥ 15 ppm 才輸出"],
     ["39", "Knob1＋Knob2＋Switch1", "remote（Join）", "官方遙控器三個輸入合成一個指令"],
-    ["42", "M2 CO₂＋新竹濕度＋溫度＋天氣", "windowadvice（Join）", "室內 CO₂ 高、戶外溫和沒下雨 → 建議開窗"],
+    ["42", "M2 CO₂＋戶外測站濕度＋溫度＋天氣", "windowadvice（Join）", "室內 CO₂ 高、戶外溫和沒下雨 → 建議開窗"],
     *([] if PROPOSAL else [["40", "FocusMode-I", "x1", "跨組自我測試：讀書狀態 → PeerValue-O"],
                            ["41", "LifeEvent-I", "x1", "跨組自我測試：生活事件 → PeerMessage-O"]])],
     rh=0.48, fs=11.5, mono_cols=(2,))
@@ -553,7 +553,7 @@ s = slide("14 · DEMO PLAN", [("Demo 計畫", True), ("（12/23 影片）", Fals
           "Demo 計畫。影片依這個順序錄，每段都先在 IoTtalk 專案頁指出經過的 Join，再看結果。"
           "破壞性操作只在測試資料夾 pc_test 和測試視窗示範；畫面中的私人資訊會模糊處理。"
           "時間是規劃值，實際錄影時再調整。")
-plan = [("0:00", "IoTtalk 專案頁", "37 條 Join、裝置綁定、Simulation 關閉", False),
+plan = [("0:00", "IoTtalk 專案頁", "40 條 Join、裝置綁定、Simulation 關閉", False),
         ("0:40", "燈光", "Discord /light、控制台色塊 → Join 2 → Bulb", False),
         ("1:30", "讀書模式", "計時 → Bulb 變藍、音樂、專注；到期經 IoTtalk 通知", False),
         ("3:00", "環境", "M2 → Join 37 舒適度、Join 38 CO₂ 變化", False),

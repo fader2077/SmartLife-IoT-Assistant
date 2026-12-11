@@ -482,6 +482,15 @@ def peer_view():
     return jsonify(peerlink.view())
 
 
+@app.post("/api/station")
+def station_select():
+    """Switch the outdoor weather station: TimerCommand-I -> Join 46 -> StationSelect-O."""
+    name = str((request.get_json(silent=True) or {}).get("name", "")).strip()[:20]
+    if not name:
+        abort(400)
+    return jsonify({"queued": st.submit("select", "", target="station", label="station", value=name)})
+
+
 @app.post("/api/remote")
 def remote_set():
     """Virtual remote (Remote_control IDFs Knob1 / Knob2 / Switch1): only

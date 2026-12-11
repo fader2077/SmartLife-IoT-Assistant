@@ -1,7 +1,22 @@
 // 生活: Bulb, M2 + 24 h history, SmartTimer, SmartScene, MusicPlayer, todos / agenda.
 import {useEffect, useRef, useState} from 'react';
 import {TabPanel} from '../App.jsx';
-import {Card, Row, Grp, Btn, Num, Typed, List, act, fmt} from '../lib.jsx';
+import {Card, Row, Grp, Btn, Num, Typed, List, act, fmt, post} from '../lib.jsx';
+
+const STATIONS = ['基隆', '臺北', '新竹', '臺中', '嘉義', '臺南', '高雄', '屏東', '恆春', '宜蘭', '花蓮', '臺東', '澎湖', '金門', '玉山', '阿里山'];
+
+// outdoor station: any CWA station by name, switched through IoTtalk (Join 46)
+function StationPick() {
+  const [v, setV] = useState(''), [msg, setMsg] = useState('');
+  const go = () => v.trim() && post('/api/station', {name: v.trim()})
+    .then(() => setMsg(`已送出「${v.trim()}」→ IoTtalk Join 46，約 10 秒後更新`)).catch(() => setMsg('送出失敗'));
+  return <span className="flex items-center gap-2">
+    <input id="stpick" list="stlist" value={v} onChange={e => setV(e.target.value)} onKeyDown={e => e.key === 'Enter' && go()}
+      placeholder="切換測站：屏東、高雄…" className="w-40" />
+    <datalist id="stlist">{STATIONS.map(x => <option key={x} value={x} />)}</datalist>
+    <Btn onClick={go}>切換</Btn><span className="muted">{msg}</span>
+  </span>;
+}
 
 const COLORS = {red: '#ff0000', orange: '#ffa500', yellow: '#ffff00', green: '#00ff00',
                 cyan: '#00ffff', blue: '#0000ff', purple: '#8000ff', white: '#ffffff'};
@@ -23,9 +38,10 @@ function Derived({d, now}) {
         : <span className="muted">🌡️ 溫差：等待 M2 與 InfoHub 都有新值</span>}
       {fresh(cf) ? <span className={cf.value < 60 ? 'warn' : ''}>😌 舒適度 <b className="num">{cf.value}</b>／100（Join 37：M2 溫度＋濕度＋CO₂）</span>
         : <span className="muted">😌 舒適度：等待 Join 37</span>}
-      {hc.temp != null ? <span id="hsinchu">🏫 新竹測站 <b className="num">{hc.temp.toFixed(1)}°C</b>{hc.hum != null && <> 濕度 <b className="num">{hc.hum.toFixed(0)}%</b></>} {hc.weather || ''}（Join 43–45）</span>
-        : <span className="muted">🏫 新竹測站：等待下一次爬蟲（每 10 分鐘）</span>}
-      {winFresh ? <span className={win.value === 1 ? 'warn' : ''}>🪟 開窗建議 <b>{win.value === 1 ? '建議開窗' : '不需要'}</b>（Join 42：M2 CO₂＋新竹天氣）</span>
+      {hc.temp != null ? <span id="hsinchu">🏫 {hc.station || '戶外測站'} <b className="num">{hc.temp.toFixed(1)}°C</b>{hc.hum != null && <> 濕度 <b className="num">{hc.hum.toFixed(0)}%</b></>} {hc.weather || ''}（Join 43–45）</span>
+        : <span className="muted">🏫 戶外氣象站：等待下一次讀取（每 10 分鐘）</span>}
+      <StationPick />
+      {winFresh ? <span className={win.value === 1 ? 'warn' : ''}>🪟 開窗建議 <b>{win.value === 1 ? '建議開窗' : '不需要'}</b>（Join 42：M2 CO₂＋戶外測站）</span>
         : <span className="muted">🪟 開窗建議：等待 Join 42</span>}
     </div>
   );
