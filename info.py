@@ -996,11 +996,25 @@ def receive_command(data):
         cmd = st.claim_command(db, data, "info")
         if not cmd:
             return
+    if cmd["action"] == "ask":          # AI agent: tens of seconds, keep the ODF callback free
+        threading.Thread(target=_answer, args=(cmd,), daemon=True).start()
+        return
     text, light, *more = execute(cmd["action"], cmd.get("value"), cmd.get("channel", ""))
     with st.database() as db:
         st.emit(db, cmd["id"], text, light=light, ack=True, source="info",
                 **({"table": more[0]} if more and more[0] else {}))
     print("[Info Command]", cmd["action"], "->", text[:80], flush=True)
+
+
+def _answer(cmd):
+    import agent
+    q = cmd.get("value")
+    job = cmd.get("job")                       # a scheduled run (agent.due) is never re-parsed
+    text = (None if job else agent.schedule(q, cmd.get("channel", ""))) or agent.ask(q)
+    head = f"⏰ 排程 #{job}：{str(q)[:80]}" if job else f"❓ {str(q)[:80]}"
+    with st.database() as db:
+        st.emit(db, cmd["id"], f"{head}\n{text}", ack=True, source="info", kind="ask")
+    print("[Info Ask]", text[:80], flush=True)
 
 
 # ---------- Discord (one command: the bot is at Discord's 100-command limit) ----------
@@ -1010,13 +1024,15 @@ def register_info(bot):
     from typing import Literal
     import discord
 
-    @bot.tree.command(name="info", description="生活資訊：天氣、地震、匯率、新聞、臺鐵、高鐵、公車、演唱會、訂票連結、星鐵／鳴潮")
+    @bot.tree.command(name="info", description="生活資訊：天氣、地震、匯率、新聞、臺鐵、高鐵、公車、演唱會、訂票、星鐵／鳴潮；ask 問 AI 助理")
     @discord.app_commands.describe(
         kind="查什麼",
-        query="天氣:臺北市大安區｜匯率:USD,JPY｜新聞:tech｜車票:臺北 新竹 12/05 18:00｜公車:臺北市 307｜"
-              "演唱會:五月天｜遊戲:星鐵 70 大保底 12000｜訂票:kktix")
+        query="天氣:臺北市大安區｜匯率:USD,JPY｜新聞:tech｜車票:臺北 新竹 12/05｜公車:臺北市 307｜"
+              "演唱會:五月天｜遊戲:星鐵 70 大保底 12000｜訂票:kktix｜ask:問題")
     async def info_cmd(i: discord.Interaction,
-                       kind: Literal["weather", "quake", "rate", "news", "train", "hsr", "bus", "concert", "game", "book"],
+                       kind: Literal["weather", "quake", "rate", "news", "train", "hsr", "bus", "concert", "game", "book", "ask"],
                        query: str = ""):
-        await asyncio.to_thread(st.submit, kind, i.channel_id, target="info", value=query[:60])
-        await i.response.send_message("已送出命令至 IoTtalk，等待 InfoHub 回應…", ephemeral=True)
+        await asyncio.to_thread(st.submit, kind, i.channel_id, target="info",
+                                value=query[:200] if kind == "ask" else query[:60])
+        await i.response.send_message("已送出命令至 IoTtalk，等待 InfoHub 回應…" +
+                                      ("（AI 助理查資料約 30 秒）" if kind == "ask" else ""), ephemeral=True)

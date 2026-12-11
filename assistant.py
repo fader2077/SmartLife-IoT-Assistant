@@ -89,6 +89,9 @@ def validate(intent):
                 sc[intent["action"]], str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"],
                     "value": str(intent.get("value", ""))}
+        if k == "info" and intent.get("action") == "ask" and re.fullmatch(
+                r"[^\x00-\x1f]{1,200}", str(intent.get("value", ""))):
+            return {"intent": k, "action": "ask", "value": str(intent["value"]).strip()}
         if k == "info" and intent.get("action") in (
                 "weather", "quake", "rate", "news", "train", "hsr", "bus", "book", "concert", "game") and \
                 re.fullmatch(r"[\w\s,，:：→>/\-]{0,40}", str(intent.get("value", ""))):

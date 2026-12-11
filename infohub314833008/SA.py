@@ -61,3 +61,5 @@ def InfoRequest_O_314833008(data):
 
 def on_register(r):
     print(f'Device name: {r["d_name"]}')
+    import agent
+    agent.start_scheduler()       # due AI schedules -> new "ask" commands through IoTtalk

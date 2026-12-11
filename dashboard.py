@@ -73,7 +73,7 @@ def guard():
 def headers(resp):
     if not phone_route():                  # the phone page needs camera / location
         resp.headers["Content-Security-Policy"] = CSP
-        resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        resp.headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"   # mic: question box only
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["Referrer-Policy"] = "no-referrer"
@@ -513,6 +513,47 @@ def peer_view():
     """Cross-group device SmartLifeLink: what we publish, what other groups sent."""
     import peerlink
     return jsonify(peerlink.view())
+
+
+@app.get("/api/agent/jobs")
+def agent_jobs():
+    """AI schedules (created by saying / typing "每 3 小時告訴我…")."""
+    import agent
+    return jsonify([{"id": j["id"], "when": agent._when(j), "question": j["question"],
+                     "next": time.strftime("%m/%d %H:%M", time.localtime(j["next_at"]))} for j in agent.jobs()])
+
+
+@app.post("/api/voice")
+def voice_question():
+    """Recorded question (base64 audio from the browser, JSON only for the CSRF
+    guard) -> ffmpeg 16 kHz mono WAV -> local faster-whisper (.venv-voice,
+    stt.py) -> {"text"}. Audio stays in a temp folder and is deleted right away;
+    the text is then sent as an InfoHub "ask" through IoTtalk by the page."""
+    import base64
+    import binascii
+    import shutil
+    import subprocess
+    import tempfile
+    data = str((request.get_json(silent=True) or {}).get("data", ""))
+    try:
+        raw = base64.b64decode(data.split(",", 1)[-1][:8 * 1024 * 1024], validate=True)
+    except (binascii.Error, ValueError):
+        abort(400)
+    if not raw or len(raw) > 5 * 1024 * 1024:
+        abort(400)
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        (tmp / "in.bin").write_bytes(raw)
+        conv = subprocess.run([shutil.which("ffmpeg") or "ffmpeg", "-y", "-loglevel", "error", "-i", str(tmp / "in.bin"),
+                               "-t", "30", "-ac", "1", "-ar", "16000", str(tmp / "q.wav")], capture_output=True, timeout=30)
+        if conv.returncode:
+            abort(400)
+        r = subprocess.run([str(st.BASE / ".venv-voice" / "Scripts" / "python.exe"), str(st.BASE / "stt.py"),
+                            str(tmp / "q.wav")], capture_output=True, timeout=120, cwd=st.BASE)
+        text = json.loads(r.stdout.decode("utf-8").strip().splitlines()[-1])["text"] if r.returncode == 0 else ""
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return jsonify({"text": text[:200]})
 
 
 @app.get("/api/stations")

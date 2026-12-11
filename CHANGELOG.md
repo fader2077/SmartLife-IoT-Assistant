@@ -532,3 +532,11 @@
 - Admin actions are whitelisted for Dashboard intents and refused when they come from the AI text path (`/ask`).
 - funhub: `pool()` merges own cards; `rate5`, `roll`, `featured` read the admin overrides; a queued result keeps the pity counters consistent (forced non-UP 5★ sets the guarantee).
 - Real E2E: upload -> card added -> +10 pulls -> queue (own 5★, 除錯大師) -> 10-pull gave them first; user's real gacha state backed up before and restored after. `tests/test_gacha_admin.py` (CI).
+
+## 2026-12-11 — AI assistant with voice questions and schedules
+
+- `agent.py`: a question -> LLM with read-only tools (weather, outdoor station + M2, crypto, TW stock, TRA / HSR, PC status, todos) -> answer from that data, listing the tools used and the model. Local Ollama qwen2.5:7b by default, Gemini with `AGENT_PROVIDER=gemini`. Runs in InfoHub (`ask`, own thread), so a question goes TimerCommand-I -> Join 28 -> InfoHub -> Join 29 -> Discord / Dashboard.
+- Voice: Dashboard card 65 records only while 🎤 is on; `POST /api/voice` (base64 JSON) -> ffmpeg 16 kHz -> `stt.py` (local faster-whisper, .venv-voice) -> text; temp audio deleted. Permissions-Policy now allows the microphone for the Dashboard itself only.
+- Schedules by rules: 「每 N 小時／分鐘…」「每天早上 8 點…」「列出排程」「取消排程 N／全部」; table `agent_jobs`; the InfoHub scheduler thread only queues a new `ask` command when due (min 10 min, max 10 jobs).
+- Discord `/info kind:ask`. Admin gacha actions are refused from the AI text path.
+- Real E2E with synthetic speech (Windows zh-TW voice -> /api/voice): 3/3 questions answered through IoTtalk (station, BTC, PC); a schedule created by voice, made due, answered as "⏰ 排程 #1", then cancelled by text. `tests/test_agent.py` (CI), `tests/voice_ask_e2e.py` (manual, needs the running system).
