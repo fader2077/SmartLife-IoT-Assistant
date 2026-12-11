@@ -508,3 +508,13 @@
 - Real E2E: 屏東 (C2R17) 27.0 C 66 %, 高雄 (46744) 26.1 C 68 %, unknown name "火星" -> clear message; command ack 1, Discord notified 1.
 - Labels no longer say 新竹 (bot field, Dashboard line, Discord window notice); rule words 測站溫度 / 測站濕度 / 戶外溫度 added, 新竹溫度 kept.
 - Project: 40 Joins, 19 device models (baseline saved). Slides: counts and station rows updated (GUI screenshot not reshot yet).
+
+## 2026-12-11 — All CWA stations grouped, station comparison, sudden-change alert (Joins 49-50)
+
+- Data now from CWA open data O-A0001-001 + O-A0003-001 (876 stations, county and township included). The CWA website started answering 403 to automated reads; it is no longer fetched.
+- The station DA keeps 24 h of every station (`history.db`) and writes `groups.json` (county -> township -> stations) for pickers.
+- Dashboard card 16 "戶外氣象站": county -> township -> station selects, set main station, compare up to 3, table (now, today's low/high) and 24 h temperature chart. Discord `/weather`: `station` autocomplete (name, township or county), `compare` option, comparison field.
+- Join 50: HC_Compare JSON (main + compared, hourly series) -> WeatherReceiver. Join 49: HC_Temperature in variant mode -> `tempjump_314833008` (|change| >= 2 C per fetch) -> Discord notice, skipped for 20 min after a station change.
+- New DM `CWAStation_314833008` (357), device `cwastation314833008`: IoTtalk refuses to change a DM that was ever registered, even after the block is deleted and the device deregistered (`WeatherStation_314833008` 356 now unused).
+- Real E2E: 屏東 main + 恆春 / 墾丁 / 高雄 compared through Joins 46 and 50; switching to 玉山 gave Join 49 -24.1 C, correctly ignored as a station change. tests/test_window.py extended (compare JSON, TEMPJUMP_FN, ignore after switch, notice otherwise).
+- Project baseline: 42 Joins, 20 device models.

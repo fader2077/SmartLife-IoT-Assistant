@@ -288,6 +288,21 @@ def receive_derived(name, value):
                 if ch:
                     st.notify_direct(db, ch, f"🧪 IoTtalk Simulation：模擬降雨 {int(v)}% → IoTtalk Join 函式判定"
                                              "要帶傘（模擬資料，非真實天氣）。", "info", kind="rain_alert_sim")
+    elif name.startswith("tempjump"):   # Join 49: station temperature in variant mode
+        last = state.get("temp_jump", {}).get("alerted", 0)
+        switched = now - state.get("station_switched", 0) < 1200     # a station change, not weather
+        alert = not switched and now - last > ALERT_GAP
+        state["temp_jump"] = {"value": round(v, 1), "timestamp": now, "ignored": switched,
+                              "alerted": now if alert else last}
+        if alert:
+            with st.database() as db:
+                r = db.execute("SELECT channel FROM timer_commands WHERE channel != '' "
+                               "ORDER BY created DESC LIMIT 1").fetchone()
+                ch = os.getenv("SMARTLIFE_CHANNEL_ID") or (r["channel"] if r else "")
+                if ch:
+                    where = state.get("hsinchu", {}).get("station", {}).get("value", "戶外測站")
+                    st.notify_direct(db, ch, f"🌡️ IoTtalk Join 49（variant）：{where} 10 分鐘內氣溫變化 {v:+.1f}°C，"
+                                             "天氣突然改變（鋒面、陣雨或日落），出門注意。", "info", kind="temp_jump")
     elif name.startswith("temp"):
         state["temp_diff"] = {"value": round(v, 1), "timestamp": now}
     elif name.startswith("comfort"):                # Join 37 join function (3 M2 inputs)
@@ -355,8 +370,23 @@ def _save(state):
 
 
 STATION = {"hc_temperature": "temp", "hc_humidity": "hum", "hc_weather": "weather",
-           "hc_station": "station"}   # station = "屏東（C2R17）", Join 48
+           "hc_station": "station",     # "屏東（屏東縣屏東市）", Join 48
+           "hc_compare": "compare"}     # JSON: chosen + compared stations, 24 h series, Join 50
 STATION_TTL = 1800                   # the station posts every 10 min; older is stale
+# Join 49 IDF function (Join set to variant: IoTtalk hands over the change
+# since the station's previous value, i.e. over one 10-minute fetch)
+TEMPJUMP_FN = '''def run(*args):
+    # SmartLife: outdoor station temperature change since the previous fetch
+    if not args or args[0] is None:
+        return None
+    try:
+        d = float(args[0])
+    except (TypeError, ValueError):
+        return None
+    if abs(d) < 2:
+        return None
+    return "TempJump_314833008: {:.1f}".format(d)
+'''
 
 
 def receive_station(name, value):
@@ -367,7 +397,13 @@ def receive_station(name, value):
     if not key:
         return
     value = value.strip()
-    if key not in ("weather", "station"):
+    if key == "compare":
+        try:
+            value = json.loads(value)
+            assert isinstance(value.get("s"), list) and len(value["s"]) <= 4
+        except (ValueError, AttributeError, AssertionError):
+            return
+    elif key not in ("weather", "station"):
         try:
             value = float(value)
         except ValueError:
@@ -377,9 +413,12 @@ def receive_station(name, value):
     elif not value or len(value) > 30:
         return
     state = _load()
-    state.setdefault("hsinchu", {})[key] = {"value": value, "timestamp": time.time()}
+    h = state.setdefault("hsinchu", {})
+    if key == "station" and h.get("station", {}).get("value") not in (None, value):
+        state["station_switched"] = time.time()     # Join 49 ignores the jump this causes
+    h[key] = {"value": value, "timestamp": time.time()}
     _save(state)
-    print("[Station]", key, value, flush=True)
+    print("[Station]", key, str(value)[:80], flush=True)
 
 
 def station(now=None):

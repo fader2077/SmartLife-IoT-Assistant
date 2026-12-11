@@ -53,7 +53,7 @@ def message_o_314833008_v2(data):
         import info
         info.receive_station(name, value)
         return
-    if name.startswith(("rainprob", "rainalert", "tempdiff", "comfort", "airjump", "window")):
+    if name.startswith(("rainprob", "rainalert", "tempdiff", "comfort", "airjump", "window", "tempjump")):
         import info
         info.receive_derived(name, value.strip())
         return

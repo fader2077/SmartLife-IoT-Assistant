@@ -3,25 +3,61 @@ import {useEffect, useRef, useState} from 'react';
 import {TabPanel} from '../App.jsx';
 import {Card, Row, Grp, Btn, Num, Typed, List, act, fmt, post} from '../lib.jsx';
 
-const STATIONS = ['基隆', '臺北', '新竹', '臺中', '嘉義', '臺南', '高雄', '屏東', '恆春', '宜蘭', '花蓮', '臺東', '澎湖', '金門', '玉山', '阿里山'];
-
-// outdoor station: any CWA station by name, switched through IoTtalk (Join 46)
-function StationPick() {
-  const [v, setV] = useState(''), [msg, setMsg] = useState('');
-  const go = () => v.trim() && post('/api/station', {name: v.trim()})
-    .then(() => setMsg(`已送出「${v.trim()}」→ IoTtalk Join 46，約 10 秒後更新`)).catch(() => setMsg('送出失敗'));
-  return <span className="flex items-center gap-2">
-    <input id="stpick" list="stlist" value={v} onChange={e => setV(e.target.value)} onKeyDown={e => e.key === 'Enter' && go()}
-      placeholder="切換測站：屏東、高雄…" className="w-40" />
-    <datalist id="stlist">{STATIONS.map(x => <option key={x} value={x} />)}</datalist>
-    <Btn onClick={go}>切換</Btn><span className="muted">{msg}</span>
-  </span>;
-}
-
 const COLORS = {red: '#ff0000', orange: '#ffa500', yellow: '#ffff00', green: '#00ff00',
                 cyan: '#00ffff', blue: '#0000ff', purple: '#8000ff', white: '#ffffff'};
 const SCENES = [['study', '讀書'], ['lab', '實驗'], ['meeting', '會議'], ['game', '遊戲'], ['rest', '休息'], ['sleep', '睡前']];
 const WXH = [['temperature', '溫度', '°C', 1], ['humidity', '濕度', '%', 1], ['co2', 'CO₂', 'ppm', 0]];
+
+const SERIES = ['var(--signal)', '#3b82f6', '#16a34a', '#a855f7'];
+
+// Outdoor CWA stations: county -> township -> station, main + up to 3 compared,
+// all through IoTtalk (choice: Join 46; values: Joins 43-45, 48, 50; jumps: Join 49)
+function Outdoor({d, now}) {
+  const [g, setG] = useState({}), [cty, setCty] = useState(''), [town, setTown] = useState(''), [sid, setSid] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(() => { fetch('/api/stations').then(r => r.json()).then(setG).catch(() => {}); }, []);
+  const c = d?.hsinchu?.compare, list = c && now - c.timestamp < 1800 ? c.value.s : [];
+  const towns = g[cty] || {}, sts = towns[town] || [];
+  const send = (body, text) => post('/api/station', body)
+    .then(() => setMsg(text + ' → IoTtalk Join 46，約 10 秒後更新')).catch(() => setMsg('送出失敗'));
+  const others = list.slice(1).map(x => x.id);
+  const jump = d?.temp_jump;
+  const pts = list.filter(x => x.series.length > 1);
+  const all = pts.flatMap(x => x.series.map(p => p[1])).filter(v => v != null);
+  const lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1, W = 600, H = 120;
+  return <>
+    <Row className="flex-wrap">
+      <select id="stcounty" value={cty} onChange={e => { setCty(e.target.value); setTown(''); setSid(''); }} aria-label="縣市">
+        <option value="">縣市</option>{Object.keys(g).map(x => <option key={x}>{x}</option>)}</select>
+      <select id="sttown" value={town} onChange={e => { setTown(e.target.value); setSid(''); }} aria-label="鄉鎮" disabled={!cty}>
+        <option value="">鄉鎮市區</option>{Object.entries(towns).map(([t, v]) => <option key={t} value={t}>{t}（{v.length}）</option>)}</select>
+      <select id="ststation" value={sid} onChange={e => setSid(e.target.value)} aria-label="測站" disabled={!town}>
+        <option value="">測站</option>{sts.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
+      <Btn primary disabled={!sid} onClick={() => send({name: sid}, '設為主站')}>設為主站</Btn>
+      <Btn disabled={!sid || others.length >= 3 || others.includes(sid)}
+           onClick={() => send({compare: [...others, sid]}, '加入比較')}>加入比較</Btn>
+      <Btn disabled={!others.length} onClick={() => send({compare: []}, '清除比較')}>清除比較</Btn>
+    </Row>
+    <div className="muted small mt-1">{msg || `共 ${Object.values(g).reduce((n, t) => n + Object.values(t).reduce((m, v) => m + v.length, 0), 0)} 站（氣象署開放資料），比較最多 3 站`}</div>
+    {list.length ? <table id="stcompare" className="mt-2 w-full text-left">
+      <thead><tr><th>測站</th><th>地點</th><th>溫度</th><th>濕度</th><th>天氣</th><th>今日低／高</th><th>觀測</th></tr></thead>
+      <tbody>{list.map((x, i) => <tr key={x.id}>
+        <td><span style={{color: SERIES[i]}}>●</span> {x.name}{i === 0 ? '（主站）' : ''}</td><td>{x.county}{x.town}</td>
+        <td className="num">{x.temp ?? '—'}°C</td><td className="num">{x.hum ?? '—'}%</td><td>{x.weather || '—'}</td>
+        <td className="num">{x.low ?? '—'}／{x.high ?? '—'}</td><td className="num">{x.time}</td></tr>)}</tbody></table>
+      : <div className="muted mt-2">等待 Join 50（每 10 分鐘，或切換後約 10 秒）</div>}
+    {pts.length ? <div className="spark mt-2"><div className="muted small">溫度 24 小時（每小時一點，{lo}–{hi} °C）</div>
+      <svg id="stchart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="測站溫度比較">
+        <line x1="0" y1={H - 1} x2={W} y2={H - 1} stroke="var(--hair)" />
+        {list.map((x, i) => x.series.length > 1 && <polyline key={x.id} className="draw" pathLength="1" fill="none" stroke={SERIES[i]}
+          strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round"
+          points={x.series.filter(p => p[1] != null).map((p, k, a) => `${(k / Math.max(a.length - 1, 1) * W).toFixed(1)},${(H - 6 - (p[1] - lo) / span * (H - 12)).toFixed(1)}`).join(' ')} />)}
+      </svg></div>
+      : list.length ? <div className="muted small mt-2">24 小時走勢：歷史資料累積中（每 10 分鐘一筆）</div> : null}
+    {jump && now - jump.timestamp < 3600 && <div className={jump.ignored ? 'muted small mt-1' : 'warn mt-1'}>
+      🌡️ Join 49（variant）10 分鐘內 {jump.value > 0 ? '+' : ''}{jump.value}°C{jump.ignored ? '（剛切換測站，不算天氣變化）' : '：天氣突然改變'}</div>}
+  </>;
+}
 
 // values computed inside IoTtalk (Join functions), stale after 5 min
 function Derived({d, now}) {
@@ -40,7 +76,6 @@ function Derived({d, now}) {
         : <span className="muted">😌 舒適度：等待 Join 37</span>}
       {hc.temp != null ? <span id="hsinchu">🏫 {hc.station || '戶外測站'} <b className="num">{hc.temp.toFixed(1)}°C</b>{hc.hum != null && <> 濕度 <b className="num">{hc.hum.toFixed(0)}%</b></>} {hc.weather || ''}（Join 43–45）</span>
         : <span className="muted">🏫 戶外氣象站：等待下一次讀取（每 10 分鐘）</span>}
-      <StationPick />
       {winFresh ? <span className={win.value === 1 ? 'warn' : ''}>🪟 開窗建議 <b>{win.value === 1 ? '建議開窗' : '不需要'}</b>（Join 42：M2 CO₂＋戶外測站）</span>
         : <span className="muted">🪟 開窗建議：等待 Join 42</span>}
     </div>
@@ -99,7 +134,7 @@ export default function Life({s, from}) {
   const ws = k => act({intent: 'scene', action: 'workspace', value: k + (dry ? ':dry' : '')});
 
   return (
-    <TabPanel id="life" from={from} className="desk:grid-cols-3 desk:grid-rows-2">
+    <TabPanel id="life" from={from} className="desk:grid-cols-3 desk:grid-rows-[1fr_1fr_auto]">
       <Card idx="10" title="燈泡 IoTtalk Bulb" note="與 Bulb 網頁同步">
         <div className="bulbwrap"><div className="bulb" id="bulb" role="img" aria-label="Bulb 顏色"
              style={{background: rgb, '--glow': lv > 0 ? rgb.replace('rgb', 'rgba').replace(')', ',.55)') : 'transparent'}} />
@@ -171,6 +206,9 @@ export default function Life({s, from}) {
         <Row><input id="todo" placeholder="新增待辦…" maxLength={100} aria-label="新增待辦" value={todo} onChange={e => setTodo(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && e.currentTarget.nextSibling.click()} />
           <button onClick={() => { if (todo.trim()) { act({intent: 'todo_add', title: todo.trim()}); setTodo(''); } }}>新增</button></Row>
+      </Card>
+      <Card idx="16" title="戶外氣象站" note="氣象署全部測站，經 IoTtalk Join 46–50" className="desk:col-span-3">
+        <Outdoor d={s.derived} now={s.now} />
       </Card>
     </TabPanel>
   );

@@ -182,7 +182,8 @@ def link(c):
 # 2026-12-11: the station moved to its own DM (the HW10 DM is in use elsewhere
 # and IoTtalk will not change a DM in use); hsinchu() now builds Joins 42-45 on it
 OLD_DM, OLD_NAME = "HsinchuWeather_314833008", "HsinchuWS_314833008"
-HC_DM, HC_NAME = "WeatherStation_314833008", "weatherstation314833008"
+HC_DM, HC_NAME = "CWAStation_314833008", "cwastation314833008"
+# WeatherStation_314833008 (dm 356) is left unused: a DM that was ever registered cannot change
 M2_IDF_FN = 979          # IDF function of Joins 5-7: "{}: {}".format(idf_df_name_, x)
 HC_IDF = ["HC_Temperature_314833008", "HC_Humidity_314833008", "HC_Weather_314833008"]
 
@@ -241,8 +242,10 @@ ST_DF = [
     ("StationSelect-O_314833008", "output", "string", "Weather station choice (name or CWA ID) from TimerBridge"),
     ("StationResult-I_314833008", "input", "string", "Weather station switch result -> TimerNotify-O"),
     ("HC_Station_314833008", "input", "string", "Name and CWA ID of the station the HC_* values are from"),
+    ("HC_Compare_314833008", "input", "string", "JSON: chosen + up to 3 compared stations, now and last 24 h"),
 ]
-WS_IDF = HC_IDF + ["HC_Station_314833008", "StationResult-I_314833008"]
+WS_IDF = HC_IDF + ["HC_Station_314833008", "StationResult-I_314833008", "HC_Compare_314833008"]
+WS_JOINS = ["Join %d" % n for n in range(42, 51)]
 WS_ALL = ["HC_AtPressure_314833008", "HC_WindSpeed_314833008", "HC_WindDir_314833008",
           "HC_Rain_314833008", "HC_Sunlight_314833008"] + WS_IDF
 
@@ -265,10 +268,25 @@ def station(c):
                 {"df_name": name, "df_comment": note, "df_category": "Other", "df_type": "IDF" if kind == "input" else "ODF",
                  "type": [typ], "min": ["0"], "max": ["0"], "unit": [1]})})
     ids = {n: fid(n) for n in WS_ALL + ["StationSelect-O_314833008"]}
-    if g.post(rb.GUI + "/check_device_model_name_is_exist", data={"dm_name": HC_DM}, headers=h).text != "1":
+    exists = g.post(rb.GUI + "/check_device_model_name_is_exist", data={"dm_name": HC_DM}, headers=h).text == "1"
+    have = set()
+    if exists:
+        m = g.post(rb.GUI + "/get_model_feature", data={"dm_name": HC_DM}, headers=h).json()
+        have = {n for n, *_ in m["idf"] + m["odf"]}
+    if not exists or have != set(ids):
+        if exists:      # IoTtalk will not change a DM in use: take our block out first
+            R = c.reload()
+            blk = next((o for o in R["in_device"] if o["p_dm_name"][0] in (HC_DM, HC_NAME)), None)  # usually refused anyway
+            if blk:
+                J = joins(c)
+                for jn in WS_JOINS:
+                    if jn in J:
+                        print("delete", jn, c.post("/delete_connection_line", {"na_id": J[jn][0]}).status_code)
+                print("delete block", c.post("/delete_device_object", {"recycle_info": json.dumps(
+                    {"do_id": blk["in_do_id"], "p_id": P})}).status_code)
         r = g.post(rb.GUI + "/save_device_model", headers=h, data={"feature_list": json.dumps(
             {"idf_list": [[n, ids[n]] for n in WS_ALL], "odf_list": [["StationSelect-O_314833008", ids["StationSelect-O_314833008"]]],
-             "dm_name": HC_DM, "dm_id": "0", "dm_type": "other"})})
+             "dm_name": HC_DM, "dm_id": str(m["model_id"]) if exists else "0", "dm_type": "other"})})
         print("save_device_model", r.text)
     print("DM", g.post(rb.GUI + "/get_model_feature", data={"dm_name": HC_DM}, headers=h).text[:300])
     if len(sys.argv) > 2 and sys.argv[2] == "dm":
@@ -278,7 +296,7 @@ def station(c):
     old = next((o for o in R["in_device"] if o["p_dm_name"][0] in (OLD_DM, OLD_NAME)), None)
     if old:
         J = joins(c)
-        for jn in ("Join 42", "Join 43", "Join 44", "Join 45", "Join 46", "Join 47", "Join 48"):
+        for jn in WS_JOINS:
             if jn in J:
                 print("delete", jn, c.post("/delete_connection_line", {"na_id": J[jn][0]}).status_code)
         print("delete old block", c.post("/delete_device_object", {"recycle_info": json.dumps(
@@ -310,7 +328,8 @@ def station(c):
     J = joins(c)
     for jn, a, b, fn in (("Join 46", TB_CMD, odfo["StationSelect-O_314833008"], -1),
                          ("Join 47", idfo["StationResult-I_314833008"], TB_NOTIFY, -1),
-                         ("Join 48", idfo["HC_Station_314833008"], MSG_DFO, M2_IDF_FN)):
+                         ("Join 48", idfo["HC_Station_314833008"], MSG_DFO, M2_IDF_FN),
+                         ("Join 50", idfo["HC_Compare_314833008"], MSG_DFO, M2_IDF_FN)):
         if jn in J:
             print(jn, "exists")
             continue
@@ -319,8 +338,16 @@ def station(c):
         na = connect(c, jn, max(x for _, x in J.values()) + 1, a, b)
         configure(c, jn, na, [a], [["sample"]], [fn], None, [], odfo=b)
         J = joins(c)
+    if "Join 49" not in J:      # outdoor temperature in variant mode -> sudden change
+        import info
+        t = idfo["HC_Temperature_314833008"]
+        fid = find_fn(c, "tempjump_314833008", t) or save_fn(c, "tempjump_314833008", t, info.TEMPJUMP_FN)
+        na = connect(c, "Join 49", max(x for _, x in J.values()) + 1, t, MSG_DFO)
+        configure(c, "Join 49", na, [t], [["variant"]], [fid], None, [])
+        J = joins(c)
+        print("Join 49", stage(c, na))
     c.restart()
-    print("joins", sorted(((n, x) for n, (_, x) in J.items()), key=lambda t: t[1])[-8:])
+    print("joins", sorted(((n, x) for n, (_, x) in J.items()), key=lambda t: t[1])[-10:])
 
 
 def main(step):

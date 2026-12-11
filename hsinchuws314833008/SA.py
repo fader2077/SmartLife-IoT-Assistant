@@ -1,20 +1,22 @@
-"""Cyber weather station: any CWA station, switchable by name (started from HW10).
+"""Cyber weather station: every CWA station, chosen by name (started from HW10).
 
-A background thread fetches the chosen station every CRAWL_INTERVAL seconds
-(CWA updates every 10 minutes) and each IDF pushes its newest value once per
-fetch. The station is chosen through IoTtalk: Discord /weather station:屏東 or
-the Dashboard -> TimerBridge TimerCommand-I -> Join 46 -> StationSelect-O here;
-the result goes back StationResult-I -> Join 47 -> TimerNotify-O (Discord), and
-HC_Station-I -> Join 48 -> WeatherReceiver tells everyone which station the
-HC_* values are from. The choice is kept in station.json (default 新竹 46757).
-Folder name kept from HW10; the device is weatherstation314833008.
+Every CRAWL_INTERVAL seconds one official CWA open-data call per dataset gets
+all stations (crawler.py); the chosen station's values go to the HC_* IDFs,
+and HC_Compare carries the chosen station plus up to 3 compared ones (now,
+today's high/low, last 24 h hourly) as one JSON string. Choices come through
+IoTtalk: Discord /weather or the Dashboard -> TimerBridge TimerCommand-I ->
+Join 46 -> StationSelect-O here ({"action": "select"|"compare", "value": ...});
+the result goes StationResult-I -> Join 47 -> TimerNotify-O (Discord).
+HC_Station -> Join 48 and HC_Compare -> Join 50 -> WeatherReceiver;
+HC_Temperature also feeds Join 49 (variant mode: sudden outdoor change).
+Choice kept in station.json. Folder name kept from HW10; the device is
+cwastation314833008.
 Run:  cd D:\\iot\\SmartLife\\hsinchuws314833008 ; py DAI.py
 """
 import json
 import os
 import sys
 import threading
-import time
 from datetime import datetime
 from pathlib import Path
 
@@ -32,67 +34,95 @@ MQTT_PW = 'iottalk2023'
 
 # 2026-12-11: own DM (HsinchuWeather_314833008 is shared with the HW10 project and
 # IoTtalk refuses to change a DM in use), so a new device id too
-device_model = 'WeatherStation_314833008'
-device_id = '91afd84f-c58d-4855-996e-dffcfd155cda'
-device_name = 'weatherstation314833008'
+# 2026-12-11 again: IoTtalk also refuses to change a DM that has ever been
+# registered (WeatherStation_314833008, dm 356), so HC_Compare came with a new DM
+device_model = 'CWAStation_314833008'
+device_id = '0f103e0b-8c70-4580-90e2-c4e90b979e52'
+device_name = 'cwastation314833008'
 exec_interval = 1
 CRAWL_INTERVAL = int(os.environ.get('CRAWL_INTERVAL', 600))
 CHOICE = HERE / 'station.json'
-DEFAULT = {'id': '46757', 'name': '新竹'}
+MAX_COMPARE = 3
 
-# IDF name -> (crawler key, label, is_number)
+# IDF name -> (row key, label)
 IDFS = {
-    'HC_Temperature_314833008': ('temp', '溫度 (°C)', True),
-    'HC_Humidity_314833008': ('hum', '相對濕度 (%)', True),
-    'HC_AtPressure_314833008': ('pressure', '海平面氣壓 (hPa)', True),
-    'HC_WindSpeed_314833008': ('wind_speed', '風速 (m/s)', True),
-    'HC_WindDir_314833008': ('wind_dir', '風向', False),
-    'HC_Rain_314833008': ('rain', '當日累積雨量 (mm)', True),
-    'HC_Sunlight_314833008': ('sunlight', '日照時數 (h)', True),
-    'HC_Weather_314833008': ('weather', '天氣', False),
-    'HC_Station_314833008': ('station', '測站', False),
+    'HC_Temperature_314833008': ('temp', '溫度 (°C)'),
+    'HC_Humidity_314833008': ('hum', '相對濕度 (%)'),
+    'HC_AtPressure_314833008': ('pressure', '氣壓 (hPa)'),
+    'HC_WindSpeed_314833008': ('wind_speed', '風速 (m/s)'),
+    'HC_WindDir_314833008': ('wind_text', '風向'),
+    'HC_Rain_314833008': ('rain', '當日累積雨量 (mm)'),
+    'HC_Sunlight_314833008': ('sunlight', '日照時數 (h)'),
+    'HC_Weather_314833008': ('weather', '天氣'),
+    'HC_Station_314833008': ('station', '測站'),
+    'HC_Compare_314833008': ('compare', '比較'),
 }
 IDF_list = list(IDFS) + ['StationResult-I_314833008']
 ODF_list = ['StationSelect-O_314833008']
-pending = {}            # IDF name -> value waiting to be pushed (filled once per fetch)
-wake = threading.Event()  # set by a station change: fetch now instead of waiting
+pending = {}               # IDF name -> value waiting to be pushed (filled once per fetch)
+rows = {}                  # latest observation of every station
+wake = threading.Event()   # a choice changed: fetch now instead of waiting
+lock = threading.Lock()
 
 
 def choice():
     try:
         c = json.loads(CHOICE.read_text('utf-8'))
-        return c if c.get('id') and c.get('name') else DEFAULT
     except (OSError, ValueError):
-        return DEFAULT
+        c = {}
+    return {'want': c.get('want', '新竹'), 'compare': c.get('compare', [])}
 
 
-def to_value(text, is_number):
-    """'25.8' -> 25.8; '-' / 'X' / '無觀測' (no data) -> None, so DAI skips the push."""
-    if not is_number:
-        return text if text not in ('', '-', '無觀測') else None
-    try:
-        return float(text)
-    except ValueError:
+def save_choice(c):
+    CHOICE.write_text(json.dumps(c, ensure_ascii=False), 'utf-8')
+
+
+def compass(deg):
+    if deg is None:
         return None
+    return '北 東北 東 東南 南 西南 西 西北'.split()[int((deg + 22.5) // 45) % 8]
 
 
-def fetch():
+def card(r):
+    """One station for HC_Compare (kept small: IoTtalk carries it as one string)."""
+    return {'id': r['id'], 'name': r['name'], 'county': r['county'], 'town': r['town'], 'time': r['time'],
+            'temp': r['temp'], 'hum': r['hum'], 'weather': r['weather'], 'high': r['high'], 'low': r['low'],
+            'series': crawler.series(r['id'])}
+
+
+def publish():
+    """Fill the IDFs from the current choice (rows already fetched)."""
     c = choice()
-    row = crawler.crawl(c['id'])
-    row['station'] = f"{c['name']}（{c['id']}）"
-    print(f'\n[{datetime.now():%H:%M:%S}] {c["name"]}測站 {c["id"]} 觀測時間 {row["time"]}', flush=True)
-    for idf, (key, label, num) in IDFS.items():
-        pending[idf] = to_value(row[key], num)
-        print(f'  {label:<14} {row[key]:>8}  -> {idf}', flush=True)
-    return row
+    sid = crawler.resolve(c['want'], rows) or crawler.resolve('新竹', rows)
+    r = dict(rows[sid])
+    r['wind_text'] = compass(r['wind_dir'])
+    r['station'] = f"{r['name']}（{r['county']}{r['town']}）"
+    others = [rows[i] for i in c['compare'] if i in rows and i != sid][:MAX_COMPARE]
+    r['compare'] = json.dumps({'main': sid, 's': [card(x) for x in [rows[sid]] + others]},
+                              ensure_ascii=False, separators=(',', ':'))
+    print(f'\n[{datetime.now():%H:%M:%S}] {r["station"]} {sid} 觀測 {r["time"]}，比較 {len(others)} 站', flush=True)
+    for idf, (key, label) in IDFS.items():
+        pending[idf] = r[key]
+        if idf != 'HC_Compare_314833008':
+            print(f'  {label:<14} {r[key]!s:>10}  -> {idf}', flush=True)
+    return r
+
+
+def refresh():
+    global rows
+    with lock:
+        new = crawler.fetch_all()
+        crawler.save(new)
+        rows = new
+        return publish()
 
 
 def crawl_loop():
     while True:
         try:
-            fetch()
-        except Exception as e:  # network/page change: keep the station alive, retry next round
-            print('crawl failed:', e, flush=True)
+            refresh()
+        except Exception as e:  # network / API change: keep the station alive, retry next round
+            print('fetch failed:', type(e).__name__, e, flush=True)
         wake.wait(CRAWL_INTERVAL)
         wake.clear()
 
@@ -109,41 +139,69 @@ def StationResult_I_314833008():
     return st.next_event('station')
 
 
+def apply(action, value, table):
+    """Change the choice; returns the reply text. table = {id: row}."""
+    c = choice()
+    if action == 'compare':
+        names = [x for x in str(value or '').replace('，', ',').replace('、', ',').split(',') if x.strip()]
+        if not names:
+            c['compare'] = []
+            save_choice(c)
+            return '🌦️ 已清除比較測站'
+        ids, missing = [], []
+        for n in names[:MAX_COMPARE]:
+            sid = crawler.resolve(n, table)
+            (ids.append(sid) if sid and sid not in ids else missing.append(n.strip()))
+        c['compare'] = ids
+        save_choice(c)
+        got = '、'.join(table[i]['name'] for i in ids) or '（無）'
+        return f'🌦️ 比較測站：{got}' + (f'；找不到：{"、".join(missing)}' if missing else '')
+    sid = crawler.resolve(str(value or ''), table)
+    if not sid:
+        return f'🌦️ 找不到「{value}」測站；可輸入縣市、鄉鎮或測站名，例如 屏東、恆春、墾丁、高雄'
+    c['want'] = sid
+    save_choice(c)
+    r = table[sid]
+    return (f'🌦️ 氣象站已切換到 {r["name"]}（{r["county"]}{r["town"]}，{sid}）：{r["temp"]}°C、'
+            f'濕度 {r["hum"]}%、{r["weather"] or "—"}（觀測 {r["time"]}，經 IoTtalk）')
+
+
 def StationSelect_O_314833008(data):
-    """{"target": "station", "action": "select", "value": "屏東"} from TimerCommand-I."""
+    """{"target": "station", "action": "select"|"compare", "value": "屏東"} from TimerCommand-I."""
     print('[RAW ODF]', repr(data)[:200], flush=True)
     with st.database() as db:
         db.execute('BEGIN IMMEDIATE')
         cmd = st.claim_command(db, data, 'station')
     if not cmd:
         return
-    want = str(cmd.get('value') or '')
     try:
-        hit = crawler.resolve(want)
-    except Exception as e:  # station list unreachable
-        hit, want = None, f'{want}（測站清單讀取失敗：{type(e).__name__}）'
-    if hit:
-        CHOICE.write_text(json.dumps({'id': hit[0], 'name': hit[1]}, ensure_ascii=False), 'utf-8')
-        try:
-            row = fetch()
-            text = (f'🌦️ 氣象站已切換到 {hit[1]}（{hit[0]}）：{row["temp"]}°C、濕度 {row["hum"]}%、'
-                    f'{row["weather"]}（觀測 {row["time"]}，經 IoTtalk）')
-        except Exception as e:
-            text = f'🌦️ 氣象站已切換到 {hit[1]}（{hit[0]}），讀取失敗（{type(e).__name__}），10 分鐘後重試'
-        wake.set()
-    else:
-        text = f'🌦️ 找不到「{want}」測站；可輸入縣市或測站名，例如 屏東、高雄、臺北、恆春、玉山'
+        if not rows:
+            refresh()
+        text = apply(cmd.get('action'), cmd.get('value'), rows)
+        with lock:
+            publish()
+    except Exception as e:
+        text = f'🌦️ 氣象站讀取失敗（{type(e).__name__}），10 分鐘後重試'
     with st.database() as db:
         st.emit(db, cmd['id'], text, ack=True, source='station')
     print('[Station]', text, flush=True)
 
 
 def on_register(r):
-    print(f'Device name: {r["d_name"]}  station {choice()}  every {CRAWL_INTERVAL} s', flush=True)
+    print(f'Device name: {r["d_name"]}  choice {choice()}  every {CRAWL_INTERVAL} s', flush=True)
     threading.Thread(target=crawl_loop, daemon=True).start()
 
 
 if __name__ == '__main__':
-    assert to_value('25.8', True) == 25.8 and to_value('-', True) is None
-    assert to_value('北', False) == '北' and to_value('無觀測', False) is None
+    import tempfile
+    CHOICE = Path(tempfile.mkdtemp()) / 'station.json'
+    t = {'C0R170': {'id': 'C0R170', 'name': '屏東', 'county': '屏東縣', 'town': '屏東市', 'temp': 26.2, 'hum': 70,
+                    'weather': '陰', 'time': '12/11 16:00'},
+         '467590': {'id': '467590', 'name': '恆春', 'county': '屏東縣', 'town': '恆春鎮', 'temp': 25.0, 'hum': 80,
+                    'weather': None, 'time': '12/11 16:00'}}
+    assert '屏東' in apply('select', '屏東', t) and choice()['want'] == 'C0R170'
+    assert '找不到' in apply('select', '火星', t) and choice()['want'] == 'C0R170'
+    assert apply('compare', '恆春、火星', t) == '🌦️ 比較測站：恆春；找不到：火星' and choice()['compare'] == ['467590']
+    assert apply('compare', '', t) == '🌦️ 已清除比較測站' and choice()['compare'] == []
+    assert compass(0) == '北' and compass(200) == '南' and compass(None) is None
     print('self-check ok')

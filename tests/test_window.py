@@ -48,6 +48,21 @@ for name, v in (("hc_temperature_314833008", " 21.9"), ("hc_humidity_314833008",
 info.receive_station("hc_station_314833008", " 屏東（C2R17）")             # Join 48: which station
 assert info.station() == {"temp": 21.9, "hum": 89.0, "weather": "陰", "station": "屏東（C2R17）"}, info.station()
 assert info.station(now=__import__("time").time() + 3600) == {}          # stale after 30 min
+# Join 50: compared stations as one JSON string; bad JSON is ignored
+info.receive_station("hc_compare_314833008", '{"main":"C0R170","s":[{"id":"C0R170","name":"屏東","series":[]}]}')
+info.receive_station("hc_compare_314833008", "not json")
+assert info.station()["compare"]["s"][0]["name"] == "屏東"
+# Join 49 (variant): a jump right after a station change is not weather -> no Discord notice
+ns49 = {}
+exec(info.TEMPJUMP_FN, ns49)
+assert ns49["run"](-2.5) == "TempJump_314833008: -2.5" and ns49["run"](1.9) is None and ns49["run"](None) is None
+info.receive_station("hc_station_314833008", "玉山（南投縣信義鄉）")      # switched from 屏東
+before = len(notices())
+info.receive_derived("tempjump_314833008", "-24.1")
+assert info._load()["temp_jump"]["ignored"] is True and len(notices()) == before
+state = info._load(); state["station_switched"] = 0; info._save(state)
+info.receive_derived("tempjump_314833008", "-3.0")
+assert len(notices()) == before + 1 and "Join 49" in notices()[-1]
 
 import automation
 automation.STATE = tmp / "auto_state.json"

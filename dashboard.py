@@ -482,10 +482,26 @@ def peer_view():
     return jsonify(peerlink.view())
 
 
+@app.get("/api/stations")
+def stations_list():
+    """County -> township -> [[id, name]] for every CWA station (written by the station DA)."""
+    try:
+        return app.response_class((st.BASE / "hsinchuws314833008" / "groups.json").read_text("utf-8"),
+                                  mimetype="application/json")
+    except OSError:
+        return jsonify({})
+
+
 @app.post("/api/station")
 def station_select():
-    """Switch the outdoor weather station: TimerCommand-I -> Join 46 -> StationSelect-O."""
-    name = str((request.get_json(silent=True) or {}).get("name", "")).strip()[:20]
+    """Outdoor weather station: TimerCommand-I -> Join 46 -> StationSelect-O.
+    {"name": "屏東"} picks the main station; {"compare": ["恆春", "墾丁"]} (0-3) the compared ones."""
+    body = request.get_json(silent=True) or {}
+    if "compare" in body:
+        names = body["compare"] if isinstance(body["compare"], list) else []
+        value = ",".join(str(x).strip()[:20] for x in names[:3] if str(x).strip())
+        return jsonify({"queued": st.submit("compare", "", target="station", label="station", value=value)})
+    name = str(body.get("name", "")).strip()[:20]
     if not name:
         abort(400)
     return jsonify({"queued": st.submit("select", "", target="station", label="station", value=name)})

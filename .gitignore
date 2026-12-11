@@ -66,4 +66,5 @@ unity/*/*.slnx
 unity/*/*.csproj
 evidence/video_backup_1202/
 hsinchuws314833008/station.json
-hsinchuws314833008/stations.json
+hsinchuws314833008/groups.json
+hsinchuws314833008/history.db

@@ -214,15 +214,22 @@ async def status(interaction: discord.Interaction):
     name="weather",
     description="M2 與戶外氣象站即時資訊；station 可切換測站（例：屏東、高雄）"
 )
-@app_commands.describe(station="切換戶外氣象站：縣市或測站名（例：屏東、高雄、臺北、恆春），經 IoTtalk Join 46")
-async def weather(interaction: discord.Interaction, station: str = ""):
+@app_commands.describe(station="切換戶外氣象站：打縣市、鄉鎮或站名會列出測站（例：屏東、恆春、墾丁），經 IoTtalk Join 46",
+                       compare="比較測站，最多 3 個，用逗號分開（例：恆春,墾丁,高雄）；填 - 清除")
+async def weather(interaction: discord.Interaction, station: str = "", compare: str = ""):
 
-    if station.strip():
+    if station.strip() or compare.strip():
         from smart_timer import submit
-        submit("select", interaction.channel_id, target="station",
-               label="station", value=station.strip()[:20])
+        sent = []
+        if station.strip():
+            submit("select", interaction.channel_id, target="station", label="station", value=station.strip()[:20])
+            sent.append(f"主站 {station.strip()[:20]}")
+        if compare.strip():
+            v = "" if compare.strip() == "-" else compare.strip()[:70]
+            submit("compare", interaction.channel_id, target="station", label="station", value=v)
+            sent.append(f"比較 {v or '（清除）'}")
         await interaction.response.send_message(
-            f"已送出切換氣象站：{station.strip()[:20]}（TimerCommand-I → IoTtalk Join 46 → 氣象站；結果會回報在這裡）")
+            f"已送出氣象站設定：{'、'.join(sent)}（TimerCommand-I → IoTtalk Join 46；結果會回報在這裡）")
         return
 
     data = load_json(WEATHER_FILE, {})
@@ -285,12 +292,35 @@ async def weather(interaction: discord.Interaction, station: str = ""):
             if time.time() - w.get("timestamp", 0) < info.STATION_TTL else ""
         embed.add_field(name=f"🏫 戶外氣象站 {h.get('station', '')}（氣象署，經 IoTtalk Join 43–45、48；可用 station 切換）",
                         value="　".join(p for p in parts if p) + advice, inline=False)
+        others = (h.get("compare") or {}).get("s", [])[1:]          # Join 50
+        if others:
+            embed.add_field(name="📊 比較測站（IoTtalk Join 50）", inline=False, value="\n".join(
+                f"{x['name']}（{x['county']}{x['town']}）{x['temp']}°C　濕度 {x['hum']}%　{x['weather'] or ''}"
+                f"　今日 {x['low']}–{x['high']}°C" for x in others))
 
     embed.set_footer(
         text="SmartLife V2 | 來源：M2、Cyber 氣象站（氣象署）/ IoTtalk"
     )
 
     await interaction.response.send_message(embed=embed)
+
+
+@weather.autocomplete("station")
+async def weather_station_ac(interaction: discord.Interaction, current: str):
+    """Up to 25 CWA stations whose name, township or county contains the text."""
+    try:
+        g = json.loads((BASE_DIR / "hsinchuws314833008" / "groups.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return []
+    t = current.strip().replace("台", "臺")
+    out = []
+    for county, towns in g.items():
+        for town, sts in towns.items():
+            for sid, name in sts:
+                if not t or t in name or t in town or t in county:
+                    out.append(app_commands.Choice(name=f"{name}（{county}{town}）"[:100], value=sid))
+    out.sort(key=lambda c: (not c.name.startswith(t), len(c.name)))
+    return out[:25]
 
 
 # ===== Phase 3: SmartTimer / Todo (smart_timer.py) =====
