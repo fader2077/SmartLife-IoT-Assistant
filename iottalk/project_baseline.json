@@ -98,6 +98,16 @@
     "PoseControl-O_314833008"
    ]
   },
+  "powermeter314833008": {
+   "in": [
+    "PCPower-I_314833008",
+    "PowerPrice-I_314833008",
+    "PowerResult-I_314833008"
+   ],
+   "out": [
+    "PowerRequest-O_314833008"
+   ]
+  },
   "remotecontrol314833008": {
    "in": [
     "Knob1",
@@ -976,6 +986,91 @@
     11
    ]
   },
+  "Join 51": {
+   "inputs": {
+    "timerbridge314833008.TimerCommand-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "powermeter314833008.PowerRequest-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 52": {
+   "inputs": {
+    "powermeter314833008.PowerResult-I_314833008": {
+     "arg": null,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "timerbridge314833008.TimerNotify-O_314833008"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 53": {
+   "inputs": {
+    "powermeter314833008.PCPower-I_314833008": {
+     "arg": 1,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    },
+    "powermeter314833008.PowerPrice-I_314833008": {
+     "arg": 2,
+     "fn": null,
+     "info": [
+      "sample"
+     ]
+    }
+   },
+   "join_fn": {
+    "code": "def run(*args):\n    # SmartLife: PC watts + NTD per kWh -> cost per hour and load level\n    vals = []\n    for a in args:\n        try:\n            vals.append(float(a))\n        except (TypeError, ValueError):\n            return None\n    if len(vals) < 2:\n        return None\n    w, p = max(vals), min(vals)\n    level = 2 if w >= 350 else (1 if w >= 150 else 0)\n    return \"PowerCost_314833008: {:.3f}|{:.0f}|{}\".format(w / 1000 * p, w, level)\n",
+    "sha": "e25301f6f81b"
+   },
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
+  "Join 54": {
+   "inputs": {
+    "powermeter314833008.PCPower-I_314833008": {
+     "arg": null,
+     "fn": {
+      "code": "def run(*args):\n    # SmartLife: PC watts in variant mode -> change since the previous sample\n    if not args or args[0] is None:\n        return None\n    try:\n        d = float(args[0])\n    except (TypeError, ValueError):\n        return None\n    if abs(d) < 150:\n        return None\n    return \"PowerJump_314833008: {:.0f}\".format(d)\n",
+      "sha": "a347265159b4"
+     },
+     "info": [
+      "variant"
+     ]
+    }
+   },
+   "join_fn": null,
+   "odf": [
+    "weatherreceiver314833008_v2.message-o-314833008-v2"
+   ],
+   "odf_info": [
+    11
+   ]
+  },
   "Join 6": {
    "inputs": {
     "m2hw7314833008.Humidity_314833008": {
@@ -1020,5 +1115,5 @@
   }
  },
  "project": "1227",
- "taken": 1796981379.9579842
+ "taken": 1796998780.4859643
 }

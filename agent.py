@@ -29,6 +29,7 @@ TOOLS = [
     ("stock", "台股股價", {"code": "股票代號，例：2330"}),
     ("train", "臺鐵或高鐵班次與座位", {"kind": "tra 或 hsr", "query": "起站 迄站 [日期] [時間]"}),
     ("pc", "這台電腦的狀況：CPU、記憶體、磁碟、電池、網路、最吃 CPU 的程式", {}),
+    ("power", "這台電腦的耗電（瓦）與電費：今天、本月、整月預估的度數與元，台電累進電價", {}),
     ("todos", "未完成的待辦事項與目前專注計時", {}),
 ]
 
@@ -76,6 +77,9 @@ def run_tool(name, args):
             s["top_cpu_percent_of_one_core"] = dict(sorted(((k, round(v, 1)) for k, v in pc.cpu_by_app().items() if k != "System Idle Process"), key=lambda kv: -kv[1])[:5])
             s["disk_free_gb"] = round(psutil.disk_usage(os.getenv("SystemDrive", "C:") + "\\").free / 2**30, 1)
             return json.dumps(s, ensure_ascii=False, default=str)
+        if name == "power":
+            import power
+            return _text(power.text())
         if name == "todos":
             owner = os.getenv("SMARTLIFE_OWNER_ID", "")
             rows = st.todo_list(owner) if owner else []

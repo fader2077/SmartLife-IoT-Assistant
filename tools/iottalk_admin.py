@@ -350,6 +350,92 @@ def station(c):
     print("joins", sorted(((n, x) for n, (_, x) in J.items()), key=lambda t: t[1])[-10:])
 
 
+PW_DM, PW_NAME = "PowerMeter_314833008", "powermeter314833008"
+PW_DF = [
+    ("PCPower-I_314833008", "input", "float", "PC watts at the wall (GPU measured + CPU estimate + rest) / PSU"),
+    ("PowerPrice-I_314833008", "input", "float", "Electricity price NTD per kWh (Taipower tier or fixed)"),
+    ("PowerResult-I_314833008", "input", "string", "PowerMeter reply -> TimerNotify-O"),
+    ("PowerRequest-O_314833008", "output", "string", "PowerMeter command from TimerBridge (status / price / limit)"),
+]
+
+
+def power(c):
+    """2026-12-11 PowerMeter: DFs + DM, block bound to powermeter314833008, and
+      Join 51 TimerCommand-I -> PowerRequest-O     Join 52 PowerResult-I -> TimerNotify-O
+      Join 53 PCPower-I + PowerPrice-I -> join function powercost_314833008 -> message-o
+      Join 54 PCPower-I (variant) -> IDF function powerjump_314833008 -> message-o
+    `power dm` stops after the DM (start the DA, then run `power` again to bind)."""
+    import requests
+    import power as pw
+    g = requests.Session()
+    h = {"X-Requested-With": "XMLHttpRequest"}
+    ids = {}
+    for name, kind, typ, note in PW_DF:
+        if g.post(rb.GUI + "/check_device_feature_name_is_exist", data={"df_name": name}, headers=h).text != "1":
+            g.post(rb.GUI + "/save_device_feature", headers=h, data={"feature_info": json.dumps(
+                {"df_name": name, "df_comment": note, "df_category": "Other", "df_type": "IDF" if kind == "input" else "ODF",
+                 "type": [typ], "min": ["0"], "max": ["0"], "unit": [1]})})
+        ids[name] = g.post(rb.GUI + "/get_feature_info", data={"feature_name": name}, headers=h).json()["df_id"]
+    print("DF ids", ids)
+    ins = [n for n, k, *_ in PW_DF if k == "input"]
+    outs = [n for n, k, *_ in PW_DF if k == "output"]
+    if g.post(rb.GUI + "/check_device_model_name_is_exist", data={"dm_name": PW_DM}, headers=h).text != "1":
+        r = g.post(rb.GUI + "/save_device_model", headers=h, data={"feature_list": json.dumps(
+            {"idf_list": [[n, ids[n]] for n in ins], "odf_list": [[n, ids[n]] for n in outs],
+             "dm_name": PW_DM, "dm_id": "0", "dm_type": "other"})})
+        print("save_device_model", r.text)
+    print("DM", g.post(rb.GUI + "/get_model_feature", data={"dm_name": PW_DM}, headers=h).text[:300])
+    if len(sys.argv) > 2 and sys.argv[2] == "dm":
+        return
+
+    def objs():
+        R = c.reload()
+        mine = lambda o: o["p_dm_name"][0] in (PW_DM, PW_NAME)
+        return (next((o for o in R["in_device"] if mine(o)), None),
+                next((o for o in R["out_device"] if mine(o)), None))
+    i, o = objs()
+    if not i:
+        print("create_device_object", post_json(c, "/create_device_object", "dm_info",
+              {"p_id": P, "dm_name": PW_DM, "idf_list": ins, "odf_list": outs}))
+        i, o = objs()
+    for obj, key, lst in ((i, "in_do_id", "p_idf_list"), (o, "out_do_id", "p_odf_list")):
+        if obj["p_dm_name"][0] != PW_NAME:
+            d = [x for x in c.candidates(obj[key], [rb.feature(f[0]) for f in obj[lst]]) if x[0] == PW_NAME]
+            print("candidates match", d)
+            if len(d) == 1:
+                c.bind(obj[key], d[0][0], d[0][2])
+    i, o = objs()
+    if i["p_dm_name"][0] != PW_NAME:
+        raise SystemExit("not bound: start the PowerMeter DA (py DAI.py in powermeter314833008) and run again")
+    idfo = {rb.feature(f[0]): f[1] for f in i["p_idf_list"]}
+    odfo = {rb.feature(f[0]): f[1] for f in o["p_odf_list"]}
+    J = joins(c)
+    for jn, a, b in (("Join 51", TB_CMD, odfo["PowerRequest-O_314833008"]),
+                     ("Join 52", idfo["PowerResult-I_314833008"], TB_NOTIFY)):
+        if jn not in J:
+            na = connect(c, jn, max(x for _, x in J.values()) + 1, a, b)
+            configure(c, jn, na, [a], [["sample"]], [-1], None, [], odfo=b)
+            J = joins(c)
+    w, p = idfo["PCPower-I_314833008"], idfo["PowerPrice-I_314833008"]
+    if "Join 53" not in J:
+        fid = find_fn(c, "powercost_314833008") or save_fn(c, "powercost_314833008", 0, pw.POWERCOST_FN)
+        idx = max(x for _, x in J.values()) + 1
+        na = connect(c, "Join 53", idx, w, MSG_DFO)
+        c.post("/save_circle_connect_setting", {"circle_connect_info": json.dumps(
+            {"connect_info": [str(idx), str(na), str(p)], "p_id": P})})
+        configure(c, "Join 53", na, [w, p], [["sample"]] * 2, [-1] * 2, fid, [1, 2])
+        J = joins(c)
+        print("Join 53", stage(c, na))
+    if "Join 54" not in J:
+        fid = find_fn(c, "powerjump_314833008", w) or save_fn(c, "powerjump_314833008", w, pw.POWERJUMP_FN)
+        na = connect(c, "Join 54", max(x for _, x in J.values()) + 1, w, MSG_DFO)
+        configure(c, "Join 54", na, [w], [["variant"]], [fid], None, [])
+        J = joins(c)
+        print("Join 54", stage(c, na))
+    c.restart()
+    print("joins", sorted(((n, x) for n, (_, x) in J.items()), key=lambda t: t[1])[-6:])
+
+
 def main(step):
     c = client()
     J = joins(c)
@@ -391,6 +477,8 @@ def main(step):
         hsinchu(c)
     elif step == "station":
         station(c)
+    elif step == "power":
+        power(c)
     elif step == "join38":
         if "Join 38" in J:
             print("Join 38 exists", stage(c, J["Join 38"][0]))

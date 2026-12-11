@@ -768,9 +768,19 @@ def register_pc(bot):
         await i.response.send_message(
             "已送出命令至 IoTtalk，等待 PCAgent 回應…", ephemeral=True)
 
-    @bot.tree.command(name="pc", description="電腦狀態：使用中／閒置、前景程式、CPU、記憶體、電池")
-    async def pc(i: discord.Interaction):
-        await send(i, "status")
+    @bot.tree.command(name="pc", description="電腦狀態；power 選項：用電與電費（PowerMeter，IoTtalk Join 51–54）")
+    @discord.app_commands.describe(power="用電：報告、固定電價、台電累進電價、耗電提醒門檻",
+                                   value="固定電價填 元／度（例 3.5）；提醒門檻填 W（例 300）")
+    async def pc(i: discord.Interaction,
+                 power: Literal["報告", "固定電價", "台電累進", "提醒門檻"] | None = None,
+                 value: str = ""):
+        if power is None:
+            await send(i, "status")
+            return
+        action = {"報告": "status", "固定電價": "price", "台電累進": "price", "提醒門檻": "limit"}[power]
+        value = "auto" if power == "台電累進" else value.strip()[:8]
+        await asyncio.to_thread(st.submit, action, i.channel_id, target="power", value=value)
+        await i.response.send_message("已送出命令至 IoTtalk，等待 PowerMeter 回應…", ephemeral=True)
 
     @bot.tree.command(name="pc_usage", description="今天的電腦使用時間與最常用程式（只存程式名稱）")
     async def pc_usage(i: discord.Interaction):

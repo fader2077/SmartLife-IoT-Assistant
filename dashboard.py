@@ -515,6 +515,13 @@ def peer_view():
     return jsonify(peerlink.view())
 
 
+@app.get("/api/power")
+def power_api():
+    """PC watts, today / month kWh and cost, 24 h chart, what Joins 53 / 54 computed."""
+    import power
+    return jsonify(power.report())
+
+
 @app.get("/api/agent/jobs")
 def agent_jobs():
     """AI schedules (created by saying / typing "每 3 小時告訴我…")."""

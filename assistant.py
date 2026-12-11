@@ -97,6 +97,9 @@ def validate(intent):
                 re.fullmatch(r"[\w\s,，:：→>/\-]{0,40}", str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"],
                     "value": str(intent.get("value", "")).strip()}
+        if k == "power" and intent.get("action") in ("status", "price", "limit") and re.fullmatch(
+                r"(auto|[0-9]{1,4}(\.[0-9]{1,2})?)?", str(intent.get("value", ""))):
+            return {"intent": k, "action": intent["action"], "value": str(intent.get("value", ""))}
         if k == "auto" and intent.get("action") in ("flow", "stop", "flows", "rules") and re.fullmatch(
                 r"([a-z0-9_]{1,20}(:dry)?)?", str(intent.get("value", ""))):
             return {"intent": k, "action": intent["action"], "value": str(intent.get("value", ""))}
@@ -469,6 +472,10 @@ def register_assistant(bot, state, save_state, rgb):
                     await asyncio.to_thread(st.submit, intent["action"], cid,
                                             target="info", value=intent["value"])
                     reply = "資訊查詢已送出，等待 InfoHub 回應。"
+                elif intent["intent"] == "power":
+                    await asyncio.to_thread(st.submit, intent["action"], cid,
+                                            target="power", value=intent["value"])
+                    reply = "用電指令已送出，等待 PowerMeter 回應。"
                 elif intent["intent"] == "market":
                     await asyncio.to_thread(st.submit, intent["action"], cid,
                                             target="market", value=intent["value"])

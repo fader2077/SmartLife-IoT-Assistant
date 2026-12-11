@@ -47,6 +47,7 @@ SERVICES = {
     "remote":          ("remotecontrol314833008", "py", "DAI.py", True),
     "link":            ("smartlifelink314833008", "py", "DAI.py", True),
     "hsinchu":         ("hsinchuws314833008", "py", "DAI.py", True),
+    "power":           ("powermeter314833008", "py", "DAI.py", True),
     "posemonitor":     ("posemonitor314833008", VENV("pose"), "DAI.py", True),
     # closing the pet from its menu is a choice, not a crash
     "pet":             (".", "py", "desktop_pet.py", False),
@@ -147,7 +148,7 @@ def notify(text):
 # its device never claims means that device no longer hears IoTtalk.
 TARGETS = {"timer": "smarttimer", "music": "musicplayer", "pc": "pcagent", "fun": "funhub",
            "market": "market", "scene": "scene", "info": "info", "auto": "auto",
-           "station": "hsinchu", "pose": "posemonitor"}
+           "station": "hsinchu", "pose": "posemonitor", "power": "power"}
 # healed in about 50 s, so the restarted DA still gets the command (COMMAND_TTL
 # 120 s); at 60 / 30 the test command expired 8 s before FunHub was back
 DEAF_SECONDS, HEAL_EVERY, HEAL_GAP = 40, 10, 300

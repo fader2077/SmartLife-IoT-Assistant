@@ -25,7 +25,8 @@ clips are laid on one audio track at the moment their caption appeared.
 
 Run (docs venv has Playwright):
     .venv-docs\\Scripts\\python.exe tools\\record_demo.py
-Output: docs\\SmartLife_Desktop_Demo_<YYYYMMDD>.mp4 (dated, earlier videos are kept)
+Output: docs\\SmartLife_Demo_<YYYYMMDD_HHMM>.mp4 = desktop part + the pre-recorded
+pose clip docs\\SmartLife_Pose_Live.mp4 (always joined; earlier videos are kept)
 """
 import array
 import ast
@@ -46,12 +47,14 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 from narrate import key
 # dated names: a new recording never overwrites an earlier one
-STAMP = time.strftime("%Y%m%d")
-OUT = ROOT / "docs" / f"SmartLife_Desktop_Demo_{STAMP}.mp4"
+STAMP = time.strftime("%Y%m%d_%H%M")
+# the desktop part is only an intermediate file: the video handed over is always
+# FULL = desktop part + the pre-recorded real-person pose clip (user, 2026-12-11)
+OUT = Path(tempfile.gettempdir()) / f"smartlife_desktop_{STAMP}.mp4"
 # real-person pose recording (record_demo.py pose webcam); when it exists the
 # full demo skips the demo-clip pose part and FULL = OUT + this video
 POSE_LIVE = ROOT / "docs" / "SmartLife_Pose_Live.mp4"
-FULL = ROOT / "docs" / f"SmartLife_Full_Demo_{STAMP}.mp4"
+FULL = ROOT / "docs" / f"SmartLife_Demo_{STAMP}.mp4"          # git-ignored: has the user's face
 # voice question: Windows zh-TW speech fed to the browser as its microphone
 VOICE_Q = "戶外測站現在幾度？"
 MIC = Path(tempfile.gettempdir()) / "smartlife_mic.wav"
@@ -345,6 +348,18 @@ def pose_live(page):
     print("pose live section", round(time.time() - t), "s", flush=True)
 
 
+# full load on every core for 60 s (only this test process; ends by itself)
+LOAD_CODE = """
+import multiprocessing as mp, time
+def spin(t):
+    while time.time() < t: pass
+if __name__ == '__main__':
+    t = time.time() + 60
+    ps = [mp.Process(target=spin, args=(t,)) for _ in range(mp.cpu_count())]
+    [p.start() for p in ps]; [p.join() for p in ps]
+"""
+
+
 def rows(page, n, limit=40):
     """Wait until the station comparison table has n rows (Join 50 arrived)."""
     for _ in range(limit):
@@ -596,6 +611,20 @@ def dashboard(page, windows):
     press(page, "近 7 天分類圖", 6)
     show(page, "#lifeimg", 3)
     shot(page, "生活紀錄", "06b_life")
+    cap(page, "PowerMeter：顯卡用 nvidia-smi 實測，加上 CPU 用量估算，算出整台電腦的瓦數")
+    page.locator("#pmeter").scroll_into_view_if_needed()
+    show(page, "#pbar", 4)
+    cap(page, "瓦數和台電累進電價一起送進 IoTtalk，Join 53 的函式算出每小時電費")
+    show(page, "#piot", 4)
+    cap(page, "示範：讓 CPU 全速跑一分鐘，Join 54 用 variant 模式抓到耗電暴增")
+    load = subprocess.Popen([sys.executable, "-c", LOAD_CODE])
+    page.wait_for_function("() => /Join 54（variant）30 秒內 \\+/.test(document.getElementById('piot').textContent)",
+                           timeout=120000)
+    show(page, "#piot", 4)
+    load.wait()
+    cap(page, "用電報告經 IoTtalk Join 51、52 回到 Discord：今天、本月、整月預估")
+    press(page, "用電報告", 6)
+    shot(page, "用電與電費", "06c_power")
     if not POSE_LIVE.exists():
         pose(page)
         tab(page, "pc")
@@ -981,6 +1010,10 @@ def main():
                         "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p",
                         "-crf", "23", "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
                         "-movflags", "+faststart", str(FULL)], check=True)
+        print("saved", FULL)
+    elif not only_pose:
+        shutil.copy(out, FULL)
+        print("WARNING: no", POSE_LIVE.name, "- the video has no real-person pose part")
         print("saved", FULL)
 
 

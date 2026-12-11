@@ -49,6 +49,10 @@ def message_o_314833008_v2(data):
         import remote
         remote.receive(value.strip())
         return
+    if name.startswith(("powercost", "powerjump")):   # Joins 53 / 54: PowerMeter (power.py)
+        import power
+        power.receive(name, value.strip())
+        return
     if name.startswith("hc_"):             # Joins 43-45: Hsinchu cyber station (info.py)
         import info
         info.receive_station(name, value)

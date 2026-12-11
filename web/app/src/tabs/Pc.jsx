@@ -1,5 +1,5 @@
 // 電腦: PC Monitor, LifeAnalytics, Desktop Controller, PoseMonitor.
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {TabPanel} from '../App.jsx';
 import {Card, Row, Grp, Btn, Num, Typed, Img, List, act, ago, kb} from '../lib.jsx';
 
@@ -28,6 +28,52 @@ function Week({wk}) {
   </>;
 }
 
+// PowerMeter (new IoTtalk device): watts every 30 s, cost per hour computed in
+// IoTtalk (Join 53: watts + price -> join function), big changes (Join 54 variant)
+function Power({now}) {
+  const [r, setR] = useState(null), [price, setPrice] = useState(''), [limit, setLimit] = useState('');
+  useEffect(() => {
+    const load = () => fetch('/api/power').then(x => x.json()).then(setR).catch(() => {});
+    load(); const t = setInterval(load, 15000); return () => clearInterval(t);
+  }, []);
+  if (!r) return <div className="loading">載入中…</div>;
+  const n = r.now, m = r.model, iot = r.iottalk || {}, cost = iot.cost, jump = iot.jump;
+  const parts = n ? [['顯卡（實測）', (n.gpu || 0) / m.psu, '#3b82f6'], ['CPU（估算）', n.cpu / m.psu, 'var(--signal)'],
+                     ['主機板等（估算）', m.rest / m.psu, '#94a3b8']] : [];
+  const h = r.hist, W = 600, H = 90, hi = Math.max(...h.map(x => x[1]), 100);
+  return <>
+    <div className="flex flex-wrap items-baseline gap-4">
+      <Num id="pwatts" className="read" value={n ? `${Math.round(n.watts)} W` : '-- W'} />
+      <span className="muted">今天 <b className="num">{r.today_kwh.toFixed(2)}</b> 度 ≈ <b className="num">{r.today_cost.toFixed(1)}</b> 元｜
+        本月 <b className="num">{r.month_kwh.toFixed(r.month_kwh < 10 ? 2 : 1)}</b> 度 ≈ <b className="num">{r.month_cost.toFixed(r.month_cost < 10 ? 1 : 0)}</b> 元
+        {r.projected_kwh ? <>｜整月估 <b className="num">{r.projected_kwh.toFixed(0)}</b> 度 ≈ <b className="num">{r.projected_cost}</b> 元</> : null}</span>
+    </div>
+    {n && <div id="pbar" className="mt-2 flex h-3 w-full overflow-hidden rounded" role="img" aria-label="耗電組成">
+      {parts.map(([l, w, c]) => <div key={l} title={`${l} ${Math.round(w)} W`} style={{width: `${w / n.watts * 100}%`, background: c}} />)}</div>}
+    {n && <div className="muted small mt-1">{parts.map(([l, w, c]) => <span key={l} className="mr-3"><span style={{color: c}}>●</span> {l} {Math.round(w)} W</span>)}
+      （CPU 使用率 {Math.round((n.cpu - m.cpu_idle) / (m.cpu_full - m.cpu_idle) * 100)}%，電源效率 {Math.round(m.psu * 100)}%）</div>}
+    <div id="piot" className="mt-2">
+      {cost && now - cost.timestamp < 300 ? <span className={cost.level === 2 ? 'warn' : ''}>IoTtalk Join 53 算出：每小時 <b className="num">{cost.value.toFixed(2)}</b> 元
+        （{['低', '中', '高'][cost.level]}耗電）</span> : <span className="muted">等待 Join 53（每 30 秒）</span>}
+      {jump && now - jump.timestamp < 1800 && <span className="ml-3 tag">Join 54（variant）30 秒內 {jump.value > 0 ? '+' : ''}{jump.value} W</span>}
+    </div>
+    {h.length > 1 && <div className="spark mt-2"><div className="muted small">24 小時耗電（每 10 分鐘平均，最高 {Math.round(hi)} W；左 24 小時前、右現在）</div>
+      <svg id="pchart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="24 小時耗電">
+        <polyline fill="none" stroke="var(--signal)" strokeWidth="2" vectorEffect="non-scaling-stroke"
+          points={h.map(x => `${(x[2] / 143 * W).toFixed(1)},${(H - 4 - x[1] / hi * (H - 8)).toFixed(1)}`).join(' ')} /></svg></div>}
+    <Row className="flex-wrap">
+      <span className="small">電價 {r.price.toFixed(2)} 元／度（{r.fixed ? '自訂' : `台電住宅累進${r.summer ? '夏月' : '非夏月'}`}）</span>
+      <input id="pprice" style={{width: '6rem', flex: 'none'}} value={price} onChange={e => setPrice(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="元／度" aria-label="自訂電價" />
+      <Btn onClick={() => price && act({intent: 'power', action: 'price', value: price})}>固定電價</Btn>
+      <Btn intent={{intent: 'power', action: 'price', value: 'auto'}}>台電累進</Btn>
+      <input id="plimit" style={{width: '6rem', flex: 'none'}} value={limit} onChange={e => setLimit(e.target.value.replace(/[^0-9]/g, ''))} placeholder={`${r.limit} W`} aria-label="耗電提醒門檻" />
+      <Btn onClick={() => limit && act({intent: 'power', action: 'limit', value: limit})}>提醒門檻</Btn>
+      <Btn primary intent={{intent: 'power', action: 'status', value: ''}}>用電報告</Btn>
+    </Row>
+    <div className="muted small mt-1">只算這台電腦；家裡總用電會讓級距更高。超過門檻連續 10 分鐘才通知 Discord。</div>
+  </>;
+}
+
 export default function Pc({s, from}) {
   const [svol, setSvol] = useState(50), [app, setApp] = useState('notepad'), [cd, setCd] = useState('');
   if (!s) return <TabPanel id="pc" from={from}><Card idx="20" title="電腦"><div className="loading">載入中…</div></Card></TabPanel>;
@@ -37,7 +83,7 @@ export default function Pc({s, from}) {
   const path = (v, d) => (v.trim() || d);
 
   return (
-    <TabPanel id="pc" from={from} className="desk:grid-cols-[1.1fr_1fr_1.1fr_.9fr] desk:grid-rows-1">
+    <TabPanel id="pc" from={from} className="desk:grid-cols-[1.1fr_1fr_1.1fr_.9fr] desk:grid-rows-[1fr_auto]">
       <Card idx="20" title="這台電腦 PC Monitor" note="PCAgent 經 IoTtalk 回報">
         <div className="mb-2 flex flex-wrap items-baseline gap-4">
           <Num id="tscore" className="tag !text-[1.33rem]" value={td?.score != null ? `今日專注分數 ${td.score}` : '今日專注分數 --'} />
@@ -126,6 +172,9 @@ export default function Pc({s, from}) {
           <Btn intent={{intent: 'posture'}}>查詢</Btn>
           <Btn intent={{intent: 'pose_snooze', minutes: 30}}>提醒暫停 30 分</Btn>
         </Row>
+      </Card>
+      <Card idx="24" title="用電與電費 PowerMeter" note="顯卡實測＋CPU 估算｜IoTtalk Join 53 算電費、Join 54 抓暴增" id="pmeter" className="desk:col-span-4">
+        <Power now={s.now} />
       </Card>
     </TabPanel>
   );
