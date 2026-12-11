@@ -70,7 +70,12 @@ def validate(intent):
         fun = {"tarot": r"(daily|three)(:bulb)?", "horoscope": r"|\w{2,4}",
                "lucky": r"bulb|nobulb", "gacha": r"((hsr|wuwa):)?(1|10)", "bag": r"", "cat": r"",
                "quiz": r"", "answer": r"[ABCD]",
-               "meme": r"(cpu|study|bug|paper)|[^|]{0,40}\|[^|]{0,40}"}
+               "meme": r"(cpu|study|bug|paper)|[^|]{0,40}\|[^|]{0,40}",
+               # gacha admin page (local owner): rates %, next results, UP, tickets, own cards
+               "admin_rates": r"reset|\d{1,3}(\.\d+)?,\d{1,3}(\.\d+)?,\d{1,3}(\.\d+)?",
+               "admin_force": r"clear|[^|]{1,14}(\|[^|]{1,14}){0,49}", "admin_featured": r"[^|]{0,14}",
+               "admin_tickets": r"-?\d{1,5}", "admin_card_add": r"[345]\|[^|]{1,14}\|[0-9a-f]{16}\.png",
+               "admin_card_del": r"[^|]{1,14}"}
         mk = {"price": r"[A-Za-z0-9]{0,20}", "history": r"[A-Za-z0-9]{1,20}:\d{1,3}",
               "watch": r"[A-Za-z0-9]{1,20}", "unwatch": r"[A-Za-z0-9]{1,20}",
               "alerts": r"", "alert_delete": r"\d{1,6}",
@@ -380,6 +385,8 @@ def register_assistant(bot, state, save_state, rgb):
             import llm
             raw = await asyncio.to_thread(llm.classify, text)
             checked = validate(raw) if raw else None
+            if checked and str(checked.get("action", "")).startswith("admin_"):
+                checked = None          # gacha admin only from the Dashboard, never from AI text
             if checked:
                 intent, via_llm = checked, True
         reply = await execute(intent, channel_id, owner)

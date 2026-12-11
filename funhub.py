@@ -27,7 +27,8 @@ import smart_timer as st
 import summary
 
 ACTIONS = {"tarot", "horoscope", "horoscope_set", "lucky", "meme", "gacha",
-           "bag", "reward", "cat", "quiz", "answer"}
+           "bag", "reward", "cat", "quiz", "answer",
+           "admin_rates", "admin_force", "admin_featured", "admin_tickets", "admin_card_add", "admin_card_del"}
 DISCLAIMER = "（娛樂用途，不代表真實預測）"
 
 
@@ -294,32 +295,166 @@ def pool():
     p = Path(st.BASE) / "gacha_pool.json"           # optional, user-provided
     try:
         data = json.loads(p.read_text("utf-8"))
-        return {int(k): list(v) for k, v in data.items() if v}
+        base = {int(k): list(v) for k, v in data.items() if v}
     except (OSError, ValueError):
-        return POOL
+        base = POOL
+    out = {k: list(v) for k, v in base.items()}
+    for c in custom_cards():                        # cards added in the admin page
+        if c["name"] not in out.setdefault(c["stars"], []):
+            out[c["stars"]].append(c["name"])
+    return out
+
+
+# ---------- admin ("後台"): the owner sets rates, the next results, the UP card,
+# tickets and their own cards. Local, single user; every change still travels
+# Dashboard -> TimerCommand-I -> IoTtalk Join 22 -> FunRequest-O like a pull. ----------
+
+CUSTOM_DIR = Path(st.DATA) / "gacha_custom"       # uploaded pictures (git-ignored)
+
+
+def custom_cards():
+    return [c for c in kv_json("gacha_custom", []) if c.get("stars") in (3, 4, 5) and c.get("name")]
+
+
+def admin():
+    a = kv_json("gacha_admin", {})
+    a.setdefault("force", [])
+    return a
+
+
+def save_admin(a):
+    summary.kv_set("gacha_admin", json.dumps(a, ensure_ascii=False))
+
+
+def admin_rates(value):
+    """'5★%,4★%,UP%' e.g. '5,20,100' (percent); 'reset' = the published rules."""
+    a = admin()
+    if str(value).strip() == "reset":
+        for k in ("base5", "base4", "up"):
+            a.pop(k, None)
+        save_admin(a)
+        return "🛠️ 機率已恢復原本規則", None, None
+    try:
+        b5, b4, up = (float(x) / 100 for x in str(value).split(","))
+    except ValueError:
+        return "🛠️ 格式：5★%,4★%,UP%（例 5,20,100）", None, None
+    if not (0 <= b5 <= 1 and 0 <= b4 <= 1 and b5 + b4 <= 1 and 0 <= up <= 1):
+        return "🛠️ 機率要在 0–100%，且 5★＋4★ 不超過 100%", None, None
+    a.update(base5=b5, base4=b4, up=up)
+    save_admin(a)
+    return f"🛠️ 機率改為 5★ {b5:.1%}、4★ {b4:.1%}、出 5★ 時 UP {up:.0%}（保底規則照舊）", None, None
+
+
+def admin_force(value):
+    """Next results in order: 'name|name|...'; 'clear' empties the queue."""
+    a = admin()
+    if str(value).strip() in ("", "clear"):
+        a["force"] = []
+        save_admin(a)
+        return "🛠️ 已清空指定結果", None, None
+    names = {n for v in pool().values() for n in v}
+    want = [x.strip() for x in str(value).split("|") if x.strip()]
+    bad = [x for x in want if x not in names]
+    if bad:
+        return f"🛠️ 卡池裡沒有：{'、'.join(bad)}", None, None
+    a["force"] = (a["force"] + want)[:50]
+    save_admin(a)
+    return f"🛠️ 接下來 {len(a['force'])} 抽依序是：{'、'.join(a['force'][:10])}{'…' if len(a['force']) > 10 else ''}", None, None
+
+
+def admin_featured(value):
+    a = admin()
+    name = str(value or "").strip()
+    if not name:
+        a.pop("featured", None)
+        save_admin(a)
+        return f"🛠️ UP 恢復每週輪替（本週 {featured()}）", None, None
+    if name not in pool()[5]:
+        return f"🛠️ UP 必須是 5★ 卡：{name} 不是", None, None
+    a["featured"] = name
+    save_admin(a)
+    return f"🛠️ UP 改為 ★★★★★ {name}", None, None
+
+
+def admin_tickets(value):
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return "🛠️ 抽數要是整數（可負數）", None, None
+    g = gacha_state()
+    g["tickets"] = max(0, min(99999, g["tickets"] + n))
+    summary.kv_set("gacha", json.dumps(g, ensure_ascii=False))
+    return f"🛠️ 抽卡券 {n:+d}，現在 {g['tickets']} 張", None, None
+
+
+def admin_card_add(value):
+    """'stars|name|picture file' (picture uploaded through the Dashboard first)."""
+    try:
+        stars, name, pic = str(value).split("|")
+        stars, name = int(stars), name.strip()
+    except ValueError:
+        return "🛠️ 格式：星數|名稱|圖片", None, None
+    if stars not in (3, 4, 5) or not 1 <= len(name) <= 14 or not (CUSTOM_DIR / pic).is_file():
+        return "🛠️ 星數 3–5、名稱 1–14 字，且要先上傳圖片", None, None
+    if any(name in v for v in pool().values()) and name not in {c["name"] for c in custom_cards()}:
+        return f"🛠️ 已有同名的內建卡：{name}", None, None
+    cards = [c for c in custom_cards() if c["name"] != name] + [{"name": name, "stars": stars, "img": pic}]
+    summary.kv_set("gacha_custom", json.dumps(cards, ensure_ascii=False))
+    return f"🛠️ 新卡加入卡池：{'★' * stars} {name}", [str(card_art(name, stars))], None
+
+
+def admin_card_del(value):
+    name = str(value or "").strip()
+    cards = custom_cards()
+    if name not in {c["name"] for c in cards}:
+        return f"🛠️ 只能刪自己加的卡：{name}", None, None
+    summary.kv_set("gacha_custom", json.dumps([c for c in cards if c["name"] != name], ensure_ascii=False))
+    a = admin()
+    a["force"] = [x for x in a["force"] if x != name]
+    if a.get("featured") == name:
+        a.pop("featured")
+    save_admin(a)
+    return f"🛠️ 已從卡池移除：{name}（收藏紀錄保留）", None, None
 
 
 def featured(when=None):
-    """This week's rate-up 5★ (changes every Monday, like a banner rotation)."""
+    """This week's rate-up 5★ (changes every Monday, like a banner rotation),
+    unless the admin page fixed one."""
     five = pool()[5]
+    fixed = admin().get("featured")
+    if fixed in five:
+        return fixed
     return five[(when or datetime.now()).isocalendar()[1] % len(five)]
 
 
 def rate5(rule, n):
     """Chance that pull number n since the last 5★ is a 5★."""
     r = RULES[rule]
-    return 1.0 if n >= r["hard5"] else min(1.0, r["base5"] + max(0, n - r["soft"] + 1) * r["step"])
+    base = admin().get("base5", r["base5"])
+    return 1.0 if n >= r["hard5"] else min(1.0, base + max(0, n - r["soft"] + 1) * r["step"])
 
 
 def roll(g, rng, rule="hsr"):
     """One pull; mutates pity counters in g (p5, p4, guar). -> (stars, name)."""
     r = RULES[rule]
+    a = admin()
     g["p5"] += 1
     g["p4"] += 1
+    if a["force"]:                                    # admin: the next result is fixed
+        name = a["force"].pop(0)
+        save_admin(a)
+        stars = next((k for k, v in pool().items() if name in v), 3)
+        if stars >= 4:
+            g["p4"] = 0
+        if stars == 5:
+            g["p5"] = 0
+            g["guar"] = name != featured()
+        return stars, name
     p = rate5(rule, g["p5"])
+    base4 = a.get("base4", r["base4"])
     if rng.random() < p:
         stars = 5
-    elif g["p4"] >= r["hard4"] or rng.random() < r["base4"] / (1 - p):
+    elif g["p4"] >= r["hard4"] or rng.random() < base4 / (1 - p):
         stars = 4
     else:
         stars = 3
@@ -329,7 +464,7 @@ def roll(g, rng, rule="hsr"):
         return stars, rng.choice(pool()[stars])
     g["p5"] = 0
     up, five = featured(), pool()[5]
-    if g.get("guar") or rng.random() < 0.5 or len(five) == 1:
+    if g.get("guar") or rng.random() < a.get("up", 0.5) or len(five) == 1:
         g["guar"] = False
         return 5, up
     g["guar"] = True                                  # lost the 50:50, next 5★ is the rate-up
@@ -391,7 +526,9 @@ def card_art(name, stars):
     import math
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
     stars = stars if stars in TONE else 3
-    key = hashlib.sha1(f"v3|{name}|{stars}".encode()).hexdigest()[:16]
+    pic = next((CUSTOM_DIR / c["img"] for c in custom_cards() if c["name"] == name), None)
+    pic = pic if pic and pic.is_file() else None
+    key = hashlib.sha1(f"v3|{name}|{stars}|{pic and pic.name}".encode()).hexdigest()[:16]
     path = Path(st.DATA) / "gacha_art" / f"{key}.png"
     if path.exists():
         return path
@@ -417,7 +554,21 @@ def card_art(name, stars):
         d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 200))
     emo = ImageFont.truetype(str(Path(os.getenv("WINDIR", r"C:\Windows")) / "Fonts" / "seguiemj.ttf"), 109) \
         if (Path(os.getenv("WINDIR", r"C:\Windows")) / "Fonts" / "seguiemj.ttf").exists() else None
-    if emo:
+    if pic:                                                   # uploaded character, same frame
+        from PIL import ImageOps
+        box = (22, 58, CARD_W - 22, 312)
+        size = (box[2] - box[0], box[3] - box[1])
+        art = ImageOps.fit(Image.open(pic).convert("RGBA"), size, Image.LANCZOS, centering=(0.5, 0.3))
+        soft = Image.new("L", size)
+        ImageDraw.Draw(soft).rounded_rectangle((6, 6, size[0] - 7, size[1] - 7), 18, fill=255)
+        soft = soft.filter(ImageFilter.GaussianBlur(5))       # soft edge into the card colour
+        alpha = Image.composite(art.getchannel("A"), Image.new("L", size), soft)
+        art.putalpha(alpha)
+        img.alpha_composite(art, box[:2])
+        for _ in range(6 if stars == 5 else 3):               # a few sparkles over the picture
+            x, y, r = rng.randint(30, CARD_W - 30), rng.randint(70, 300), rng.choice((2, 3))
+            d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 220))
+    elif emo:
         layer = Image.new("RGBA", (220, 220))
         ImageDraw.Draw(layer).text((110, 110), ART.get(name, "✨").replace("️", ""), font=emo, embedded_color=True, anchor="mm")
         layer = layer.resize((200, 200), Image.LANCZOS)
@@ -570,7 +721,10 @@ def execute(action, value):
     """-> (text, files or None, light [r, g, b] or None)"""
     fn = {"tarot": tarot, "horoscope": horoscope, "horoscope_set": horoscope_set,
           "lucky": lucky, "meme": meme, "gacha": gacha, "bag": bag,
-          "reward": reward, "cat": cat, "quiz": quiz, "answer": answer}.get(action)
+          "reward": reward, "cat": cat, "quiz": quiz, "answer": answer,
+          "admin_rates": admin_rates, "admin_force": admin_force, "admin_featured": admin_featured,
+          "admin_tickets": admin_tickets, "admin_card_add": admin_card_add,
+          "admin_card_del": admin_card_del}.get(action)
     if not fn:
         return f"不支援的 FunHub 指令：{action}", None, None
     return fn(value)

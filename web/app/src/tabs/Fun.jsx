@@ -1,7 +1,7 @@
 // 娛樂: FunHub result + image, tarot / horoscope / memes, gacha, daily quiz.
 import {useState} from 'react';
 import {TabPanel} from '../App.jsx';
-import {Card, Row, Grp, Btn, Typed, Img, List, act} from '../lib.jsx';
+import {Card, Row, Grp, Btn, Typed, Img, List, act, post} from '../lib.jsx';
 import {ResultTable} from './Info.jsx';
 
 const SIGNS = ['牡羊', '金牛', '雙子', '巨蟹', '獅子', '處女', '天秤', '天蠍', '射手', '摩羯', '水瓶', '雙魚'];
@@ -43,6 +43,7 @@ export default function Fun({s, from}) {
       </Card>
       <Games s={s} />
       <GachaPool p={s?.gacha_pool} />
+      <GachaAdmin p={s?.gacha_pool} />
     </TabPanel>
   );
 }
@@ -95,6 +96,64 @@ function GachaPool({p}) {
               {n === p.up && <b className="uptag">UP</b>}
               <figcaption>{n}{c > 0 && <b className="cnt">×{c}</b>}</figcaption></figure>)}</div>
         </div>)}
+    </Card>
+  );
+}
+
+// 扭蛋後台: the owner's own rules. Every change is a FunHub command through IoTtalk
+// (TimerCommand-I -> Join 22 -> FunRequest-O); only the picture upload is local.
+function GachaAdmin({p}) {
+  const ad = p?.admin || {force: [], custom: []};
+  const [r5, setR5] = useState(''), [r4, setR4] = useState(''), [up, setUp] = useState('');
+  const [pick, setPick] = useState(''), [queue, setQueue] = useState([]), [n, setN] = useState('10');
+  const [name, setName] = useState(''), [stars, setStars] = useState('5'), [file, setFile] = useState(null), [msg, setMsg] = useState('');
+  if (!p) return null;
+  const names = Object.entries(p.cards).sort((a, b) => b[0] - a[0]).flatMap(([st, cs]) => cs.map(([x]) => [st, x]));
+  const rr = p.rules.hsr;
+  const addCard = async () => {
+    if (!file || !name.trim()) return setMsg('要有名稱和圖片');
+    const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+    const res = await post('/api/gacha/upload', {data});
+    if (!res.ok) return setMsg('圖片上傳失敗（要是圖片檔，8 MB 以內）');
+    const {file: saved} = await res.json();
+    act(fun('admin_card_add', `${stars}|${name.trim()}|${saved}`));
+    setMsg(`已送出：${'★'.repeat(+stars)} ${name.trim()}（經 IoTtalk，幾秒後出現在卡池）`); setName(''); setFile(null);
+  };
+  return (
+    <Card idx="35" title="扭蛋後台" note="自己決定機率、結果、UP、抽數與新卡｜每個操作都經 IoTtalk" id="gachaadmin" className="desk:col-span-3 desk:min-h-max">
+      <Grp>機率（目前 5★ {pct(rr.base5)}、4★ {pct(rr.base4)}、UP {pct(ad.up ?? 0.5)}；保底照舊）</Grp>
+      <Row className="!mt-1">
+        <label className="small">5★ %<input id="ar5" className="w-20" value={r5} onChange={e => setR5(e.target.value)} placeholder={String(+(rr.base5 * 100).toFixed(2))} /></label>
+        <label className="small">4★ %<input id="ar4" className="w-20" value={r4} onChange={e => setR4(e.target.value)} placeholder={String(+(rr.base4 * 100).toFixed(2))} /></label>
+        <label className="small">UP %<input id="aup" className="w-20" value={up} onChange={e => setUp(e.target.value)} placeholder={String((ad.up ?? 0.5) * 100)} /></label>
+        <Btn primary onClick={() => act(fun('admin_rates', [r5 || rr.base5 * 100, r4 || rr.base4 * 100, up || (ad.up ?? 0.5) * 100].join(',')))}>套用</Btn>
+        <Btn intent={fun('admin_rates', 'reset')}>恢復原規則</Btn></Row>
+      <Grp>指定接下來抽到什麼（依序，最多 50）{ad.force.length ? `：排隊中 ${ad.force.join('、')}` : ''}</Grp>
+      <Row className="!mt-1 flex-wrap">
+        <select id="aforce" value={pick} onChange={e => setPick(e.target.value)} aria-label="指定卡">
+          <option value="">選一張卡</option>{names.map(([st, x]) => <option key={x} value={x}>{'★'.repeat(+st)} {x}</option>)}</select>
+        <Btn disabled={!pick} onClick={() => setQueue([...queue, pick])}>加入</Btn>
+        <span className="small">{queue.join(' → ') || '（尚未選）'}</span>
+        <Btn primary disabled={!queue.length} onClick={() => { act(fun('admin_force', queue.join('|'))); setQueue([]); }}>送出</Btn>
+        <Btn intent={fun('admin_force', 'clear')}>清空排隊</Btn></Row>
+      <Grp>UP 角色（目前 {p.up}{ad.featured ? '，已固定' : '，每週輪替'}）與抽數</Grp>
+      <Row className="!mt-1 flex-wrap">
+        <select id="aup5" value={ad.featured || ''} onChange={e => act(fun('admin_featured', e.target.value))} aria-label="UP 角色">
+          <option value="">每週輪替</option>{(p.cards['5'] || []).map(([x]) => <option key={x}>{x}</option>)}</select>
+        <input id="atk" style={{width: "6rem", flex: "none"}} value={n} onChange={e => setN(e.target.value.replace(/[^0-9-]/g, ''))} aria-label="抽數" />
+        <Btn primary onClick={() => act(fun('admin_tickets', n || '0'))}>加抽數</Btn>
+        <Btn onClick={() => act(fun('admin_tickets', '-' + (n || '0').replace('-', '')))}>扣抽數</Btn></Row>
+      <Grp>新增自己的卡（上傳角色圖，自動套用 3–5★ 卡框）</Grp>
+      <Row className="!mt-1 flex-wrap">
+        <input id="aname" value={name} maxLength={14} onChange={e => setName(e.target.value)} placeholder="卡片名稱（14 字內）" />
+        <select id="astars" value={stars} onChange={e => setStars(e.target.value)} aria-label="星數">
+          <option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option></select>
+        <input id="afile" type="file" accept="image/*" onChange={e => setFile(e.target.files[0] || null)} />
+        <Btn primary onClick={addCard}>加入卡池</Btn><span className="small muted">{msg}</span></Row>
+      {ad.custom.length > 0 && <div className="cards mt-2">{ad.custom.map(x =>
+        <figure key={x} className="gart have">
+          <img src={'/fun_card?n=' + encodeURIComponent(x)} alt={x} loading="lazy" />
+          <figcaption>{x} <button className="small" onClick={() => act(fun('admin_card_del', x))}>刪除</button></figcaption></figure>)}</div>}
     </Card>
   );
 }

@@ -158,17 +158,50 @@ def fun_card():
     return send_from_directory(p.parent, p.name)
 
 
+@app.post("/api/gacha/upload")
+def gacha_upload():
+    """Admin page: a character picture for a new card. Checked as an image,
+    downscaled, saved as PNG under gacha_custom/ (git-ignored); the card itself
+    is added by the admin_card_add command (through IoTtalk)."""
+    import hashlib
+    import io
+    import funhub
+    from PIL import Image
+    import base64
+    import binascii
+    data = str((request.get_json(silent=True) or {}).get("data", ""))   # JSON only (CSRF guard)
+    try:
+        raw = base64.b64decode(data.split(",", 1)[-1][:12 * 1024 * 1024], validate=True)
+    except (binascii.Error, ValueError):
+        abort(400)
+    if not raw or len(raw) > 8 * 1024 * 1024:
+        abort(400)
+    try:
+        im = Image.open(io.BytesIO(raw))
+        im.load()
+    except Exception:
+        abort(400)
+    im = im.convert("RGBA")
+    im.thumbnail((1024, 1024))
+    name = hashlib.sha1(raw).hexdigest()[:16] + ".png"
+    funhub.CUSTOM_DIR.mkdir(parents=True, exist_ok=True)
+    im.save(funhub.CUSTOM_DIR / name)
+    return jsonify({"file": name})
+
+
 def gacha_pool(g):
     """Every card by rarity with how many the user owns, and the real rates."""
     import funhub
     bag = (g or {}).get("bag", {})
     banners = funhub.gacha_state().get("banners", {}) if g else {}
-    rules = {k: {"name": r["name"], "base5": r["base5"], "base4": r["base4"], "soft": r["soft"],
+    ad = funhub.admin()
+    rules = {k: {"name": r["name"], "base5": ad.get("base5", r["base5"]), "base4": ad.get("base4", r["base4"]), "soft": r["soft"],
                  "hard5": r["hard5"], "hard4": r["hard4"],
                  "left": r["hard5"] - banners.get(k, {}).get("p5", 0),
                  "guar": banners.get(k, {}).get("guar", False)} for k, r in funhub.RULES.items()}
     return {"cards": {str(k): [[n, bag.get(n, 0)] for n in v] for k, v in sorted(funhub.pool().items(), reverse=True)},
-            "rules": rules, "up": funhub.featured(), "pulls": (g or {}).get("pulls", 0)}
+            "rules": rules, "up": funhub.featured(), "pulls": (g or {}).get("pulls", 0),
+            "admin": {**funhub.admin(), "custom": [c["name"] for c in funhub.custom_cards()]}}
 
 
 def fun_state(db):
