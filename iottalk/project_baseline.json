@@ -6,20 +6,10 @@
     "Luminance-O"
    ]
   },
-  "HsinchuWeather_314833008": {
-   "out": [
-    "StationSelect-O_314833008"
-   ]
-  },
   "SimPanel_314833008": {
    "in": [
     "DiscordColor-I_314833008",
     "RainProb-I_314833008"
-   ]
-  },
-  "WeatherStation_314833008": {
-   "out": [
-    "StationSelect-O_314833008"
    ]
   },
   "autoengine314833008": {
@@ -1030,5 +1020,5 @@
   }
  },
  "project": "1227",
- "taken": 1796978816.3432178
+ "taken": 1796981379.9579842
 }
