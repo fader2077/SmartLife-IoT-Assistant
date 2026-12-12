@@ -902,8 +902,12 @@ ul.plain li { font-size: 13px !important; }"""
 
 def bind_bulb(name):
     """Bind the project's Bulb block to `name`; returns the previous name."""
-    out = subprocess.run(["py", "iottalk_rebind.py", "--bulb", name], cwd=ROOT,
-                         capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    r = subprocess.run(["py", "iottalk_rebind.py", "--bulb", name], cwd=ROOT, capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    if r.returncode:                                       # e.g. that Bulb page is closed: bind it again by hand
+        print("could not bind Bulb", name, flush=True)
+        return None
+    out = r.stdout
     prev = out.strip().removeprefix("previous:").strip()
     return None if prev in ("", "None") else prev            # nothing was bound before
 
