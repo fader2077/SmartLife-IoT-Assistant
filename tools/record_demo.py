@@ -78,7 +78,8 @@ PRIVACY_JS = """() => setInterval(() => {
 def shot(page, title, name):
     """Screenshot of one Dashboard card (section whose heading contains title)."""
     SHOTS.mkdir(parents=True, exist_ok=True)
-    sec = page.locator("section.mod", has=page.locator("h2", has_text=title)).first
+    sec = (page.locator(title) if title.startswith("#") else
+           page.locator("section.mod", has=page.locator("h2", has_text=title))).first
     sec.scroll_into_view_if_needed()
     page.evaluate("() => { const c = document.getElementById('__cap'); if (c) c.style.visibility = 'hidden'; }")
     page.wait_for_timeout(1600)                     # let the highlight outline fade
@@ -486,7 +487,7 @@ def ai(page):
         ex.click()
         chat_reply(page, 1)
         show(page, "#chatlist", 3)
-        shot(page, "AI 助理", "12b_ai")
+        shot(page, "#aichat", "12b_ai")
     finally:
         for cid in chats() - before:                   # demo chats are not left in the user's list
             urllib.request.urlopen(urllib.request.Request(DASH + "api/chats", json.dumps({"id": cid, "delete": True}).encode(),
