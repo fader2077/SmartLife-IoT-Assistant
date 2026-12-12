@@ -579,3 +579,9 @@
 - Fix: since the 05:00 IoTtalk reset on 12-12, the outdoor station (`cwastation314833008`) and PowerMeter were unbound for about 18 hours. They were missing from `iottalk_rebind.OURS`, so the outdoor station's values never reached WeatherReceiver and the AI said the station had no data. Both devices are now on the list and were rebound; fresh station data arrived 9 s after the next push. `tests/test_rebind.py` now fails if any `*/SA.py` device is missing from the list.
 - Events with no Discord channel are now skipped quietly, instead of being logged as errors.
 - Real E2E: chat "日圓現在匯率多少？" used the rate tool (IoTtalk round trip 3.6 s), and the follow-up "那歐元呢？" was answered from the rate tool. "我電腦現在狀況如何？" then "那電費呢？" used the PC tool and then the power tool. Tests: test_agent (history clean-up, tool list), test_rebind, test_info, test_smart_timer, test_dashboard(_security), test_heal.
+
+## 2026-12-13 — AI chat is the first tab; shorter gacha part in the demo; final deck
+
+- Dashboard: 「AI 助理」 is now the first tab, and opening the page without a `#/tab` link always shows it (the last-used tab is no longer restored from localStorage). Links such as `#/pc` still open their tab.
+- `tools/record_demo.py`: the dashboard part starts on the AI chat (the page as it opens), then 總覽. The gacha part is one caption: reward ticket, one pull, the card pool. The gacha admin walkthrough (upload, forced result, extra tickets) is no longer recorded.
+- `tools/make_slides.py`: final deck `docs/SmartLife_期末簡報_20261213.pptx` (21 slides). New slides for the AI assistant and for power / self-healing. Updated counts (46 Joins, 10 IoTtalk functions, 36 test files), devices, the compute table (Joins 49, 53, 54) and results. New screenshots in `docs/shots/`.

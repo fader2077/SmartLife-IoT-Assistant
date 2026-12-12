@@ -364,33 +364,6 @@ def rows(page, n, limit=40):
     print("station rows not", n, flush=True)
 
 
-def gacha_admin(page):
-    cap(page, "扭蛋後台：自己決定機率、指定結果、固定 UP、加抽數，每個操作都經 IoTtalk FunHub")
-    page.locator("#gachaadmin").scroll_into_view_if_needed()
-    page.locator("#ar5").fill("10")
-    press(page, "套用", 4)
-    cap(page, "上傳一張自己畫的角色圖，自動套上和其他卡一樣的 5 星卡框")
-    page.locator("#aname").fill("小智慧")
-    page.select_option("#astars", "5")
-    page.set_input_files("#afile", str(MASCOT))
-    press(page, "加入卡池", 2)
-    page.locator("#gachaadmin figure img[alt='小智慧']").wait_for(timeout=30000)
-    show(page, "#gachaadmin .cards", 4)
-    cap(page, "指定下一抽就是這張新卡，再加 10 抽")
-    page.select_option("#aforce", "小智慧")
-    press(page, "加入", 1)
-    press(page, "送出", 4)
-    page.locator("#atk").fill("10")
-    press(page, "加抽數", 4)
-    show(page, "#tickets", 2)
-    cap(page, "十連：第一張就是指定的新卡")
-    press(page, "十連", 8)
-    show(page, "#funimg", 5)
-    shot(page, "扭蛋後台", "08b_gacha_admin")
-    cap(page, "恢復原本機率（Demo 結束後抽卡資料還原）")
-    press(page, "恢復原規則", 3)
-
-
 def info_text(page):
     return page.evaluate("() => fetch('/api/state').then(r => r.json()).then(s => s.info_text || '')")
 
@@ -435,7 +408,7 @@ def ai(page):
     start = time.time()
     try:
         tab(page, "ai", 2)
-        cap(page, "AI 助理分頁：像 ChatGPT 的聊天介面，左邊是對話紀錄，每個問題都經 IoTtalk 送到 InfoHub")
+        cap(page, "打開控制台第一頁就是 AI 助理：像 ChatGPT 的聊天介面，每個問題都經 IoTtalk 送到 InfoHub")
         page.click("#chatnew")                         # the user's own chats stay; the demo starts a new one
         page.wait_for_timeout(1500)
         show(page, "#chatwelcome", 3)
@@ -534,12 +507,14 @@ def keep_state(path, restore=False):
 
 
 def dashboard(page, windows):
-    page.goto(DASH + "#/overview")
+    page.goto(DASH)                                  # no hash: the page opens on the AI chat
     page.evaluate(PRIVACY_JS)
     # the pose card shows the latest snapshot (the user's face): blurred here,
     # the real-person part is only in FULL (not committed)
     page.add_style_tag(content="#pose_photo { visibility: hidden; }")   # even blurred, a face is a face
     page.wait_for_timeout(3500)
+    ai(page)
+    tab(page, "overview", 2)
     cap(page, "Dashboard 用 React 加 Tailwind CSS 重寫：卡片依序亮起，背景光點是資料封包", 5)
     cap(page, "右上：真實 IoTtalk Bulb 網頁與桌面寵物；右下：bot 實際貼到 Discord 的訊息", 5)
     show(page, ".flow", 3)
@@ -716,24 +691,18 @@ def dashboard(page, windows):
     press(page, "產生梗圖", 6)
     show(page, "#funimg", 3)
 
-    cap(page, "模擬：讀書計時結束 → SmartTimer 事件 → FunHub 發 1 張抽卡券")
+    cap(page, "學習扭蛋：讀完書發抽卡券、單抽，保底和卡池由 FunHub 計算")
     py("import smart_timer as st\n"
        "with st.database() as db:\n"
        "    ch = db.execute(\"SELECT channel FROM timer_commands WHERE channel != '' "
        "ORDER BY created DESC LIMIT 1\").fetchone()[0]\n"
        "st.submit('reward', ch, target='fun')")
-    page.wait_for_timeout(5000)
-    show(page, "#tickets", 2)
-    cap(page, "學習扭蛋：可選星穹式（90 抽保底）或鳴潮式（80 抽保底），各自計算保底和 50:50")
+    page.wait_for_timeout(2500)
     page.select_option("#grule", "wuwa")
-    press(page, "單抽", 6)
-    show(page, "#funimg", 3)
-    show(page, "#tickets", 2)
-    press(page, "收藏", 5)
-    cap(page, "卡池一覽：本週 UP、兩種規則的機率與目前保底，抽到的卡會亮起來")
+    press(page, "單抽", 4)
+    show(page, "#funimg", 1.5)
     page.locator("#gachapool").scroll_into_view_if_needed()
-    show(page, "#gachapool", 5)
-    gacha_admin(page)
+    show(page, "#gachapool", 1.5)
     cap(page, "星鐵、鳴潮：InfoHub 讀官方 YouTube 頻道的最新影片")
     page.locator("#games").scroll_into_view_if_needed()
     press(page, "崩壞：星穹鐵道 官方最新影片", 7)
@@ -799,7 +768,6 @@ def dashboard(page, windows):
     cap(page, "訂票只開官方網站，系統不代訂，因為要驗證碼、身分證和付款")
     show(page, "a.btn", 3)
     shot(page, "查詢結果", "12_info")
-    ai(page)
 
     # ---------- IoTtalk ----------
     tab(page, "iot", 4)
@@ -1014,7 +982,7 @@ def main():
                                      "實體燈泡需要硬體（IoTtalk Bulb 是網頁燈泡）",
                                      "規則由 IoTtalk Join 34 判斷；舒適度由 Join 37 計算",
                                      "戶外測站切換與比較走 Join 46–50；AI 助理與排程走 Join 28／29",
-                                     "扭蛋後台的資料在 Demo 結束後還原"], 3,
+                                     "抽卡資料在 Demo 結束後還原"], 3,
                    say="Demo 結束。所有操作都經過 IoTtalk。刪除只在測試資料夾，視窗只動測試視窗。")
             voice(page, None)
             videos = [x.video.path() for x in (page, bulb, side, pet)]

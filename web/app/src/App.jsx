@@ -18,17 +18,15 @@ import Logs from './tabs/Logs.jsx';
 import Settings from './tabs/Settings.jsx';
 
 const TABS = [
-  ['overview', '總覽', Overview], ['life', '生活', Life], ['pc', '電腦', Pc], ['fun', '娛樂', Fun],
-  ['ai', 'AI 助理', Chat], ['market', '行情', Market], ['info', '資訊', Info], ['iot', 'IoTtalk', Iot], ['auto', '自動化', Auto], ['flows', '流程設計', Flows],
+  ['ai', 'AI 助理', Chat], ['overview', '總覽', Overview], ['life', '生活', Life], ['pc', '電腦', Pc], ['fun', '娛樂', Fun],
+  ['market', '行情', Market], ['info', '資訊', Info], ['iot', 'IoTtalk', Iot], ['auto', '自動化', Auto], ['flows', '流程設計', Flows],
   ['logs', '紀錄', Logs], ['settings', '設定', Settings],
 ];
 const ids = TABS.map(t => t[0]);
 
 function firstTab() {
   const h = location.hash.replace(/^#\/?/, '');
-  if (ids.includes(h)) return h;
-  try { const t = localStorage.getItem('tab'); if (ids.includes(t)) return t; } catch (e) { /* private mode */ }
-  return 'overview';
+  return ids.includes(h) ? h : 'ai';   // opening the page always lands on the AI chat
 }
 
 export default function App() {
@@ -48,7 +46,6 @@ export default function App() {
     setFrom(Math.sign(ids.indexOf(id) - ids.indexOf(tab)));
     setTab(id);
     history.replaceState(null, '', '#/' + id);
-    try { localStorage.setItem('tab', id); } catch (e) { /* private mode */ }
     if (focus) setTimeout(() => document.getElementById('tab-' + id)?.focus());
   }
 

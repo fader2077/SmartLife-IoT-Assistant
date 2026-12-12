@@ -279,7 +279,7 @@ hline(s, X0 + 3.1, 4.72, XW - 3.1)
 eyebrow(s, X0, 4.6, "PIPELINE · END-TO-END", MUTED)
 steps = [("STEP 01", "輸入", "Discord 斜線指令、網頁控制台、M2、Webcam", False, 2.75),
          ("STEP 02", "IDF", "Python DA 把指令或感測值送進 IoTtalk", False, 2.75),
-         ("STEP 03 · CORE", "IoTtalk Join", "40 條 Join；IDF／Join 函式在伺服器上運算", True, 3.4),
+         ("STEP 03 · CORE", "IoTtalk Join", "46 條 Join；IDF／Join 函式在伺服器上運算", True, 3.4),
          ("STEP 04", "ODF → 裝置", "燈泡、電腦、音樂、通知；結果再回報", False, 2.75)]
 x = X0
 for st, t, b, hot, w in steps:
@@ -339,13 +339,13 @@ picture(s, FIGS / "pose_demo.png", 7.75, 4.28, 4.93, 2.35,
 # ======================================================================= 4
 s = slide("03 · ARCHITECTURE", [("輸入 → ", False), ("IoTtalk", True), (" → 輸出", False)],
           "系統架構。左邊是所有輸入：Discord、網頁控制台、M2、Webcam、計時排程，以及別組的 IDF。"
-          "中間全部經過 IoTtalk 專案 SmartLife_314833008，共 40 條 Join、19 個裝置模型。右邊是輸出：燈泡、Windows 電腦、"
+          "中間全部經過 IoTtalk 專案 SmartLife_314833008，共 46 條 Join、19 個裝置模型。右邊是輸出：燈泡、Windows 電腦、"
           "本機音樂、通知，以及別組的 ODF。命令走 TimerCommand-I，事件走 TimerNotify-O，沒有繞過 IoTtalk 的捷徑。")
-ins = ["Discord 斜線指令（100 個）", "網頁控制台（React）", "M2 微氣象站", "Cyber 氣象站（氣象署 873 站可切換）",
-       "Webcam 姿態（本機推論）",
+ins = ["Discord 斜線指令（100 個）", "網頁控制台＋AI 聊天", "M2 微氣象站", "戶外氣象站（氣象署 876 站可切換）",
+       "Webcam 姿態（本機推論）", "電腦耗電（nvidia-smi＋CPU）",
        "計時器・提醒・鬧鐘"] + ([] if PROPOSAL else ["別組的 IDF"])
 outs = ["IoTtalk Bulb（顏色、亮度）", "Windows（音量、通知、視窗）", "本機音樂播放器", "Discord／控制台通知",
-        "生活資訊（天氣、交通）"] + ([] if PROPOSAL else ["別組的 ODF"])
+        "生活資訊＋AI 助理回答", "電費與省電提醒"] + ([] if PROPOSAL else ["別組的 ODF"])
 eyebrow(s, X0, 1.55, "INPUT · IDF", MUTED, 3.4)
 eyebrow(s, 9.28, 1.55, "OUTPUT · ODF", MUTED, 3.4)
 for i, t in enumerate(ins):
@@ -361,12 +361,12 @@ for i, t in enumerate(outs):
 box(s, 4.55, 1.85, 4.23, 4.85, RUST, None, radius=0.04)
 eyebrow(s, 4.8, 2.05, "CORE · SMARTLIFE_314833008", RGBColor(0xF6, 0xD5, 0xCF), 3.8)
 text(s, 4.8, 2.4, 3.8, 0.6, "IoTtalk", 30, PAPER, True)
-for i, (k, v) in enumerate([("40", "條 Join"), ("19", "個裝置模型"), ("7", "個 IoTtalk 端函式")]):
+for i, (k, v) in enumerate([("46", "條 Join"), ("19", "個裝置模型"), ("10", "個 IoTtalk 端函式")]):
     text(s, 4.8 + i * 1.3, 3.15, 1.3, 0.9, [[(k, {"size": 30, "bold": True})], [(v, {"size": 10.5})]], 12, PAPER)
 text(s, 4.8, 4.35, 3.8, 2.2, [
     [("命令", {"bold": True}), ("：TimerCommand-I → Join → 各裝置 ODF", {})],
     [("事件", {"bold": True}), ("：各裝置 IDF → Join → TimerNotify-O", {})],
-    [("運算", {"bold": True}), ("：規則、舒適度、降雨、溫差都在 Join 函式", {})],
+    [("運算", {"bold": True}), ("：規則、舒適度、降雨、溫差、電費都在 Join 函式", {})],
     [("協定", {"bold": True}), ("：event_id 去重、簽章、過期拒絕、確認回報", {})]], 11.5, PAPER, space=5)
 
 # ======================================================================= 5
@@ -386,19 +386,20 @@ table(s, X0, 1.5, [2.55, 3.5, 3.45, 2.53], [
     ["scenecontroller · infohub", "SceneResult-I、InfoResult-I", "SceneCommand-O、InfoRequest-O", "情境、生活資訊"],
     ["autoengine314833008", "Context-I、FlowResult-I", "RuleFired-O、FlowCommand-O", "規則與多步驟流程"],
     ["remotecontrol314833008", "Knob1、Knob2、Switch1", "（官方 Remote_control）", "虛擬遙控器（Join 39）"],
-    ["weatherstation314833008", "HC_Temperature、HC_Humidity、HC_Weather、HC_Station、StationResult", "StationSelect-O（切換測站）", "開窗建議、/weather、切換測站（Join 42–48）"],
+    ["cwastation314833008", "HC_Temperature、HC_Humidity、HC_Weather、HC_Station、HC_Compare、StationResult", "StationSelect-O（切換測站）", "戶外測站、比較、開窗建議（Join 42–50）"],
+    ["powermeter314833008", "PCPower-I、PowerPrice-I、PowerResult-I", "PowerRequest-O", "耗電與電費（Join 51–54）"],
     *([] if PROPOSAL else [["smartlifelink314833008", "FocusMode-I、Comfort-I、LifeEvent-I", "PeerMessage-O、PeerValue-O", "跨組介接（Join 40、41）"]])],
-    rh=0.39, fs=10.5, mono_cols=(0,))
+    rh=0.345, fs=10, mono_cols=(0,))
 
 # ======================================================================= 6
 s = slide("05 · IOTTALK GUI", [("IoTtalk 專案", False), ("連線頁", True)],
-          "IoTtalk 專案 GUI 的實際連線頁，2026-12-09 截圖，頁面很長所以分成上下兩段。左邊是 IDF，右邊是 ODF，"
+          "IoTtalk 專案 GUI 的實際連線頁，2026-12-13 錄影時截圖，頁面很長所以分成上下兩段。左邊是 IDF，右邊是 ODF，"
           "中間的小圓圈是 Join。上段是燈泡、M2 和計時器；TimerCommand-I 一條線拉出很多 Join，送到每個裝置。"
           "下段是各功能裝置的回報。藍色名稱代表裝置已經綁定。")
-picture(s, SHOT / "iottalk_gui_a.png", X0, 1.45, 4.25, 5.0, "上段：Bulb、M2、TimerBridge 命令分送")
-picture(s, SHOT / "iottalk_gui_b.png", X0 + 4.4, 1.45, 4.25, 5.0, "下段：各功能裝置與回報")
+picture(s, SHOT / "iottalk_gui_c.png", X0, 1.45, 4.25, 5.0, "上段：Bulb、M2、TimerBridge 命令分送")
+picture(s, SHOT / "iottalk_gui_d.png", X0 + 4.4, 1.45, 4.25, 5.0, "下段：自動化、跨組、戶外測站、PowerMeter")
 lx = X0 + 8.95
-for i, (k, v) in enumerate([("40", "條 Join"), ("19", "個裝置模型")]):
+for i, (k, v) in enumerate([("46", "條 Join"), ("19", "個裝置模型")]):
     box(s, lx + i * 1.58, 1.45, 1.5, 1.15)
     text(s, lx + i * 1.58 + 0.15, 1.53, 1.3, 1.0, [[(k, {"size": 26, "bold": True, "color": RUST})], [(v, {"size": 10.5})]], 12, INK)
 eyebrow(s, lx, 2.85, "HOW TO READ", MUTED, 3.1)
@@ -411,7 +412,8 @@ insight(s, lx, 5.25, 3.08, 1.2, "Bulb 名稱每天會變，只綁完整名稱，
 # ======================================================================= 7
 s = slide("06 · COMPUTE IN IOTTALK", [("運算在 ", False), ("IoTtalk Join 函式", True), (" 裡完成", False)],
           "IoTtalk 不只是轉送資料。這些判斷都寫成 IoTtalk 的 IDF 函式或 Join 函式，在伺服器上執行："
-          "降雨機率超過 60% 才發警示、M2 和氣象署的溫差、三個 M2 數值合成舒適度、CO₂ 用 variant 模式抓突然的變化、"
+          "降雨機率超過 60% 才發警示、M2 和氣象署的溫差、三個 M2 數值合成舒適度、CO₂ 和戶外溫度用 variant 模式抓突然的變化、"
+          "瓦數和電價在 Join 53 算電費、Join 54 抓耗電暴增、"
           "三個遙控器輸入合成一個指令，以及整套自動化規則判斷。")
 table(s, X0, 1.5, [1.05, 3.75, 2.2, 5.03], [
     ["Join", "輸入（IDF）", "函式", "在 IoTtalk 上做什麼"],
@@ -422,10 +424,13 @@ table(s, X0, 1.5, [1.05, 3.75, 2.2, 5.03], [
     ["38", "M2 CO₂（variant 模式）", "airjump", "IoTtalk 送「與上一筆的差」，|Δ| ≥ 15 ppm 才輸出"],
     ["39", "Knob1＋Knob2＋Switch1", "remote（Join）", "官方遙控器三個輸入合成一個指令"],
     ["42", "M2 CO₂＋戶外測站濕度＋溫度＋天氣", "windowadvice（Join）", "室內 CO₂ 高、戶外溫和沒下雨 → 建議開窗"],
-    *([] if PROPOSAL else [["40", "FocusMode-I", "x1", "跨組自我測試：讀書狀態 → PeerValue-O"],
-                           ["41", "LifeEvent-I", "x1", "跨組自我測試：生活事件 → PeerMessage-O"]])],
-    rh=0.48, fs=11.5, mono_cols=(2,))
-insight(s, X0, 6.0, XW, 0.8, "規則判斷放在 IoTtalk：Python 只負責送情境、收結果，所以換規則不必改裝置程式。", "WHY IT MATTERS")
+    ["49", "戶外溫度（variant 模式）", "tempjump", "|Δ| ≥ 2°C 才輸出，剛切換測站不通知"],
+    ["53", "PCPower-I＋PowerPrice-I", "powercost（Join）", "瓦數 × 台電累進電價 → 每小時電費與耗電等級"],
+    ["54", "PCPower-I（variant 模式）", "powerjump", "|Δ| ≥ 150 W 才輸出，抓耗電暴增"],
+    *([["40", "FocusMode-I", "x1", "跨組自我測試：讀書狀態 → PeerValue-O"],
+       ["41", "LifeEvent-I", "x1", "跨組自我測試：生活事件 → PeerMessage-O"]] if PROPOSAL else [])],
+    rh=0.37, fs=10.5, mono_cols=(2,))
+insight(s, X0, 6.12, XW, 0.72, "規則判斷放在 IoTtalk：Python 只負責送情境、收結果，所以換規則不必改裝置程式。", "WHY IT MATTERS")
 
 # ======================================================================= 8
 s = slide("07 · COMMAND / EVENT PROTOCOL", [("可靠的", False), ("命令與事件", True), ("協定", False)],
@@ -449,13 +454,13 @@ table(s, X0, 4.4, [2.6, 9.43], [
 
 # ======================================================================= 9
 s = slide("08 · WEB DASHBOARD", [("網頁控制台：", False), ("主要操作介面", True)],
-          "網頁控制台是主要的操作介面，有 11 個分頁。左邊是總覽：裝置在線狀態、IoTtalk 資料流、最新 Discord 訊息。"
+          "網頁控制台是主要的操作介面，有 12 個分頁。左邊是總覽：裝置在線狀態、IoTtalk 資料流、最新 Discord 訊息。"
           "右邊是生活分頁：點色塊就經 IoTtalk 改燈泡顏色，下面是 M2、計時器、情境、音樂和待辦。"
           "截圖中模糊的部分是私人資訊。", only="final")
 picture(s, TEAM / "overview.png", X0, 1.5, 5.9, 4.0, "總覽：裝置狀態、IoTtalk 資料流、Discord 訊息")
 picture(s, TEAM / "life.png", 6.78, 1.5, 5.9, 4.0, "生活：燈泡、M2、計時器、情境、音樂、待辦")
-text(s, X0, 6.05, XW, 0.8, [[("11 個分頁：", {"bold": True}),
-     ("總覽、生活、電腦、娛樂、行情、資訊、IoTtalk、自動化、流程設計、紀錄、設定。所有按鈕都送到同一個命令佇列，"
+text(s, X0, 6.05, XW, 0.8, [[("12 個分頁：", {"bold": True}),
+     ("總覽、生活、電腦、娛樂、AI 助理、行情、資訊、IoTtalk、自動化、流程設計、紀錄、設定。所有按鈕都送到同一個命令佇列，"
       "經 IoTtalk 執行；破壞性操作只能預覽或動測試資料夾。", {})]], 12, INK)
 
 # ======================================================================= 10
@@ -474,10 +479,10 @@ s = slide("10 · FEATURES", [("功能模組", True), ("（每個都是 IoTtalk �
           "破壞性操作，例如刪檔、關程式，預設只預覽；真的要執行只能從 Discord 加 confirm，且關視窗前會先在本機存截圖。")
 feats = [("SMARTTIMER", "計時與提醒", "讀書／休息、番茄鐘、待辦、提醒、喝水、鬧鐘、睡前模式"),
          ("MUSICPLAYER", "音樂與音量", "本機音樂、系統音量、Spotify 背景控制（Windows 媒體工作階段）"),
-         ("PCAGENT", "電腦監控", "CPU、RAM、磁碟、網路、程序、使用時間、分心網站"),
+         ("PCAGENT · POWER", "電腦監控與用電", "CPU、RAM、磁碟、程序、分心網站；耗電瓦數、電費、各程式耗電"),
          ("DESKTOP", "桌面控制", "專注模式、Windows 通知、允許清單開程式、清理預覽"),
          ("SCENE", "生活情境", "讀書、實驗、會議、遊戲、休息、睡前；工作區視窗排列"),
-         ("INFOHUB", "生活資訊", "天氣、地震、臺鐵／高鐵／公車、匯率、新聞、演唱會"),
+         ("INFOHUB · AI", "生活資訊＋AI 助理", "天氣、地震、交通、匯率、新聞、演唱會；本機 LLM 用 14 個唯讀工具回答"),
          ("FUNHUB · MARKET", "娛樂與行情", "塔羅、梗圖、學習扭蛋；幣安與台股行情（僅供參考）"),
          ("AUTOENGINE", "自動化", "規則在 IoTtalk 判斷；多步驟流程；流程編輯器")]
 for i, (st, t, b) in enumerate(feats):
@@ -499,6 +504,36 @@ table(s, X0, 5.75, [2.0, 4.6], [
     ["隱私原則", "做法"],
     ["影像", "只在本機推論；按「拍照」才上傳"],
     ["低信心", "輸出 UNKNOWN，不做醫療判斷"]], rh=0.36, fs=10.5)
+
+# ======================================================================= 12b
+s = slide("12 · AI ASSISTANT", [("AI 助理：", False), ("LLM 選工具查真實資料", True)], only="final", notes=
+          "AI 助理。控制台有一個像 ChatGPT 的聊天分頁，問題不是直接丟給模型：每一則都變成 InfoHub 的 ask 命令，"
+          "經 TimerCommand-I、Join 28 到 InfoHub，本機的 Qwen2.5 7B 模型自己挑工具查真實資料，答案經 Join 29 回來。"
+          "工具有 14 個，全部唯讀，AI 不能控制任何東西。對話會記得前幾輪，接續問「那歐元呢？」也會重新查工具；"
+          "每則回答下面標出用了哪個工具、哪個模型、AI 花幾秒、IoTtalk 來回幾秒。")
+picture(s, SHOT / "ai_chat.png", X0, 1.5, 7.4, 4.25, "控制台「AI 助理」分頁：多輪對話，每則標出工具、模型與 IoTtalk 往返秒數")
+steps = [("STEP 01", "提問", "打字或按 🎤（本機 faster-whisper 轉文字）"),
+         ("STEP 02", "TimerCommand-I → Join 28", "問題＋最近 6 輪對話送到 InfoHub"),
+         ("STEP 03 · CORE", "LLM 選工具", "Qwen2.5 7B（Ollama 本機）呼叫唯讀工具"),
+         ("STEP 04", "InfoResult-I → Join 29", "答案回到聊天頁；排程答案貼 Discord")]
+for i, (st, t, b) in enumerate(steps):
+    card(s, 8.3, 1.5 + i * 1.08, 4.38, 0.98, st, t, b, i == 2, title_size=13, body_size=10)
+text(s, X0, 6.05, XW, 0.8, [[("14 個工具：", {"bold": True}),
+     ("天氣、戶外測站＋M2、幣價、台股、臺鐵高鐵、公車、電腦狀況、耗電電費、待辦、地震、匯率、新聞、演唱會、抽卡規劃。"
+      "排程用規則解析（「每天早上 8 點告訴我天氣」），到期仍經 IoTtalk 再問一次。", {})]], 11.5, INK)
+
+# ======================================================================= 12c
+s = slide("13 · POWER & RELIABILITY", [("用電與電費，", False), ("以及系統自己修好自己", True)], only="final", notes=
+          "PowerMeter。顯卡瓦數用 nvidia-smi 實測，CPU 依使用率估算，加上主機板等固定耗電，再除以電源效率。"
+          "瓦數和台電住宅累進電價每 30 秒一起送進 IoTtalk，Join 53 的函式算出每小時電費，Join 54 用 variant 模式抓耗電暴增。"
+          "下面是可靠性：服務活著卻聽不到 IoTtalk 時自動重啟；每天 05:00 平台重置後自動把裝置綁回專案。")
+picture(s, SHOT / "power_card.png", X0, 1.5, XW, 2.75, "控制台電腦分頁卡片 24：讓 CPU 全速跑時 274 W，Join 54 抓到 +177 W，Join 53 算出每小時 0.49 元")
+for i, (st, t, b) in enumerate([
+        ("POWER", "各程式耗電＋週報", "CPU 依使用比例、顯卡依 Windows GPU 計數器分攤；每週一 9:00 經 Join 51／52 送週報"),
+        ("AUTO", "離開還在高耗電", "離開 30 分鐘且 ≥ 150 W：Join 34 判斷成立 → 用電報告＋關螢幕"),
+        ("SELF-HEAL", "聽不到就重啟", "命令送出 40 秒沒被裝置收下＝聽不到；自動重啟該服務並通知 Discord"),
+        ("REBIND", "每日重置後綁回", "05:00 重置後自動綁回 20 個裝置；測試確保新裝置不會漏掉")]):
+    card(s, X0 + i * 3.03, 4.75, 2.9, 2.0, st, t, b, i == 2, title_size=14, body_size=10.5)
 
 # ======================================================================= 13
 s = slide("12 · CROSS-GROUP INTERFACE", [("跨組介接：", False), ("SmartLifeLink", True)], only="final", notes=
@@ -561,17 +596,17 @@ plan = [("0:00", "IoTtalk 專案頁", "40 條 Join、裝置綁定、Simulation �
         ("5:00", "自動化", "一句中文建規則 → Join 34 判斷 → 流程", False),
         (("6:00", "Discord 遠端", "手機 Discord 下指令 → IoTtalk → 電腦執行並回報", True) if PROPOSAL else
          ("6:00", "跨組介接", "別組 IDF → PeerMessage-O → 我們的 Discord", True)),
-        ("7:00", "結語", "分工、限制、未來", False)]
+        ("7:00", "AI 助理＋用電", "聊天經 Join 28／29 查資料；CPU 全速 → Join 54 抓到耗電暴增", False)]
 for i, (tm, t, b, hot) in enumerate(plan):
     col, row = i % 4, i // 4
     card(s, X0 + col * 3.03, 1.6 + row * 2.6, 2.9, 2.35, tm, t, b, hot, title_size=16, body_size=11.5)
 
 # ======================================================================= 16
 s = slide("15 · RESULTS", [("測試結果：", False), ("只列真的測過的", True)],
-          "測試結果。離線測試 32 個檔案，GitHub Actions 每次推送都會跑。真實端到端測試是從 Discord 或控制台送出，"
+          "測試結果。離線測試 36 個檔案，GitHub Actions 每次推送都會跑。真實端到端測試是從 Discord 或控制台送出，"
           "經過 IoTtalk 和實際裝置，再經 IoTtalk 回來，每一項都有收到回報的證據。我們沒有做系統性的延遲或準確率量測，"
           "所以不列這類數字。", only="final")
-for i, (k, v) in enumerate([("40/40", "全功能端到端 PASS（11/26）"), ("32", "個離線測試檔（CI）"),
+for i, (k, v) in enumerate([("40/40", "全功能端到端 PASS（11/26）"), ("36", "個離線測試檔（CI）"),
                             ("100", "個 Discord 指令同步"), ("2/2", "跨組自我測試 PASS")]):
     box(s, X0 + i * 3.03, 1.55, 2.9, 1.25, RUST if i == 0 else PAPER, None if i == 0 else INK)
     fg = PAPER if i == 0 else INK
@@ -585,8 +620,11 @@ table(s, X0, 3.1, [4.4, 1.1, 6.53], [
     ["Join 37 舒適度", "PASS", "輸出 100，確認參數順序（溫度、濕度、CO₂）"],
     ["姿態快照（Discord＋SQLite）", "PASS", "原圖＋骨架圖兩個附件，pose_photos 有資料"],
     ["跨組 Join 40／41", "PASS", "FocusMode、LifeEvent 經 IoTtalk 回到控制台"],
+    ["AI 聊天（Join 28／29）", "PASS", "「日圓匯率」→ 接續問「那歐元呢」，兩次都查匯率工具；IoTtalk 往返約 3 秒"],
+    ["PowerMeter（Join 53／54）", "PASS", "CPU 全速 274 W：Join 54 輸出 +177 W，Join 53 算出每小時 0.49 元"],
+    ["自我修復", "PASS", "InfoHub 聽不到 IoTtalk：67 秒自動重啟，82 秒收到回答"],
     ["每日重置後 Bulb 自動綁定", "BLOCKED", "Bulb 網頁每次名稱都變，需手動重新整理後綁定"]],
-    rh=0.45, fs=11.5, status_col=1)
+    rh=0.34, fs=10.5, status_col=1)
 
 
 # ======================================================================= P1
@@ -660,8 +698,10 @@ refs = [
     "[7] Microsoft GlobalSystemMediaTransportControlsSessionManager（Windows 媒體工作階段）；"
     "Spotify Developer Policy https://developer.spotify.com/policy",
     "[8] 姿態示範影片：Wikimedia Commons 公有領域影片（U.S. CDC）",
+    "[9] Ollama https://ollama.com/；Qwen2.5 https://qwenlm.github.io/blog/qwen2.5/；NVIDIA nvidia-smi",
+    "[10] 台灣電力公司 電價表（表燈非時間電價，2025-10-01 起）https://www.taipower.com.tw/",
 ]
-text(s, X0, 1.5, XW, 5.3, refs, 11.5, INK, space=7, line=1.1)
+text(s, X0, 1.5, XW, 5.3, refs, 10.5, INK, space=5, line=1.08)
 
 numbers()
 prs.save(OUT)
