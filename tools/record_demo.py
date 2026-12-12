@@ -404,6 +404,12 @@ def wait_info(page, before, want, limit=150):
     print("no answer with", want, flush=True)
 
 
+def power_ts():
+    import sqlite3
+    with sqlite3.connect(ROOT / "smartlife.db") as db:
+        return db.execute("SELECT max(ts) FROM power").fetchone()[0]
+
+
 def chats():
     return {c["id"] for c in json.loads(urllib.request.urlopen(DASH + "api/chats", timeout=10).read())}
 
@@ -428,6 +434,8 @@ def ai(page):
     before = chats()
     tab(page, "ai", 2)
     cap(page, "AI 助理分頁：像 ChatGPT 的聊天介面，左邊是對話紀錄，每個問題都經 IoTtalk 送到 InfoHub")
+    page.click("#chatnew")                         # the user's own chats stay; the demo starts a new one
+    page.wait_for_timeout(1500)
     show(page, "#chatwelcome", 3)
     chat_send(page, "比特幣現在多少？")
     cap(page, "送出後看得到走到哪一步：TimerCommand-I、Join 28、InfoHub 查資料、Join 29 回傳")
@@ -643,8 +651,11 @@ def dashboard(page, windows):
     cap(page, "瓦數和台電累進電價一起送進 IoTtalk，Join 53 的函式算出每小時電費")
     show(page, "#piot", 4)
     cap(page, "示範：讓 CPU 全速跑一分鐘，Join 54 用 variant 模式抓到耗電暴增")
+    last = power_ts()                              # start right after a sample, so one whole
+    while power_ts() == last:                      # interval is under load (a jump split over
+        page.wait_for_timeout(500)                 # two samples stays under 150 W each)
     load = [subprocess.Popen([sys.executable, "-c", LOAD_CODE]) for _ in range(os.cpu_count() or 4)]
-    page.wait_for_function("() => /Join 54（variant）30 秒內 \\+/.test(document.getElementById('piot').textContent)",
+    page.wait_for_function("() => /Join 54（variant）兩次量測間 \\+/.test(document.getElementById('piot').textContent)",
                            timeout=120000)
     show(page, "#piot", 4)
     [x.wait() for x in load]

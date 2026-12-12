@@ -55,7 +55,7 @@ function Power({now}) {
     <div id="piot" className="mt-2">
       {cost && now - cost.timestamp < 300 ? <span className={cost.level === 2 ? 'warn' : ''}>IoTtalk Join 53 算出：每小時 <b className="num">{cost.value.toFixed(2)}</b> 元
         （{['低', '中', '高'][cost.level]}耗電）</span> : <span className="muted">等待 Join 53（每 30 秒）</span>}
-      {jump && now - jump.timestamp < 1800 && <span className="ml-3 tag">Join 54（variant）30 秒內 {jump.value > 0 ? '+' : ''}{jump.value} W</span>}
+      {jump && now - jump.timestamp < 1800 && <span className="ml-3 tag">Join 54（variant）兩次量測間 {jump.value > 0 ? '+' : ''}{jump.value} W</span>}
     </div>
     {r.apps?.length > 0 && <div id="papps" className="small mt-2">今天最耗電的程式（超出閒置的部分，CPU 依使用比例、顯卡依 GPU 使用率分攤）：
       {r.apps.map(([a, wh, c]) => <span key={a} className="tag ml-2">{a} {wh} Wh ≈ {c} 元</span>)}</div>}

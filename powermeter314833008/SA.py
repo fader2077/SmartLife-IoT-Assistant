@@ -38,6 +38,7 @@ lock = threading.Lock()
 
 def measure_loop():
     while True:
+        t0 = time.time()
         try:
             s = power.sample()
             p = power.price()
@@ -52,7 +53,9 @@ def measure_loop():
                 st.submit('week', ch, target='power')
         except Exception as e:                 # never stop measuring
             print('[Power] sample failed', repr(e), flush=True)
-        time.sleep(max(1, power.SAMPLE - 1))
+        # every SAMPLE seconds from the start (the per-program GPU counters take ~15 s;
+        # sleeping a full SAMPLE after them made it ~46 s and split a load jump in two)
+        time.sleep(max(1, power.SAMPLE - (time.time() - t0)))
 
 
 def take(name):
