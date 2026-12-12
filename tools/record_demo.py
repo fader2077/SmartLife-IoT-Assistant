@@ -411,8 +411,8 @@ def power_ts():
         return db.execute("SELECT max(ts) FROM power").fetchone()[0]
 
 
-def chats():
-    return {c["id"] for c in json.loads(urllib.request.urlopen(DASH + "api/chats", timeout=10).read())}
+def chats(since=0):
+    return {c["id"] for c in json.loads(urllib.request.urlopen(DASH + "api/chats", timeout=10).read()) if c["created"] >= since}
 
 
 def chat_reply(page, n, limit=150):
@@ -432,7 +432,7 @@ def chat_send(page, text):
 
 
 def ai(page):
-    before = chats()
+    start = time.time()
     try:
         tab(page, "ai", 2)
         cap(page, "AI 助理分頁：像 ChatGPT 的聊天介面，左邊是對話紀錄，每個問題都經 IoTtalk 送到 InfoHub")
@@ -489,7 +489,7 @@ def ai(page):
         show(page, "#chatlist", 3)
         shot(page, "#aichat", "12b_ai")
     finally:
-        for cid in chats() - before:                   # demo chats are not left in the user's list
+        for cid in chats(start):                   # demo chats are not left in the user's list
             urllib.request.urlopen(urllib.request.Request(DASH + "api/chats", json.dumps({"id": cid, "delete": True}).encode(),
                                                           {"Content-Type": "application/json"}), timeout=10)
 

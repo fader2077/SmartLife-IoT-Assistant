@@ -49,4 +49,11 @@ assert len(h) == 6 and all(r == "assistant" for r, _ in h)
 h = agent.clean_history([["user", "x" * 900]])
 assert h == [("user", "x" * 400)] and agent.clean_history(None) == []
 assert set(agent.INFO_TOOLS) <= {n for n, _, _ in agent.TOOLS}
+# chats: a blank chat is reused by "新對話"; a chat with messages is not
+a1 = agent.chat_new(); assert agent.chat_new() == a1
+with st.database() as db:
+    agent._chat_tables(db)
+    db.execute("INSERT INTO agent_msgs (chat, role, text, cmd, meta, ts) VALUES (?, 'user', 'hi', '', '{}', 0)", (a1,))
+assert agent.chat_new() != a1 and len(agent.chats()) == 2
+assert agent.chat_edit(a1, delete=True) == 1 and len(agent.chats()) == 1
 print("test_agent PASS")

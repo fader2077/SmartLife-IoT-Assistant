@@ -229,9 +229,15 @@ def chats():
 
 
 def chat_new(title="新對話"):
+    """A new conversation; an empty one that already exists is reused (no pile of blank chats)."""
     now = time.time()
     with st.database() as db:
         _chat_tables(db)
+        empty = db.execute("SELECT id FROM agent_chats c WHERE NOT EXISTS "
+                           "(SELECT 1 FROM agent_msgs m WHERE m.chat = c.id) ORDER BY id DESC LIMIT 1").fetchone()
+        if empty:
+            db.execute("UPDATE agent_chats SET updated = ?, created = ? WHERE id = ?", (now, now, empty["id"]))
+            return empty["id"]
         return db.execute("INSERT INTO agent_chats (title, created, updated) VALUES (?, ?, ?)",
                           (str(title)[:40] or "新對話", now, now)).lastrowid
 
