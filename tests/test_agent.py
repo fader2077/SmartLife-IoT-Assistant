@@ -43,4 +43,10 @@ assert "已取消 3" in agent.schedule("取消全部排程") and agent.schedule(
 # Dashboard / Discord question: whitelisted text, control characters refused
 assert assistant.validate({"intent": "info", "action": "ask", "value": "明天會下雨嗎"})
 assert not assistant.validate({"intent": "info", "action": "ask", "value": "a\x00b"})
+# chat history sent inside the IoTtalk command: last 6 turns, short, malformed dropped
+h = agent.clean_history([["user", "x" * 900], ["system", "hack"], ["assistant", 3], "bad"] + [["assistant", "ok"]] * 8)
+assert len(h) == 6 and all(r == "assistant" for r, _ in h)
+h = agent.clean_history([["user", "x" * 900]])
+assert h == [("user", "x" * 400)] and agent.clean_history(None) == []
+assert set(agent.INFO_TOOLS) <= {n for n, _, _ in agent.TOOLS}
 print("test_agent PASS")

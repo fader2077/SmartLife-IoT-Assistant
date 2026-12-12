@@ -1015,10 +1015,18 @@ def _answer(cmd):
     import agent
     q = cmd.get("value")
     job = cmd.get("job")                       # a scheduled run (agent.due) is never re-parsed
-    text = (None if job else agent.schedule(q, cmd.get("channel", ""))) or agent.ask(q)
     head = f"⏰ 排程 #{job}：{str(q)[:80]}" if job else f"❓ {str(q)[:80]}"
+    sched = None if job else agent.schedule(q, cmd.get("channel", ""))
+    if sched:
+        a = {"text": sched, "tools": ["schedule"], "model": "規則解析", "local": True, "secs": 0}
+        text = sched
+    else:
+        a = agent.answer(q, agent.clean_history(cmd.get("history")))
+        text = "🤖 " + a["text"] + ("" if a.get("error") else "\n" + agent.footer(a))
+    # a Dashboard chat turn (cmd "chat") stays on the Dashboard: quiet = not posted to Discord
     with st.database() as db:
-        st.emit(db, cmd["id"], f"{head}\n{text}", ack=True, source="info", kind="ask")
+        st.emit(db, cmd["id"], f"{head}\n{text}", ack=True, source="info", kind="ask", answer=a,
+                **({"quiet": True} if cmd.get("chat") else {}))
     print("[Info Ask]", text[:80], flush=True)
 
 

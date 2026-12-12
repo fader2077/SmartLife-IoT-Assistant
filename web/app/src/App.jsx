@@ -10,6 +10,7 @@ import Pc from './tabs/Pc.jsx';
 import Fun from './tabs/Fun.jsx';
 import Market from './tabs/Market.jsx';
 import Info from './tabs/Info.jsx';
+import Chat from './tabs/Chat.jsx';
 import Iot from './tabs/Iot.jsx';
 import Auto from './tabs/Auto.jsx';
 import Flows from './tabs/Flows.jsx';
@@ -18,7 +19,7 @@ import Settings from './tabs/Settings.jsx';
 
 const TABS = [
   ['overview', '總覽', Overview], ['life', '生活', Life], ['pc', '電腦', Pc], ['fun', '娛樂', Fun],
-  ['market', '行情', Market], ['info', '資訊', Info], ['iot', 'IoTtalk', Iot], ['auto', '自動化', Auto], ['flows', '流程設計', Flows],
+  ['ai', 'AI 助理', Chat], ['market', '行情', Market], ['info', '資訊', Info], ['iot', 'IoTtalk', Iot], ['auto', '自動化', Auto], ['flows', '流程設計', Flows],
   ['logs', '紀錄', Logs], ['settings', '設定', Settings],
 ];
 const ids = TABS.map(t => t[0]);

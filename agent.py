@@ -19,7 +19,8 @@ import smart_timer as st
 MAX_ROUNDS = 4
 SYSTEM = ("你是 SmartLife 桌面助理，用繁體中文簡短回答（3–6 句）。"
           "需要資料時一定先呼叫工具，只根據工具回傳的內容回答，不要編造數字；"
-          "工具沒有的資訊就直說查不到。今天是 {today}。"
+          "前面對話只用來理解代名詞（例如「那歐元呢」＝歐元匯率），每個新問題的數字都要重新呼叫工具，不可沿用或猜測；"
+          "工具沒有的資訊就直說查不到。只用繁體中文。今天是 {today}。"
           "車票查詢的 query 格式：起站 迄站 [日期] [時間]，例「臺北 新竹 明天 18:00」。")
 
 TOOLS = [
@@ -31,7 +32,15 @@ TOOLS = [
     ("pc", "這台電腦的狀況：CPU、記憶體、磁碟、電池、網路、最吃 CPU 的程式", {}),
     ("power", "這台電腦的耗電（瓦）與電費：今天、本月、整月預估的度數與元，台電累進電價", {}),
     ("todos", "未完成的待辦事項與目前專注計時", {}),
+    ("quake", "台灣最近一次有感地震（氣象署）", {}),
+    ("rate", "新台幣匯率", {"codes": "幣別代碼，逗號分隔，例：USD,JPY,EUR"}),
+    ("news", "最新新聞標題（5 則）", {"kind": "top、finance、world、tech、politics 其中一個"}),
+    ("bus", "公車到站預估", {"query": "縣市 路線，例：臺北市 307"}),
+    ("concert", "近期演唱會／音樂活動", {"query": "[關鍵字] [縣市]，例：五月天 臺北市；可空白"}),
+    ("game", "星鐵／鳴潮抽卡規劃：機率與需要幾抽", {"query": "例：星鐵 70 大保底 12000（遊戲 目前墊抽數 [大保底] [星瓊]）"}),
 ]
+# InfoHub functions the agent may call as-is (all read-only lookups): tool -> its one argument
+INFO_TOOLS = {"quake": None, "rate": "codes", "news": "kind", "bus": "query", "concert": "query", "game": "query"}
 
 
 def _text(r):
@@ -80,6 +89,10 @@ def run_tool(name, args):
         if name == "power":
             import power
             return _text(power.text())
+        if name in INFO_TOOLS:
+            import info
+            key = INFO_TOOLS[name]
+            return _text(info.execute(name, str(args.get(key, ""))[:60] if key else None))
         if name == "todos":
             owner = os.getenv("SMARTLIFE_OWNER_ID", "")
             rows = st.todo_list(owner) if owner else []
@@ -121,7 +134,7 @@ def _ollama(messages, model):
     return "（查詢步驟太多，請換個問法）", used
 
 
-def _gemini(question, system, model):
+def _gemini(question, system, model, history=()):
     import llm
     key = llm.api_key()
     if not key:
@@ -129,7 +142,8 @@ def _gemini(question, system, model):
     decl = [{"name": n, "description": d, "parameters": {"type": "OBJECT", "properties": {
         k: {"type": "STRING", "description": v} for k, v in p.items()}, "required": list(p)} if p else
         {"type": "OBJECT", "properties": {}}} for n, d, p in TOOLS]
-    contents, used = [{"role": "user", "parts": [{"text": question}]}], []
+    contents = [{"role": "model" if r == "assistant" else "user", "parts": [{"text": t}]} for r, t in history]
+    contents, used = contents + [{"role": "user", "parts": [{"text": question}]}], []
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     for _ in range(MAX_ROUNDS):
         r = _post(url, {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
@@ -145,24 +159,157 @@ def _gemini(question, system, model):
     return "（查詢步驟太多，請換個問法）", used
 
 
-def ask(question):
-    """-> answer text (with which tools were used and which model answered)."""
+def clean_history(history):
+    """[[role, text], ...] from a command -> last 6 turns, short (it travels inside
+    the IoTtalk command). Anything malformed is dropped."""
+    out = []
+    for h in (history or [])[-6:]:
+        if isinstance(h, (list, tuple)) and len(h) == 2 and h[0] in ("user", "assistant") and isinstance(h[1], str):
+            out.append((h[0], h[1][:400]))
+    return out
+
+
+def answer(question, history=()):
+    """-> {text, tools, model, local, secs, error}. history: earlier turns of the chat."""
     q = " ".join(str(question or "").split())[:200]
     if not q:
-        return "請輸入問題，例如：明天臺北會下雨嗎？"
+        return {"text": "請輸入問題，例如：明天臺北會下雨嗎？", "tools": [], "model": "", "local": True, "secs": 0}
     system = SYSTEM.format(today=time.strftime("%Y-%m-%d（%a）"))
     provider = os.getenv("AGENT_PROVIDER", "ollama")
+    history, t0 = clean_history(history), time.time()
+    model = os.getenv("AGENT_MODEL", "gemini-flash-lite-latest" if provider == "gemini" else "qwen2.5:7b-instruct-fp16")
     try:
         if provider == "gemini":
-            model = os.getenv("AGENT_MODEL", "gemini-flash-lite-latest")
-            text, used = _gemini(q, system, model)
+            text, used = _gemini(q, system, model, history)
         else:
-            model = os.getenv("AGENT_MODEL", "qwen2.5:7b-instruct-fp16")
-            text, used = _ollama([{"role": "system", "content": system}, {"role": "user", "content": q}], model)
+            text, used = _ollama([{"role": "system", "content": system}]
+                                 + [{"role": r, "content": t} for r, t in history]
+                                 + [{"role": "user", "content": q}], model)
+        err = None
+        # a small local model answers follow-ups ("那歐元呢？") from memory, with made-up
+        # numbers (seen 2026-12-12): no tool call -> ask again as one standalone question
+        prev = next((t for r, t in reversed(history) if r == "user"), None)
+        if prev and not used and any(c.isdigit() for c in text or ""):
+            return answer(f"上一題：{prev}。這一題：{q}")
     except Exception as e:
-        return f"🤖 AI 助理暫時無法回答（{provider}：{type(e).__name__}）。"
-    tools = "、".join(dict.fromkeys(used)) or "無"
-    return f"🤖 {text or '（沒有回答）'}\n— 查了：{tools}｜{model}（{'本機' if provider == 'ollama' else '雲端'}）"
+        text, used, err = f"AI 助理暫時無法回答（{provider}：{type(e).__name__}）。", [], type(e).__name__
+    return {"text": text or "（沒有回答）", "tools": list(dict.fromkeys(used)), "model": model,
+            "local": provider != "gemini", "secs": round(time.time() - t0, 1), "error": err}
+
+
+def footer(a):
+    return f"— 查了：{'、'.join(a['tools']) or '無'}｜{a['model']}（{'本機' if a['local'] else '雲端'}）"
+
+
+def ask(question, history=()):
+    """-> answer text (with which tools were used and which model answered)."""
+    a = answer(question, history)
+    if a.get("error") or not a["model"]:
+        return "🤖 " + a["text"]
+    return f"🤖 {a['text']}\n{footer(a)}"
+
+
+# ---------- chats (Dashboard 「AI 助理」 tab): conversations kept in SQLite ----------
+# A message is sent as an InfoHub "ask" command with the last turns (history), so
+# it still goes TimerCommand-I -> Join 28 -> InfoHub; the reply comes back
+# InfoResult-I -> Join 29 -> TimerNotify-O. Pending replies are filled in from
+# timer_events when they arrive (received = 1 = came back through IoTtalk).
+
+def _chat_tables(db):
+    db.execute("CREATE TABLE IF NOT EXISTS agent_chats (id INTEGER PRIMARY KEY, title TEXT, created REAL, updated REAL)")
+    db.execute("""CREATE TABLE IF NOT EXISTS agent_msgs (id INTEGER PRIMARY KEY, chat INTEGER, role TEXT, text TEXT,
+                  cmd TEXT, meta TEXT, ts REAL)""")
+
+
+def chats():
+    with st.database() as db:
+        _chat_tables(db)
+        return [dict(r) for r in db.execute("""SELECT c.*, (SELECT COUNT(*) FROM agent_msgs m WHERE m.chat = c.id) AS n
+                                               FROM agent_chats c ORDER BY updated DESC LIMIT 100""")]
+
+
+def chat_new(title="新對話"):
+    now = time.time()
+    with st.database() as db:
+        _chat_tables(db)
+        return db.execute("INSERT INTO agent_chats (title, created, updated) VALUES (?, ?, ?)",
+                          (str(title)[:40] or "新對話", now, now)).lastrowid
+
+
+def chat_edit(cid, title=None, delete=False):
+    with st.database() as db:
+        _chat_tables(db)
+        if delete:
+            db.execute("DELETE FROM agent_msgs WHERE chat = ?", (cid,))
+            return db.execute("DELETE FROM agent_chats WHERE id = ?", (cid,)).rowcount
+        return db.execute("UPDATE agent_chats SET title = ? WHERE id = ?", (str(title)[:40] or "新對話", cid)).rowcount
+
+
+REPLY_LIMIT = 300          # no answer this long after the command: give up waiting
+
+
+def _stage(db, m, now):
+    """Where a pending reply is on its IoTtalk round trip (or the arrived answer)."""
+    ev = db.execute("SELECT body, received FROM timer_events WHERE request_id = ? AND source = 'info' "
+                    "ORDER BY rowid DESC LIMIT 1", (m["cmd"],)).fetchone()
+    if ev and ev["received"]:
+        return json.loads(ev["body"])
+    c = db.execute("SELECT processed, last_sent, created FROM timer_commands WHERE id = ?", (m["cmd"],)).fetchone()
+    if ev:
+        return {"stage": "InfoResult-I → Join 29 回傳中"}
+    if c and c["processed"]:
+        return {"stage": "InfoHub 已收到，AI 查資料中"} if now - m["ts"] < REPLY_LIMIT else {"stage": "timeout"}
+    if not c or now - c["created"] > st.COMMAND_TTL:
+        return {"stage": "timeout"}
+    return {"stage": "TimerCommand-I → Join 28 傳送中" if c["last_sent"] else "排隊中"}
+
+
+def messages(cid, now=None):
+    now = now or time.time()
+    with st.database() as db:
+        _chat_tables(db)
+        rows = [dict(r) for r in db.execute("SELECT * FROM agent_msgs WHERE chat = ? ORDER BY id", (cid,))]
+        for m in rows:
+            m["meta"] = json.loads(m["meta"] or "{}")
+            if m["role"] != "assistant" or m["text"] is not None:
+                continue
+            got = _stage(db, m, now)
+            if "answer" in got or "text" in got:
+                a = got.get("answer") or {"text": got.get("text", ""), "tools": [], "model": "", "secs": 0}
+                meta = {k: a.get(k) for k in ("tools", "model", "local", "secs", "error")}
+                meta["roundtrip"] = round(got.get("timestamp", now) - m["ts"], 1)
+                db.execute("UPDATE agent_msgs SET text = ?, meta = ? WHERE id = ?",
+                           (a["text"], json.dumps(meta, ensure_ascii=False), m["id"]))
+                m["text"], m["meta"] = a["text"], meta
+            elif got["stage"] == "timeout":
+                text = "（這次沒有收到回答：InfoHub 或 IoTtalk 沒有回應，請再問一次）"
+                db.execute("UPDATE agent_msgs SET text = ?, meta = ? WHERE id = ?", (text, '{"error": "timeout"}', m["id"]))
+                m["text"], m["meta"] = text, {"error": "timeout"}
+            else:
+                m["meta"] = {"stage": got["stage"]}
+    return rows
+
+
+def chat_send(cid, text, channel=""):
+    """User message -> InfoHub "ask" command with the chat's last turns. -> command id."""
+    q = " ".join(str(text or "").split())[:200]
+    now = time.time()
+    with st.database() as db:
+        _chat_tables(db)
+        if not q or not db.execute("SELECT 1 FROM agent_chats WHERE id = ?", (cid,)).fetchone():
+            return None
+        hist = [[r["role"], r["text"]] for r in db.execute(
+            "SELECT role, text FROM agent_msgs WHERE chat = ? AND text IS NOT NULL ORDER BY id DESC LIMIT 6", (cid,))][::-1]
+    rid = st.submit("ask", channel, target="info", label="agent_chat", value=q, history=hist, chat=cid)
+    with st.database() as db:
+        db.execute("INSERT INTO agent_msgs (chat, role, text, cmd, meta, ts) VALUES (?, 'user', ?, ?, '{}', ?)",
+                   (cid, q, rid, now))
+        db.execute("INSERT INTO agent_msgs (chat, role, text, cmd, meta, ts) VALUES (?, 'assistant', NULL, ?, '{}', ?)",
+                   (cid, rid, now))
+        first = db.execute("SELECT COUNT(*) FROM agent_msgs WHERE chat = ?", (cid,)).fetchone()[0] == 2
+        db.execute("UPDATE agent_chats SET updated = ?" + (", title = ?" if first else "") + " WHERE id = ?",
+                   (now, q[:24], cid) if first else (now, cid))
+    return rid
 
 
 # ---------- schedules: "每 3 小時告訴我比特幣價格", "每天早上 8 點告訴我天氣" ----------

@@ -896,8 +896,9 @@ def register_timer(bot, state, save_state):
                     state["brightness"] = max(0.0, min(1.0, float(b)))
                     save_state()
 
-                if not event.get("text") and not event.get("files"):
-                    raise _Silent()   # e.g. TTS done ack: nothing to post
+                if not event.get("text") and not event.get("files") \
+                        or event.get("quiet") or not row["channel"]:
+                    raise _Silent()   # e.g. TTS done ack, Dashboard chat: nothing to post
 
                 cid = int(row["channel"])
                 channel = bot.get_channel(cid) or \

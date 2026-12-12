@@ -26,7 +26,8 @@ OURS = {"discordbridge314833008", "m2hw7314833008", "timerbridge314833008",
         "smarttimer314833008", "musicplayer314833008", "posemonitor314833008",
         "voiceassistant314833008", "phonegps314833008", "pcagent314833008", "funhub314833008", "marketwatch314833008", "scenecontroller314833008", "infohub314833008", "autoengine314833008",
         "weatherreceiver314833008_v2", "triplogger314833008",
-        "remotecontrol314833008", "smartlifelink314833008", "HsinchuWS_314833008"}
+        "remotecontrol314833008", "smartlifelink314833008", "HsinchuWS_314833008",
+        "cwastation314833008", "powermeter314833008"}
 
 
 def password():

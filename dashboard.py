@@ -405,6 +405,45 @@ def phone_ok():
     return bool(PHONE_TOKEN) and hmac.compare_digest(sent, PHONE_TOKEN)
 
 
+@app.get("/api/chats")
+def chat_list():
+    import agent
+    return jsonify(agent.chats())
+
+
+@app.post("/api/chats")
+def chat_change():
+    """{} new chat | {id, title} rename | {id, delete: true}"""
+    import agent
+    body = request.get_json(silent=True) or {}
+    if "id" not in body:
+        return jsonify({"id": agent.chat_new()})
+    try:
+        cid = int(body["id"])
+    except (TypeError, ValueError):
+        abort(400)
+    return jsonify({"changed": agent.chat_edit(cid, body.get("title"), bool(body.get("delete")))})
+
+
+@app.get("/api/chats/<int:cid>")
+def chat_messages(cid):
+    import agent
+    return jsonify(agent.messages(cid))
+
+
+@app.post("/api/chats/<int:cid>")
+def chat_send(cid):
+    """A chat message: InfoHub "ask" command through IoTtalk (Join 28 / 29).
+    channel: where a schedule made in the chat posts its runs (the bot's channel)."""
+    import agent
+    text = str((request.get_json(silent=True) or {}).get("text", ""))
+    with st.database() as db:
+        last = db.execute("SELECT channel FROM timer_commands WHERE channel != '' "
+                          "ORDER BY created DESC LIMIT 1").fetchone()
+    rid = agent.chat_send(cid, text, os.getenv("SMARTLIFE_CHANNEL_ID") or (last["channel"] if last else ""))
+    return jsonify({"queued": rid}) if rid else (jsonify({"error": "empty or no such chat"}), 400)
+
+
 @app.get("/api/iottalk")
 def iottalk_view():
     """Project wiring + live Monitor values (server side login, see iottalk_live)."""

@@ -404,51 +404,83 @@ def wait_info(page, before, want, limit=150):
     print("no answer with", want, flush=True)
 
 
+def chats():
+    return {c["id"] for c in json.loads(urllib.request.urlopen(DASH + "api/chats", timeout=10).read())}
+
+
+def chat_reply(page, n, limit=150):
+    """Wait until the open chat shows n finished answers, then for the typing to end."""
+    try:
+        page.wait_for_function(f"() => document.querySelectorAll('#chatmsgs .answer').length >= {n}", timeout=limit * 1000)
+    except Exception:
+        print("no chat answer", n, flush=True)
+    page.wait_for_timeout(3000)
+
+
+def chat_send(page, text):
+    page.locator("#chatq").fill(text)
+    page.locator("#chatsend").evaluate(MARK_JS)
+    page.wait_for_timeout(700)
+    page.click("#chatsend")
+
+
 def ai(page):
-    page.locator("#ask").scroll_into_view_if_needed()
-    cap(page, "AI 助理：打字或用語音問，本機 LLM 自己挑工具查真實資料，只讀不控制任何東西")
-    page.locator("#askq").fill("比特幣現在多少？")
-    before = info_text(page)
-    press(page, "問", 2)
-    cap(page, "問題經 TimerCommand-I、Join 28 到 InfoHub，AI 查完幣價，答案經 Join 29 回來")
-    wait_info(page, before, "🤖")
-    show(page, "#inforesult",6)
+    before = chats()
+    tab(page, "ai", 2)
+    cap(page, "AI 助理分頁：像 ChatGPT 的聊天介面，左邊是對話紀錄，每個問題都經 IoTtalk 送到 InfoHub")
+    show(page, "#chatwelcome", 3)
+    chat_send(page, "比特幣現在多少？")
+    cap(page, "送出後看得到走到哪一步：TimerCommand-I、Join 28、InfoHub 查資料、Join 29 回傳")
+    chat_reply(page, 1)
+    cap(page, "答案下面標出用了哪個工具、哪個模型、AI 花幾秒、IoTtalk 來回幾秒")
+    show(page, "#chatmsgs .chip", 4)
+    cap(page, "接著問「那以太幣呢？」：它記得在聊幣價，而且會重新查工具，不會自己編數字")
+    chat_send(page, "那以太幣呢？")
+    chat_reply(page, 2)
+    show(page, "#chatmsgs .chip >> nth=-1", 4)
     cap(page, "語音提問：用 Windows 中文語音念出問題，當作麥克風輸入（模擬錄音）")
-    before = info_text(page)
-    page.locator("#askmic").evaluate(MARK_JS)
-    page.click("#askmic")
+    page.locator("#chatmic").evaluate(MARK_JS)
+    page.click("#chatmic")
     with wave.open(str(MIC)) as w:                 # the question is heard in the video too
         dur = w.getnframes() / w.getframerate() - 4  # minus the trailing silence
     SPOKEN.append((time.time() - CLOCK["t0"], MIC))
     page.wait_for_timeout(int((dur + 1) * 1000))
-    page.click("#askmic")
+    page.click("#chatmic")
     CLOCK["free"] = time.time() + 0.3
-    page.wait_for_function("() => /已送出|沒有聽到/.test(document.getElementById('askmsg').textContent)", timeout=60000)
     cap(page, "本機 faster-whisper 轉成文字，音檔立刻刪除，再一樣經 IoTtalk 問 AI")
-    show(page, "#askq", 3)
-    wait_info(page, before, "🤖")
-    show(page, "#inforesult",6)
-    cap(page, "自動排程：說或打「每 3 小時告訴我比特幣價格」，就建立排程")
-    before = info_text(page)
-    press(page, "每3小時告訴我比特幣價格", 2)
-    wait_info(page, before, "排程 #")
-    page.locator("#askjobs").wait_for(timeout=20000)
-    show(page, "#askjobs", 4)
-    cap(page, "示範：讓排程馬上到期，排程執行緒經 IoTtalk 再問一次 AI，答案也貼到 Discord")
-    before = info_text(page)
+    chat_reply(page, 3, 200)
+    show(page, "#chatmsgs .answer >> nth=-1", 5)
+    cap(page, "自動排程：打「每 3 小時告訴我比特幣價格」就建立排程，左下角列出來")
+    chat_send(page, "每3小時告訴我比特幣價格")
+    chat_reply(page, 4)
+    page.wait_for_function(r"() => /#\d/.test(document.getElementById('chatjobs').textContent)", timeout=20000)
+    show(page, "#chatjobs", 4)
+    cap(page, "示範：讓排程馬上到期，排程執行緒經 IoTtalk 再問一次 AI，答案貼到 Discord")
+    before_info = info_text(page)
     py("import smart_timer as st, time\n"
        "with st.database() as db:\n"
        "    db.execute('UPDATE agent_jobs SET next_at = ? WHERE id = (SELECT max(id) FROM agent_jobs)', (time.time() - 1,))")
-    wait_info(page, before, "⏰ 排程", 200)
-    show(page, "#inforesult",6)
+    wait_info(page, before_info, "⏰ 排程", 200)
+    page.wait_for_timeout(3000)
+    cap(page, "取消排程：按排程旁邊的叉叉，等於在聊天裡說「取消排程」")
+    x = page.locator("#chatjobs button").last      # the newest = the one made above
+    x.evaluate(MARK_JS)
+    x.click()
+    chat_reply(page, 5)
+    cap(page, "新對話：每段對話分開記，按範例就能問電腦狀況")
+    page.locator("#chatnew").evaluate(MARK_JS)
+    page.click("#chatnew")
+    page.wait_for_timeout(1500)
+    ex = page.locator("#chatwelcome .ex", has_text="電腦")
+    ex.evaluate(MARK_JS)
+    page.wait_for_timeout(700)
+    ex.click()
+    chat_reply(page, 1)
+    show(page, "#chatlist", 3)
     shot(page, "AI 助理", "12b_ai")
-    cap(page, "取消排程也是一句話")
-    before = info_text(page)
-    page.locator("#askjobs button", has_text="取消").first.evaluate(MARK_JS)
-    page.locator("#askjobs button", has_text="取消").first.click()
-    wait_info(page, before, "已取消")
-    page.wait_for_timeout(11000)                   # jobs list refreshes every 10 s
-    show(page, "#inforesult",3)
+    for cid in chats() - before:                   # demo chats are not left in the user's list
+        urllib.request.urlopen(urllib.request.Request(DASH + "api/chats", json.dumps({"id": cid, "delete": True}).encode(),
+                                                      {"Content-Type": "application/json"}), timeout=10)
 
 
 MASCOT_CODE = r"""

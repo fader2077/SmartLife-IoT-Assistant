@@ -57,6 +57,8 @@
 - PowerMeter（2026-12-11）：DM `PowerMeter_314833008`（dm_id 358），Device `powermeter314833008`（`power.py`）。DF `PCPower-I_314833008`（float W，886）、`PowerPrice-I_314833008`（float 元／度，887）、`PowerResult-I_314833008`（888）、`PowerRequest-O_314833008`（889）。瓦數＝（顯卡 nvidia-smi 實測＋CPU 依使用率估算＋其他固定估算）÷ 電源效率，每 30 秒一筆存 `power` 表。Join 51 TimerCommand-I → PowerRequest-O（status／price／limit）；Join 52 PowerResult-I → TimerNotify-O；Join 53 PCPower-I ＋ PowerPrice-I → join 函式 `powercost_314833008`（fn 1105，較大的是瓦數、較小的是電價，與參數順序無關）→ message-o；Join 54 PCPower-I **variant** → IDF 函式 `powerjump_314833008`（fn 1106，|Δ| ≥ 150 W）→ message-o。電價預設台電住宅累進（表燈非時間電價，2025-10-01 起，只算這台電腦的級距），可固定。介面：控制台電腦分頁卡片 24、Discord `/pc power:`、AI 助理工具 `power`。超過門檻連續 10 分鐘才通知 Discord（30 分鐘最多一次）。
 - SQLite（2026-12-11）：`smartlife.db` 為 WAL 模式（`smart_timer.wal()`），連線等待 15 秒。還原備份前要先 `py start_all.py stop`，並刪掉同資料夾的 `smartlife.db-wal`／`-shm` 再複製。
 - 用電延伸（2026-12-11）：各程式耗電（CPU 依使用比例、顯卡依 Windows GPU 計數器分攤，`power_apps` 表）；AutoEngine 情境 `watts`，預設規則「離開 30 分鐘還在高耗電」→ 流程 `power_save`（用電報告＋關螢幕）；每週一 9:00 週報（PowerMeter 自己送 `week` 命令，走 Join 51／52）。
+- AI 聊天（2026-12-12）：控制台「AI 助理」分頁（`web/app/src/tabs/Chat.jsx`），對話存 `agent_chats`／`agent_msgs`。每則訊息仍是一個 InfoHub `ask` 命令（帶最近 6 輪，走 Join 28／29），聊天回覆標 `quiet` 不貼 Discord；AI 工具共 14 個，全部唯讀（`agent.TOOLS`，InfoHub 查詢用 `INFO_TOOLS` 直接呼叫 `info.execute`）。
+- 新增 DA 時，Device Name 一定要加進 `iottalk_rebind.OURS`，否則每天 05:00 重置後不會被綁回（`tests/test_rebind.py` 會檢查）。
 - 用程式改 IoTtalk 專案：`tools/iottalk_admin.py`（classgui 同一組 API；新函式要 `save_a_temp_function` 才不是草稿；綁定用 candidates 的第 3 欄 d_id）。
 - IoTtalk 專案基準：`iottalk/project_baseline.json`（`py iottalk_snapshot.py --save` 更新；改動 Join／函式後要更新基準，否則每日比對會回報差異）。
 - classgui `/get_project_status` 回 "Exec" 代表專案「停止」；每日 05:00 重置後要確認專案已開啟（iottalk_rebind 會自動處理）。

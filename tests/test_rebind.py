@@ -81,4 +81,11 @@ assert not wd.should_rebind(three, 900, 1000)                 # within 10 min
 assert wd.should_rebind({"m2": "", "cmd:pc": ""}, 0, 1000)
 assert not wd.should_rebind({"cmd:pc": ""}, 0, 1000)          # one DA down: no
 assert not wd.should_rebind({"m2": ""}, 0, 1000)
+# every DA in this repo is rebound after the 05:00 reset (2026-12-12: the outdoor
+# station and PowerMeter were missing here and stayed unbound for 18 hours)
+import re
+ROOT = Path(__file__).resolve().parent.parent
+for sa in ROOT.glob("*/SA.py"):
+    m = re.search(r"^device_name\s*=\s*['\"]([^'\"]+)", sa.read_text("utf-8"), re.M)
+    assert m and m.group(1) in rb.OURS, f"{sa.parent.name}: {m and m.group(1)} not in iottalk_rebind.OURS"
 print("test_rebind: PASS")

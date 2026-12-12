@@ -41,7 +41,7 @@ function Linked({text}) {
     ? <a key={i} href={p} target="_blank" rel="noopener noreferrer">{p.length > 48 ? p.slice(0, 45) + '…' : p}</a> : p);
 }
 
-export default function Info({s, from}) {
+export default function Info({s, from, go}) {
   const [county, setCounty] = useState('臺北市'), [dist, setDist] = useState('');
   const [mode, setMode] = useState('train'), [a, setA] = useState('臺北'), [b, setB] = useState('新竹'), [t, setT] = useState(''), [dt, setDt] = useState('');
   const [bcounty, setBcounty] = useState('臺北市'), [route, setRoute] = useState('307'), [codes, setCodes] = useState('USD,JPY,EUR');
@@ -53,7 +53,7 @@ export default function Info({s, from}) {
   };
   return (
     <TabPanel id="info" from={from} className="desk:grid-cols-[1fr_1fr_1.7fr] desk:grid-rows-[auto_1fr_1fr_1fr]">
-      <Ask />
+      <Ask go={go} />
       <Card idx="60" title="天氣與地震" note="中央氣象署（無金鑰時 Open-Meteo）" className="desk:col-start-1 desk:row-start-2">
         <Row className="!mt-0">
           <select id="wcounty" aria-label="縣市" value={county} onChange={e => { setCounty(e.target.value); setDist(''); }}>{COUNTIES.map(c => <option key={c}>{c}</option>)}</select>
@@ -109,56 +109,27 @@ export default function Info({s, from}) {
   );
 }
 
-// AI 助理: type or say a question; the answer comes back in 查詢結果 (InfoHub "ask"
-// through IoTtalk). Voice: the browser records only while the button is on,
-// /api/voice turns it into text locally (faster-whisper), nothing is uploaded.
+// AI 助理 shortcut: the conversation itself lives in the 「AI 助理」 tab (Chat.jsx);
+// a question typed here opens a new chat there.
 const EXAMPLES = ['明天臺北會下雨嗎？', '戶外測站跟室內現在幾度？', '比特幣現在多少？', '明天早上臺北到新竹的高鐵', '我電腦現在狀況如何？',
   '每3小時告訴我比特幣價格', '每天早上8點告訴我天氣'];
 
-function Ask() {
-  const [q, setQ] = useState(''), [rec, setRec] = useState(false), [msg, setMsg] = useState(''), [jobs, setJobs] = useState([]);
-  const mr = useRef(null);
-  useEffect(() => {
-    const load = () => fetch('/api/agent/jobs').then(r => r.json()).then(setJobs).catch(() => {});
-    load(); const t = setInterval(load, 10000); return () => clearInterval(t);
-  }, []);
+function Ask({go}) {
+  const [q, setQ] = useState('');
   const ask = text => {
     const t = (text ?? q).trim();
     if (!t) return;
-    act({intent: 'info', action: 'ask', value: t.slice(0, 200)});
-    setMsg(`已送出：「${t}」→ IoTtalk → InfoHub，AI 查資料約 30 秒，答案出現在右邊「查詢結果」`);
-  };
-  const toggle = async () => {
-    if (rec) { mr.current?.stop(); return; }
-    let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); }
-    catch { return setMsg('無法使用麥克風（瀏覽器沒有授權）'); }
-    const chunks = [], m = new MediaRecorder(stream);
-    m.ondataavailable = e => chunks.push(e.data);
-    m.onstop = async () => {
-      stream.getTracks().forEach(t => t.stop());
-      setRec(false); setMsg('辨識中（本機 faster-whisper）…');
-      const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(new Blob(chunks)); });
-      const res = await post('/api/voice', {data});
-      const text = res.ok ? (await res.json()).text : '';
-      if (!text) return setMsg('沒有聽到內容，請再說一次');
-      setQ(text); ask(text);
-    };
-    mr.current = m; m.start(); setRec(true); setMsg('錄音中… 說完再按一次（最長 30 秒）');
-    setTimeout(() => m.state === 'recording' && m.stop(), 30000);
+    window.__chatAsk = t.slice(0, 200);
+    go('ai');
   };
   return (
-    <Card idx="65" title="AI 助理" note="問天氣、行情、車票、電腦狀況｜本機 LLM 查真實資料，只讀不控制" id="ask" className="desk:col-span-2 desk:row-start-1">
+    <Card idx="65" title="AI 助理" note="完整聊天在「AI 助理」分頁｜本機 LLM 查真實資料，只讀不控制" id="ask" className="desk:col-span-2 desk:row-start-1">
       <Row className="!mt-0">
         <input id="askq" className="flex-1" maxLength={200} value={q} onChange={e => setQ(e.target.value)}
                onKeyDown={e => e.key === 'Enter' && ask()} placeholder="例：明天臺北會下雨嗎？" aria-label="問題" />
-        <button id="askmic" className={rec ? 'primary' : ''} onClick={toggle} aria-pressed={rec}>{rec ? '⏹ 停止' : '🎤 語音'}</button>
-        <button className="primary" id="askgo" onClick={() => ask()}>問</button></Row>
-      <Row>{EXAMPLES.map(x => <button key={x} className="small" onClick={() => { setQ(x); ask(x); }}>{x}</button>)}</Row>
-      {jobs.length > 0 && <div id="askjobs" className="small mt-1">⏰ 排程：{jobs.map(j =>
-        <span key={j.id} className="tag mr-2">#{j.id} {j.when}：{j.question}（下次 {j.next}）
-          <button className="small" onClick={() => ask('取消排程 ' + j.id)}>取消</button></span>)}</div>}
-      <p className="muted small !mt-1" id="askmsg">{msg || '語音只在按下時錄，轉文字在這台電腦完成；問題經 IoTtalk 送到 InfoHub。'}</p>
+        <button className="primary" id="askgo" onClick={() => ask()}>問</button>
+        <button onClick={() => go('ai')}>開啟聊天 →</button></Row>
+      <Row>{EXAMPLES.map(x => <button key={x} className="small" onClick={() => ask(x)}>{x}</button>)}</Row>
     </Card>
   );
 }
