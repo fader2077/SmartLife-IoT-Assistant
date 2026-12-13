@@ -96,6 +96,21 @@ CAPTION_JS = """t => {
     document.body.appendChild(c); }
   c.textContent = t; c.style.display = t ? 'block' : 'none';
 }"""
+# classgui's page has 30 Join slots (.map-block) and draws a Join only in the slot
+# matching its index, so Joins 31-54 exist on the server but get no line. Add slots
+# in this page only and let the GUI's own reload_all_data() draw every Join.
+MORE_JOINS_JS = r"""n => {
+  const col = document.querySelector('.map-column'), tpl = col.querySelector('.map-block');
+  for (let i = col.querySelectorAll('.map-block').length; i < n; i++) {
+    const b = tpl.cloneNode(true); b.removeAttribute('name'); b.classList.remove('connected');
+    const l = b.querySelector('label'), im = b.querySelector('img');
+    l.setAttribute('name', i); l.textContent = 'Join ' + (i + 1); l.classList.add('hidden-flag');
+    im.setAttribute('name', i); im.classList.add('hidden-flag');
+    col.appendChild(b);
+  }
+  reload_all_data();
+  return col.querySelectorAll('.map-block.connected').length;
+}"""
 COVER_JS = """on => {
   let c = document.getElementById('__cover');
   if (!c) { c = document.createElement('div'); c.id = '__cover';
@@ -221,6 +236,8 @@ def iottalk(page):
     page.wait_for_timeout(5000)
     if page.get_by_text("Password wrong").is_visible():
         raise SystemExit("IoTtalk login failed; the cover stays on, video discarded")
+    print("joins drawn:", page.evaluate(MORE_JOINS_JS, 60), flush=True)
+    page.wait_for_timeout(1500)
     page.evaluate(COVER_JS, False)
     cap(page, "IoTtalk Project SmartLife_314833008：左邊 IDF、右邊 ODF，中間是 Join", 6)
     cap(page, "電腦本身（pcagent）、計時器、音樂、FunHub、行情、情境都是 IoTtalk 裝置", 0)
@@ -230,6 +247,12 @@ def iottalk(page):
           .forEach(i => { i.scrollIntoView({block: 'center'}); i.style.outline = '4px solid #f2a541'; i.style.outlineOffset = '3px';
                           setTimeout(() => { i.style.outline = ''; }, 2500); })""", name)
         page.wait_for_timeout(2500)
+    cap(page, "", 0)
+    for y in (0.45, 1.0):                         # the lower half: Joins 31-54
+        page.evaluate("f => window.scrollTo({top: f * document.body.scrollHeight, behavior: 'smooth'})", y)
+        page.wait_for_timeout(1500)
+        if y == 1.0:
+            cap(page, "下半部：自動化、遙控器、跨組 SmartLifeLink、戶外測站、PowerMeter，Join 31 到 54", 5)
     cap(page, "", 0)
     SHOTS.mkdir(parents=True, exist_ok=True)
     page.evaluate("() => window.scrollTo(0, 0)")
