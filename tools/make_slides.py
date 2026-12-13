@@ -488,6 +488,36 @@ feats = [("SMARTTIMER", "計時與提醒", "讀書／休息、番茄鐘、待辦
 for i, (st, t, b) in enumerate(feats):
     card(s, X0 + (i % 4) * 3.03, 1.6 + (i // 4) * 2.55, 2.9, 2.35, st, t, b, i == 7, title_size=16, body_size=11.5)
 
+# --------------------------------------------- feature screenshots (final only)
+def gallery(label, title, notes, shots, cols, rows, top=1.5, height=5.15):
+    s = slide(label, title, notes, only="final")
+    gap = 0.25
+    cw, ch = (XW - gap * (cols - 1)) / cols, (height - gap * (rows - 1)) / rows - 0.32
+    for i, (name, cap) in enumerate(shots):
+        picture(s, SHOT / f"feat_{name}.png", X0 + (i % cols) * (cw + gap),
+                top + (i // cols) * (ch + 0.32 + gap), cw, ch, cap)
+    return s
+
+
+gallery("10 · SCREENSHOTS", [("功能截圖：", False), ("生活", True)],
+        "生活分頁的實際畫面，都是錄影時同一次操作的截圖。燈泡經 Join 2/3 到 Bulb；M2 卡片下方是 IoTtalk Join 函式算出的結果；"
+        "計時器、音樂、情境都是送命令經 IoTtalk 給各自的裝置；生活紀錄只存程式名稱。",
+        [("02_bulb", "燈泡：顏色、亮度經 Join 2/3"), ("03_m2", "M2＋IoTtalk 端運算（Join 30–45）"),
+         ("04_timer", "專注計時器 SmartTimer"), ("05_music", "本機音樂 MusicPlayer"),
+         ("05b_scene", "生活情境 SceneController"), ("06b_life", "生活紀錄：電腦時間分類")], 3, 2)
+gallery("10 · SCREENSHOTS", [("功能截圖：", False), ("電腦、娛樂、行情、資訊", True)],
+        "桌面控制：Spotify 背景播放、系統音量、專注與分心上限、允許清單開程式，清理只預覽。"
+        "FunHub 的學習扭蛋、每日問答；幣安與台股行情；InfoHub 查演唱會、交通、天氣，訂票只開官方網站。",
+        [("07_desktop", "桌面控制（清理只預覽）"), ("08_funhub", "FunHub：扭蛋、問答"),
+         ("09_market", "MarketWatch：幣安、台股"), ("12_info", "InfoHub：演唱會、交通、天氣")], 4, 1)
+s = slide("10 · SCREENSHOTS", [("功能截圖：", False), ("自動化與 IoTtalk 工具", True)],
+          "自動化流程每一步都經 IoTtalk 送出並等裝置回報；流程編輯器可以自己組步驟，裝置動作只能選固定清單。"
+          "右下是 IoTtalk Simulation 示範和專案設定與基準的每日比對。", only="final")
+picture(s, SHOT / "feat_14_auto.png", X0, 1.45, 4.0, 4.95, "自動化流程：逐步經 IoTtalk")
+picture(s, SHOT / "feat_14b_flows.png", X0 + 4.3, 1.45, 7.73, 2.75, "流程編輯器")
+picture(s, SHOT / "feat_13_sim.png", X0 + 4.3, 4.95, 3.75, 1.2, "IoTtalk Simulation 示範")
+picture(s, SHOT / "feat_13b_drift.png", X0 + 8.28, 4.95, 3.75, 1.2, "專案設定與基準比對（每天 05:20）")
+
 # ======================================================================= 12
 s = slide("11 · POSE MONITOR", [("Webcam 姿態辨識：", False), ("只在本機推論", True)],
           "姿態辨識是選配功能。Webcam 影像只在本機用 MediaPipe（BlazePose）推論，不錄音、不上傳影像；"
