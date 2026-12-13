@@ -518,6 +518,33 @@ picture(s, SHOT / "feat_14b_flows.png", X0 + 4.3, 1.45, 7.73, 2.75, "流程編�
 picture(s, SHOT / "feat_13_sim.png", X0 + 4.3, 4.95, 3.75, 1.2, "IoTtalk Simulation 示範")
 picture(s, SHOT / "feat_13b_drift.png", X0 + 8.28, 4.95, 3.75, 1.2, "專案設定與基準比對（每天 05:20）")
 
+def fig_gallery(label, title, notes, shots, cols, rows, folder=FIGS):
+    s = slide(label, title, notes, only="final")
+    gap, height = 0.25, 5.15
+    cw, ch = (XW - gap * (cols - 1)) / cols, (height - gap * (rows - 1)) / rows - 0.32
+    for i, (path, cap) in enumerate(shots):
+        picture(s, folder / path, X0 + (i % cols) * (cw + gap), 1.5 + (i // cols) * (ch + 0.32 + gap), cw, ch, cap)
+    return s
+
+
+fig_gallery("10 · DISCORD", [("Discord：", False), ("指令與自動回報", True)],
+            "Discord 是第二操作介面。左上：讀書模式一鍵啟動燈光、音樂、姿態監測；右上：番茄鐘每輪到期都經 IoTtalk 通知；"
+            "左下：自動化流程逐步回報；右下：用一句中文建立規則，IoTtalk Join 34 判斷成立就執行。",
+            [("dc_d24_study.png", "讀書模式：燈光、音樂、姿態一起啟動"), ("dc_d26_pomodoro.png", "番茄鐘：每輪到期經 IoTtalk 通知"),
+             ("dc_flow.png", "自動化流程逐步回報"), ("dc_d30_rule.png", "一句話建立規則（Join 34 判斷）")], 2, 2)
+fig_gallery("10 · DISCORD", [("Discord：", False), ("生活資訊與提醒", True)],
+            "早安簡報、高鐵班次與座位等級、情境切換、久坐與護眼提醒、資料過期告警，全部由裝置經 IoTtalk 回報後才貼到 Discord。",
+            [("dc_d30_morning.png", "早安簡報"), ("dc_hsr.png", "高鐵班次與座位等級（InfoHub）"),
+             ("dc_d27_scene.png", "生活情境切換"), ("dc_d27_sedentary.png", "距離、護眼、久坐提醒"),
+             ("dc_d25_stale.png", "資料過期告警與恢復"), ("dc_concert.png", "演唱會查詢（文化部＋KKTIX）")], 3, 2)
+s = slide("11 · POSE LIVE", [("姿態辨識：", False), ("本人實測", True)],
+          "本人用電腦 Webcam 實測。MediaPipe 只在本機推論，畫面上的骨架與分數即時更新；只有按「拍照」才把快照傳 Discord、存 SQLite。"
+          "右邊是 Discord 收到的姿態提醒，以及一週的姿態事件統計。", only="final")
+picture(s, ROOT / "evidence" / "desktop_shots" / "pose_live_a.png", X0, 1.5, 3.4, 4.95, "Webcam 本人實測：骨架、分數、拍照存 SQLite")
+picture(s, ROOT / "evidence" / "desktop_shots" / "pose_live_b.png", X0 + 3.6, 1.5, 3.4, 4.0, "離座偵測")
+picture(s, FIGS / "dc_d24_pose.png", X0 + 7.2, 1.5, 4.83, 1.75, "Discord：校準、姿勢、久坐提醒")
+picture(s, FIGS / "pose.png", X0 + 7.2, 3.75, 4.83, 2.55, "姿態事件統計（11/23–11/29）")
+
 # ======================================================================= 12
 s = slide("11 · POSE MONITOR", [("Webcam 姿態辨識：", False), ("只在本機推論", True)],
           "姿態辨識是選配功能。Webcam 影像只在本機用 MediaPipe（BlazePose）推論，不錄音、不上傳影像；"
